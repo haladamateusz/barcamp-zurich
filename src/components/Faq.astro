@@ -34,9 +34,8 @@ const questions = [
 			<details>
 				<summary>
 					<span>{question}</span>
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" focusable="false">
-						<path d="M5 12h14" />
-						<path class="plus-stroke" d="M12 5v14" />
+					<svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+						<path d="m6 9 6 6 6-6" />
 					</svg>
 				</summary>
 				<div class="answer"><div class="answer-inner"><p>{answer}</p></div></div>
@@ -119,14 +118,14 @@ const questions = [
 	summary::-webkit-details-marker { display: none; }
 	summary:is(:hover, :focus-visible) { color: var(--color-brand); }
 	summary:focus-visible { outline-offset: 2px; }
-	summary svg { width: 1.5rem; height: 1.5rem; flex-shrink: 0; }
-	.plus-stroke {
-		transform-box: fill-box;
-		transform-origin: center;
-		transition: transform var(--faq-duration) var(--faq-easing), opacity var(--faq-duration) var(--faq-easing);
+	.faq-chevron {
+		width: 1.5rem;
+		height: 1.5rem;
+		flex-shrink: 0;
+		transition: transform var(--faq-duration) var(--faq-easing);
 	}
-	details[open]:not(.enhanced) .plus-stroke,
-	details[data-expanded="true"] .plus-stroke { transform: rotate(90deg); opacity: 0; }
+	details[open]:not(.enhanced) .faq-chevron,
+	details[data-expanded="true"] .faq-chevron { transform: rotate(180deg); }
 
 	details[data-expanded="false"] { --faq-duration: 150ms; }
 	.enhanced .answer {
@@ -142,7 +141,7 @@ const questions = [
 		.faq { width: 100%; }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.enhanced .answer, .plus-stroke { transition: none; }
+		.enhanced .answer, .faq-chevron { transition: none; }
 	}
 
 	p {
