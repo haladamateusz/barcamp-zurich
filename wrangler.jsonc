@@ -11,11 +11,22 @@
 	"observability": {
 		"enabled": true
 	},
+	"ratelimits": [
+		{
+			"name": "TALK_SUBMISSION_RATE_LIMIT",
+			"namespace_id": "1002",
+			"simple": { "limit": 10, "period": 60 }
+		}
+	],
 	"d1_databases": [
 		{
 			"binding": "DB",
 			"database_name": "barcamp-zurich",
 			"database_id": "0bb542d1-00f6-4a8d-9f9b-5c9dc1ba1d1d"
 		}
-	]
+	],
+	"vars": {
+		"TURNSTILE_SITE_KEY": "0x4AAAAAAGY5eNGucpesTWng",
+		"TURNSTILE_HOSTNAME": "barcamp-zurich.haladamateusz.workers.dev"
+	}
 }

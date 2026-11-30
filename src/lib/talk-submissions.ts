@@ -1,0 +1,96 @@
+import { z } from 'astro/zod';
+import { env } from 'cloudflare:workers';
+
+export const submissionAction = 'talk_submission';
+const testSiteKey = '1x00000000000000000000AA';
+const testSecret = '1x0000000000000000000000000000000AA';
+
+const openEvent = 'FROM events WHERE published = 1 AND talk_submissions_open = 1 ORDER BY starts_at, id LIMIT 1';
+
+export function loadSubmissionEvent() {
+	return env.DB.prepare(`SELECT id ${openEvent}`).first<{ id: number }>();
+}
+
+const socialUrl = z.string().trim().max(500).transform((value, ctx) => {
+	if (!value) return null;
+
+	const url = /^https:\/\//i.test(value) ? URL.parse(value) : null;
+	if (url?.protocol === 'https:' && !url.username && !url.password && url.href.length <= 500) {
+		return url.href;
+	}
+	ctx.addIssue({ code: 'custom', message: 'Enter an HTTPS link of up to 500 characters.' });
+	return z.NEVER;
+});
+
+export const submissionSchema = z.strictObject({
+	event_id: z.string().regex(/^[1-9]\d*$/).transform(Number).refine(Number.isSafeInteger),
+	submission_key: z.uuidv4().toLowerCase(),
+	title: z.string().trim().min(1, 'Enter a talk title.').max(200, 'Use 200 characters or fewer.')
+		.regex(/^[^\p{Cc}]*$/u, 'Enter a title on one line.'),
+	speaker: z.string().trim().min(1, 'Enter a speaker name.').max(120, 'Use 120 characters or fewer.')
+		.regex(/^[^\p{Cc}]*$/u, 'Enter a name on one line.'),
+	social: socialUrl.default(null),
+	'cf-turnstile-response': z.string().min(1).max(2048),
+});
+
+export function loadSubmissionSettings(hostname: string) {
+	if (import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
+		// Siteverify returns this fixed hostname and omits action and cdata for Cloudflare's test keys.
+		return { siteKey: testSiteKey, secret: testSecret, hostname: 'example.com', localTest: true };
+	}
+
+	const { TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY, TURNSTILE_HOSTNAME } = env as typeof env & {
+		TURNSTILE_SITE_KEY?: string;
+		TURNSTILE_SECRET_KEY?: string;
+		TURNSTILE_HOSTNAME?: string;
+	};
+	if (!TURNSTILE_SITE_KEY || !TURNSTILE_SECRET_KEY || TURNSTILE_HOSTNAME !== hostname) return null;
+	return { siteKey: TURNSTILE_SITE_KEY, secret: TURNSTILE_SECRET_KEY, hostname, localTest: false };
+}
+
+export async function verifyTurnstile(
+	settings: NonNullable<ReturnType<typeof loadSubmissionSettings>>,
+	token: string,
+	submissionKey: string,
+	ip: string | null,
+) {
+	if (settings.localTest && token !== 'XXXX.DUMMY.TOKEN.XXXX') return 'invalid';
+	const body = new URLSearchParams({ secret: settings.secret, response: token });
+	if (ip) body.set('remoteip', ip);
+	const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+		method: 'POST',
+		body,
+		redirect: 'manual',
+		signal: AbortSignal.timeout(8000),
+	});
+	if (!response.ok) return 'unavailable';
+
+	const result = await response.json<{ success?: boolean; hostname?: string; action?: string; cdata?: string;
+		'error-codes'?: string[] }>();
+	const errors = result['error-codes'] ?? [];
+	if (errors.some((error) => ['internal-error', 'missing-input-secret', 'invalid-input-secret'].includes(error))) {
+		return 'unavailable';
+	}
+	if (result.success !== true || result.hostname !== settings.hostname) return 'invalid';
+	if (settings.localTest) return 'verified';
+	return result.action === submissionAction && result.cdata === submissionKey ? 'verified' : 'invalid';
+}
+
+export async function saveTalk(submission: z.infer<typeof submissionSchema>) {
+	const { event_id, submission_key, title, speaker, social } = submission;
+	// Recheck event availability and claim the submission key in the same statement.
+	const result = await env.DB.prepare(`
+		INSERT INTO talks (event_id, public_submission_key, title, speaker_name, social_url)
+		SELECT ?1, ?2, ?3, ?4, ?5
+		WHERE ?1 = (SELECT id ${openEvent})
+		ON CONFLICT (public_submission_key) DO NOTHING
+	`).bind(event_id, submission_key, title, speaker, social).run();
+	if (result.meta.changes === 1) return 'created';
+
+	const previous = await env.DB.prepare(`
+		SELECT event_id = ?1 AND title = ?3 AND speaker_name = ?4 AND social_url IS ?5 AS same_submission
+		FROM talks WHERE public_submission_key = ?2
+	`).bind(event_id, submission_key, title, speaker, social).first<{ same_submission: number }>();
+	if (!previous) return 'closed';
+	return previous.same_submission === 1 ? 'duplicate' : 'conflict';
+}
