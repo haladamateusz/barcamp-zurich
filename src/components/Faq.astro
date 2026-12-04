@@ -64,10 +64,14 @@ const questions = [
 		answer.inert = !expanded;
 		if (!expanded) {
 			if (reducedMotion.matches) item.open = false;
-			else closeTimers.set(item, setTimeout(() => {
-				item.open = false;
-				closeTimers.delete(item);
-			}, 150));
+			else {
+				const duration = getComputedStyle(item).getPropertyValue('--faq-duration').trim();
+				const durationMs = Number.parseFloat(duration) * (duration.endsWith('ms') ? 1 : 1000);
+				closeTimers.set(item, setTimeout(() => {
+					item.open = false;
+					closeTimers.delete(item);
+				}, durationMs));
+			}
 		}
 	};
 
@@ -95,8 +99,8 @@ const questions = [
 	.faq {
 		width: 50%;
 		margin-inline: auto;
-		--faq-duration: 200ms;
-		--faq-easing: cubic-bezier(0.22, 1, 0.36, 1);
+		--faq-duration: 240ms;
+		--faq-easing: ease-out;
 		padding-block-start: var(--content-section-gap);
 	}
 
@@ -127,7 +131,7 @@ const questions = [
 	details[open]:not(.enhanced) .faq-chevron,
 	details[data-expanded="true"] .faq-chevron { transform: rotate(180deg); }
 
-	details[data-expanded="false"] { --faq-duration: 150ms; }
+	details[data-expanded="false"] { --faq-duration: 180ms; }
 	.enhanced .answer {
 		display: grid;
 		grid-template-rows: 0fr;
