@@ -47,4 +47,5 @@ jobs:
             echo "Skipping $GITHUB_SHA because main has advanced to $main_sha."
             exit 0
           fi
+          npx wrangler d1 migrations apply DB --remote --config wrangler.jsonc
           npx wrangler deploy

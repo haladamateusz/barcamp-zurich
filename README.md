@@ -129,7 +129,8 @@ stays open, and the test verifies WebSocket delivery, bar growth, and rank movem
 To watch the flow in a browser window, run `npm run test:e2e -- --headed`.
 
 Apply the voting schema to the local D1 database with
-`npx wrangler d1 migrations apply DB --local`. Apply it with `--remote` when rolling out the route.
+`npx wrangler d1 migrations apply DB --local`. The production deploy workflow applies pending
+migrations before publishing the Worker.
 
 For each ballot, use an existing published event and add one `vote_polls` row for that day and event with `opens_at` and `closes_at` as Unix seconds. Open talk submissions for the same event. The ballot includes every talk with that `event_id` as soon as the talk is saved.
 
@@ -161,7 +162,7 @@ Talk submissions are available on the event's calendar day in Europe/Zurich. The
 
 ### Production
 
-1. Apply the migrations to production D1 with `npx wrangler d1 migrations apply DB --remote` before deploying the Worker.
+1. Give the production `CLOUDFLARE_API_TOKEN` account-level **D1 Edit** permission alongside its existing deploy permissions. The deploy workflow applies pending migrations to production D1 and stops if a migration fails.
 2. Create a managed [Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/) and authorize each public hostname in the widget settings. Add `TURNSTILE_SITE_KEY` and `TURNSTILE_HOSTNAME` under `vars` in Wrangler configuration. Use a comma-separated list of exact hostnames without schemes or ports. Store the widget secret with `npx wrangler secret put TURNSTILE_SECRET_KEY`.
 3. Set `talk_submissions_open = 1` on the published event in production D1 to enable the form on the event day. Set it back to `0` to close the form early.
 
