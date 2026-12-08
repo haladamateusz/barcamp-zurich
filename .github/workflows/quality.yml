@@ -2,8 +2,9 @@ name: Quality checks
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read

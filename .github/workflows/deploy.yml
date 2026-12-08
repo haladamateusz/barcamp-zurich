@@ -1,0 +1,78 @@
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  checks:
+    name: Wait for quality and end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+    steps:
+      - name: Check workflow results for this commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deadline=$((SECONDS + 20 * 60))
+          while (( SECONDS < deadline )); do
+            all_passed=true
+            for workflow in quality.yml e2e.yml; do
+              result=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
+                -f event=push -f branch=main -f head_sha="$GITHUB_SHA" -F per_page=1 \
+                --jq '.workflow_runs[0] | if .status == "completed" then .conclusion else "pending" end')
+              echo "$workflow: $result"
+              case "$result" in
+                success) ;;
+                pending) all_passed=false ;;
+                *) echo "::error::$workflow finished with $result for $GITHUB_SHA"; exit 1 ;;
+              esac
+            done
+            if [[ "$all_passed" == true ]]; then
+              exit 0
+            fi
+            sleep 30
+          done
+
+          echo "::error::Timed out waiting for quality and end-to-end tests for $GITHUB_SHA"
+          exit 1
+
+  deploy:
+    name: Deploy Worker
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    environment: production
+    concurrency:
+      group: cloudflare-production
+      queue: max
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy the current main commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.ENVIRONMENT_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$GITHUB_SHA" != "$main_sha" ]]; then
+            echo "Skipping $GITHUB_SHA because main has advanced to $main_sha."
+            exit 0
+          fi
+          npx wrangler deploy

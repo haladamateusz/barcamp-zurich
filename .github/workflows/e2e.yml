@@ -30,7 +30,3 @@ jobs:
           name: playwright-test-results
           path: test-results/
           if-no-files-found: ignore
-
-  quality:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/quality.yml
