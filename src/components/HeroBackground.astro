@@ -1,19 +1,20 @@
 ---
 interface Props {
+	denseOnWide?: boolean;
 	iconScale?: number;
 	evenSpacing?: boolean;
 	namesShortcut?: boolean;
 }
 
-const { iconScale = 1, evenSpacing = false, namesShortcut = false } = Astro.props;
-const iconSlots = Array.from({ length: 17 }, (_, index) => ({
+const { denseOnWide = false, iconScale = 1, evenSpacing = false, namesShortcut = false } = Astro.props;
+const iconSlots = Array.from({ length: denseOnWide ? 32 : 17 }, (_, index) => ({
 	'--size': `${(40 + (index * 7 % 21)) * 0.85 * 0.85 * iconScale}px`,
 	'--tilt': `${(index * 11 % 19) - 9}deg`,
 }));
 ---
 
 <div
-	class="hero-background"
+	class:list={['hero-background', { 'hero-background--dense': denseOnWide }]}
 	data-even-spacing={evenSpacing || undefined}
 	data-names-shortcut={namesShortcut || undefined}
 	aria-hidden="true"
@@ -36,6 +37,7 @@ const iconSlots = Array.from({ length: 17 }, (_, index) => ({
 
 <style>
 	.hero-background {
+		--icon-count: 17;
 		position: absolute;
 		inset: 0;
 		z-index: -1;
@@ -43,11 +45,23 @@ const iconSlots = Array.from({ length: 17 }, (_, index) => ({
 		user-select: none;
 		visibility: hidden;
 	}
+	@media (max-width: 40rem) {
+		.hero-background { --icon-count: 6; }
+	}
+	@media (min-width: 90rem) {
+		.hero-background--dense {
+			--icon-count: 24;
+			--wide-icon-scale: 1.33;
+		}
+	}
+	@media (min-width: 120rem) {
+		.hero-background--dense { --icon-count: 32; }
+	}
 	.hero-background[data-ready] { visibility: visible; }
 	.technology-position {
 		position: absolute;
-		width: var(--size);
-		height: var(--size);
+		width: calc(var(--size) * var(--wide-icon-scale, 1));
+		height: calc(var(--size) * var(--wide-icon-scale, 1));
 		transform: translate(-50%, -50%) rotate(var(--tilt));
 	}
 	.technology-mark {

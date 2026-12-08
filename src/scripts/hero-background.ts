@@ -90,15 +90,25 @@ export function distributeLogos(width: number, height: number, obstacles: Rect[]
 	const radii = originalRadii.map(radius => radius * sizeScale);
 	const padding = width < 640 ? 6 : 12;
 	const footprint = Math.max(...radii) + padding;
-	const candidates: (Point & { space: number })[] = [];
+	const candidates: (Point & { score: number; radiusLimit: number })[] = [];
 	for (let y = footprint; y <= height - footprint; y += 10) {
 		for (let x = footprint; x <= width - footprint; x += 10) {
 			const point = { x, y };
 			const space = clearance(point, width, height, obstacles);
-			if (space >= footprint) candidates.push({ ...point, space });
+			if (space >= footprint) candidates.push({ ...point, score: space * 2, radiusLimit: Infinity });
 		}
 	}
 	const anchors: Point[] = [];
+	function addAnchor(point: Point) {
+		const radius = radii[anchors.length];
+		anchors.push({ x: point.x, y: point.y });
+		// Each new anchor can only reduce a candidate's spacing and available radius.
+		for (const candidate of candidates) {
+			const gap = distance(candidate, point);
+			candidate.score = Math.min(candidate.score, gap);
+			candidate.radiusLimit = Math.min(candidate.radiusLimit, gap - radius - padding * 2);
+		}
+	}
 	// Reserve the requested side spaces before distributing the remaining logos.
 	for (const region of preferredRegions.slice(0, radii.length)) {
 		const center = { x: (region.left + region.right) / 2, y: (region.top + region.bottom) / 2 };
@@ -107,20 +117,15 @@ export function distributeLogos(width: number, height: number, obstacles: Rect[]
 			&& anchors.every(anchor => distance(point, anchor) >= footprint * 2));
 		const best = available.reduce<typeof available[number] | undefined>((nearest, point) =>
 			!nearest || distance(point, center) < distance(nearest, center) ? point : nearest, undefined);
-		if (best) anchors.push({ x: best.x, y: best.y });
+		if (best) addAnchor(best);
 	}
-	for (const _ of radii.slice(anchors.length)) {
+	for (const radius of radii.slice(anchors.length)) {
 		let best: typeof candidates[number] | undefined;
-		let bestScore = -1;
 		for (const candidate of candidates) {
-			if (anchors.some((anchor, index) => distance(candidate, anchor)
-				< radii[anchors.length] + radii[index] + padding * 2)) continue;
-			const nearest = anchors.length ? Math.min(...anchors.map(anchor => distance(candidate, anchor))) : Infinity;
-			const score = Math.min(nearest, candidate.space * 2);
-			if (score > bestScore) { best = candidate; bestScore = score; }
+			if (candidate.radiusLimit >= radius && (!best || candidate.score > best.score)) best = candidate;
 		}
 		if (!best) break;
-		anchors.push({ x: best.x, y: best.y });
+		addAnchor(best);
 	}
 	// Compact screens retain the original logo size; never shrink their marks.
 	if (width >= 1024 && anchors.length < radii.length && sizeScale > 0.55) {
@@ -228,8 +233,9 @@ export function initHeroBackground(background: HTMLElement) {
 	function layout() {
 		if (disposed) return;
 		animations.forEach(animation => animation.cancel());
-		const icons = allIcons.slice(0, window.matchMedia('(max-width: 40rem)').matches ? 6 : allIcons.length);
-		allIcons.forEach(icon => { icon.hidden = !icons.includes(icon); });
+		const iconCount = Number(getComputedStyle(background).getPropertyValue('--icon-count'));
+		const icons = allIcons.slice(0, iconCount);
+		allIcons.forEach((icon, index) => { icon.hidden = index >= iconCount; });
 		const bounds = hero!.getBoundingClientRect();
 		const local = (rect: DOMRect, extra: Partial<Rect> = {}): Rect => {
 			return { left: rect.left - bounds.left, right: rect.right - bounds.left,
@@ -294,6 +300,8 @@ export function initHeroBackground(background: HTMLElement) {
 			}
 		}
 		const positions = distributeLogos(bounds.width, bounds.height, obstacles, radii, 1, preferredRegions, evenSpacing);
+		const extraLogos = Math.max(0, positions.length - 17);
+		const durationScale = 1 + extraLogos / 30;
 		animations = [];
 		icons.forEach((icon, index) => {
 			const position = positions[index];
@@ -329,9 +337,9 @@ export function initHeroBackground(background: HTMLElement) {
 			const path = fitLogoPath(position, wave, radii[index] * position.sizeScale, bounds.width, bounds.height, obstacles, positions);
 			const frames = path.map((point, step) => ({ transform: `translate(${point.x}px, ${point.y}px) rotate(${Math.sin(step / 180 * Math.PI * 4 + phase) * 6}deg)` }));
 			const animation = icon.querySelector('.technology-mark')!.animate(frames,
-				{ duration: 80000 + random() * 40000, iterations: Infinity });
+				{ duration: (80000 + random() * 40000) * durationScale, iterations: Infinity });
 			animation.pause();
-			animation.currentTime = random() * 84000;
+			animation.currentTime = random() * 84000 * durationScale;
 			animations.push(animation);
 		});
 		background.dataset.ready = '';
