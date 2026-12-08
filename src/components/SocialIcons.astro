@@ -1,14 +1,11 @@
 ---
 import MeetupIcon from '../assets/icons/meetup.svg';
 import LinkedInIcon from '../assets/icons/linkedin.svg';
+import { linkedInUrl, meetupGroupUrl } from '../lib/site-links';
 
 const socials = [
-	{ label: 'Meetup', href: 'https://www.meetup.com/barcamp-zurich/', Icon: MeetupIcon },
-	{
-		label: 'LinkedIn',
-		href: 'https://www.linkedin.com/company/barcamp-zurich',
-		Icon: LinkedInIcon,
-	},
+	{ label: 'Meetup', href: meetupGroupUrl, Icon: MeetupIcon },
+	{ label: 'LinkedIn', href: linkedInUrl, Icon: LinkedInIcon },
 ];
 ---
 
