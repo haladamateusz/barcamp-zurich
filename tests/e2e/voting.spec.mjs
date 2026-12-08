@@ -208,6 +208,30 @@ test('accepts talks only for an existing open event on the Zürich calendar day'
 	expect(await db.prepare('SELECT COUNT(*) AS count FROM events').first()).toEqual({ count: 4 });
 });
 
+test('centers empty and unavailable ballot and submission pages', async ({ page, worker }) => {
+	const { url, db } = worker;
+	const missingPoll = '?poll=12345678-1234-4234-8234-123456789abc';
+	await skipExternalFonts(page);
+
+	async function expectOutcome(path, status, heading, iconPath) {
+		const response = await page.goto(new URL(path, url).href);
+		expect(response.status()).toBe(status);
+		const main = page.getByRole('main');
+		await expect(main.getByRole('heading')).toHaveCount(1);
+		await expect(main.getByRole('paragraph')).toHaveCount(0);
+		await expect(main.locator('svg path')).toHaveAttribute('d', iconPath);
+		await expectCenteredOutcome(page, main.getByRole('heading', { name: heading, exact: true }));
+	}
+
+	await expectOutcome(`/vote${missingPoll}`, 404, 'Voting has closed', 'M12 6.5V12l3.5 2');
+	await expectOutcome('/vote/results', 404, 'No ballot to display', 'm8 8 8 8m0-8-8 8');
+
+	await db.prepare('ALTER TABLE events RENAME TO unavailable_events').run();
+	await expectOutcome('/vote', 503, 'Voting has closed', 'M12 6.5V12l3.5 2');
+	await expectOutcome('/submit-talk', 503, 'Talk submissions are closed', 'm8 8 8 8m0-8-8 8');
+	await expectOutcome('/vote/results', 503, 'No ballot to display', 'm8 8 8 8m0-8-8 8');
+});
+
 test('submits talks, rate-limits the sixth submission, and animates live votes', async ({
 	page,
 	browser,
@@ -225,7 +249,7 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 
 	await test.step('Start with no ballot and open one with no talks', async () => {
 		await page.goto(new URL('/vote', url).href);
-		await expect(page.getByText('There is no ballot to display.')).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Voting has closed' })).toBeVisible();
 		await expect(page.getByRole('link', { name: 'View voting results' })).toHaveCount(0);
 		const { id } = await openBallot(db);
 		ballot = new URL(`/vote?poll=${id}`, url).href;

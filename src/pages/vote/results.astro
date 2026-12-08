@@ -1,5 +1,6 @@
 ---
 import '../../styles/global.css';
+import Confirmation from '../../components/Confirmation.astro';
 import Navbar from '../../components/Navbar.astro';
 import TalkList from '../../components/TalkList.astro';
 import VoteResultRow from '../../components/VoteResultRow.astro';
@@ -11,10 +12,8 @@ let pollId = readPollId(Astro.url.searchParams);
 Astro.response.headers.set('Cache-Control', 'no-store');
 
 let results: Awaited<ReturnType<typeof loadVoteResults>> = null;
-let status = 'There is no ballot to display.';
 if (pollId === undefined) {
 	Astro.response.status = 400;
-	status = 'Open a valid voting results link.';
 } else {
 	try {
 		pollId ??= (await loadPoll(null))?.id;
@@ -23,9 +22,10 @@ if (pollId === undefined) {
 	} catch (error) {
 		console.error('Could not load vote results', error);
 		Astro.response.status = 503;
-		status = 'Results are temporarily unavailable. Please reload the page.';
 	}
 }
+const invalidLink = Astro.response.status === 400;
+const noBallot = !results && !invalidLink;
 
 const dateLabel =
 	results &&
@@ -55,27 +55,34 @@ const live = results && results.closesAt > Date.now() / 1000;
 		<Navbar />
 		<main
 			id="main"
-			class="content-container content-container--narrow content-container--below-navbar content-container--voting"
+			class:list={[
+				'content-container content-container--narrow content-container--below-navbar',
+				noBallot ? 'content-container--outcome' : 'content-container--voting',
+			]}
 			tabindex="-1"
 		>
-			<header>
-				<div class="heading-row">
-					<h1 class="page-heading">{live ? 'Live voting results' : 'Voting results'}</h1>
+			{!noBallot && (
+				<header>
+					<div class="heading-row">
+						<h1 class="page-heading">{live ? 'Live voting results' : 'Voting results'}</h1>
+						{results && (
+							<p class="total" aria-live="polite" aria-atomic="true">
+								<strong data-total>{results.totalVotes}</strong>{' '}
+								<span data-total-label>
+									{results.totalVotes === 1 ? 'vote cast' : 'votes cast'}
+								</span>
+							</p>
+						)}
+					</div>
 					{results && (
-						<p class="total" aria-live="polite" aria-atomic="true">
-							<strong data-total>{results.totalVotes}</strong>{' '}
-							<span data-total-label>{results.totalVotes === 1 ? 'vote cast' : 'votes cast'}</span>
+						<p class="page-heading-meta">
+							<span>{results.eventTitle}</span>
+							<span aria-hidden="true">·</span>
+							<time datetime={results.day}>{dateLabel}</time>
 						</p>
 					)}
-				</div>
-				{results && (
-					<p class="page-heading-meta">
-						<span>{results.eventTitle}</span>
-						<span aria-hidden="true">·</span>
-						<time datetime={results.day}>{dateLabel}</time>
-					</p>
-				)}
-			</header>
+				</header>
+			)}
 
 			{results ? (
 				<section
@@ -97,8 +104,10 @@ const live = results && results.closesAt > Date.now() / 1000;
 						</template>
 					)}
 				</section>
+			) : invalidLink ? (
+				<p class="message">Open a valid voting results link.</p>
 			) : (
-				<p class="message">{status}</p>
+				<Confirmation heading="No ballot to display" icon="x" />
 			)}
 		</main>
 	</body>
@@ -253,7 +262,7 @@ const live = results && results.closesAt > Date.now() / 1000;
 </script>
 
 <style>
-	main {
+	main.content-container--voting {
 		display: flex;
 		flex-direction: column;
 		block-size: 100dvh;

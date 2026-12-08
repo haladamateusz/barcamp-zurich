@@ -73,7 +73,7 @@ if (pollId === undefined) {
 
 		if (!poll) {
 			response.status = isPost || pollId ? 404 : 200;
-			status = 'There is no ballot to display.';
+			outcome = 'closed';
 		} else if (!isPost && voter && (await hasVoted(poll.id, voter))) {
 			outcome = 'recorded';
 		} else if (Date.now() < poll.opens_at * 1000) {
@@ -116,9 +116,10 @@ if (pollId === undefined) {
 				issueVoter(cookies, poll.day, poll.closes_at);
 			}
 		}
-	} catch {
+	} catch (error) {
+		console.error('Could not process ballot request', error);
 		response.status = 503;
-		status = 'Voting is temporarily unavailable. Please try again.';
+		outcome = 'closed';
 	}
 }
 
@@ -126,7 +127,10 @@ const choiceLimit = Math.min(maxTalkChoices, talks.length);
 const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Recorded';
 const today = dayInZurich.format(new Date());
 const resultsHref =
-	poll && poll.day === today && dayInZurich.format(poll.starts_at * 1000) === today
+	response.status !== 503 &&
+	poll &&
+	poll.day === today &&
+	dayInZurich.format(poll.starts_at * 1000) === today
 		? `/vote/results?poll=${poll.id}`
 		: undefined;
 ---
@@ -172,7 +176,7 @@ const resultsHref =
 				</header>
 			)}
 
-			{outcome === 'closed' && poll ? (
+			{outcome === 'closed' ? (
 				<Confirmation
 					heading={outcomeHeading}
 					icon="clock"

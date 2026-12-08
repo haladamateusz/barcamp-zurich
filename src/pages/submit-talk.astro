@@ -15,18 +15,15 @@ Astro.response.headers.set('Referrer-Policy', 'same-origin');
 
 let event: Awaited<ReturnType<typeof loadSubmissionEvent>> = null;
 let siteKey = '';
-let message = '';
 try {
 	event = await loadSubmissionEvent();
 	if (event) siteKey = loadSubmissionSettings(Astro.url.hostname)?.siteKey ?? '';
 	if (event && !siteKey) Astro.response.status = 503;
-} catch {
+} catch (error) {
+	console.error('Could not load talk submission settings', error);
 	Astro.response.status = 503;
 }
-if (Astro.response.status === 503) {
-	message = 'Talk submissions are temporarily unavailable. Please check back soon.';
-}
-const submissionsClosed = !event && !message;
+const submissionsClosed = !event || Astro.response.status === 503;
 const pageHeading = submissionsClosed ? 'Talk submissions are closed' : 'Submit a talk';
 
 const fields = [
@@ -101,8 +98,6 @@ const fields = [
 
 			{submissionsClosed ? (
 				<Confirmation heading={pageHeading} icon="x" />
-			) : message ? (
-				<Notice tone="error">{message}</Notice>
 			) : (
 				<>
 					<form id="talk-form" class="talk-form" method="post" action="/api/submissions">
