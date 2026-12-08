@@ -1,0 +1,31 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'div'> {
+	tone?: 'info' | 'error';
+}
+
+const { tone = 'info', ...attributes } = Astro.props;
+---
+
+<div {...attributes} data-tone={tone}><slot /></div>
+
+<style>
+	div:not([hidden], :empty) {
+		--notice-accent: var(--color-brand);
+		display: grid;
+		gap: var(--space-sm);
+		margin-block-start: var(--notice-spacing, var(--space-xl));
+		padding: var(--space-lg);
+		border: 1px solid var(--color-border);
+		border-inline-start: var(--space-xs) solid var(--notice-accent);
+		border-radius: var(--space-sm);
+		background: color-mix(in srgb, var(--color-surface), var(--notice-accent) 5%);
+		line-height: 1.65;
+		overflow-wrap: anywhere;
+	}
+
+	div[data-tone='error'] {
+		--notice-accent: light-dark(#b42318, #ff8a80);
+	}
+</style>

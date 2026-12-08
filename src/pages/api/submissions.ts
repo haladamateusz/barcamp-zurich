@@ -30,11 +30,11 @@ export const POST: APIRoute = async ({ request, url }) => {
 		const parsed = submissionSchema.safeParse(Object.fromEntries(form));
 		if (!parsed.success) {
 			const { fieldErrors } = z.flattenError(parsed.error);
-			const { title, speaker, social } = fieldErrors;
-			if (title || speaker || social) {
+			const { title, speaker, company, social } = fieldErrors;
+			if (title || speaker || company || social) {
 				return Response.json({
 					message: 'Check the highlighted fields and try again.',
-					fields: { title: title?.[0], speaker: speaker?.[0], social: social?.[0] },
+					fields: { title: title?.[0], speaker: speaker?.[0], company: company?.[0], social: social?.[0] },
 				}, { status: 400, headers });
 			}
 			if (fieldErrors['cf-turnstile-response']) return error(400, 'Complete the verification and try again.');

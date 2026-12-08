@@ -1,0 +1,43 @@
+---
+interface Props {
+	id?: string;
+	hidden?: boolean;
+	heading: string;
+	icon?: 'check' | 'clock';
+	actionHref: string;
+	actionLabel: string;
+}
+
+const { id, hidden, heading, icon = 'check', actionHref, actionLabel } = Astro.props;
+---
+
+<section id={id} class="confirmation" hidden={hidden}>
+	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+		<circle cx="12" cy="12" r="10" />
+		<path d={icon === 'clock' ? 'M12 6.5V12l3.5 2' : 'm7.5 12 3 3 6-6'} stroke-linecap="round" stroke-linejoin="round" />
+	</svg>
+	<h1 class="page-heading" tabindex="-1">{heading}</h1>
+	<p><slot /></p>
+	<a class="primary-action" href={actionHref}>{actionLabel}</a>
+</section>
+
+<style>
+	.confirmation:not([hidden]) {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-md);
+		text-align: center;
+	}
+	svg {
+		inline-size: 4.5rem;
+		block-size: 4.5rem;
+		color: var(--color-brand);
+	}
+	p { margin: 0; }
+	a {
+		display: inline-flex;
+		align-items: center;
+		margin-block-start: var(--space-sm);
+		text-decoration: none;
+	}
+</style>

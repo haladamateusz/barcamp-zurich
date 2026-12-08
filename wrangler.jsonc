@@ -27,6 +27,6 @@
 	],
 	"vars": {
 		"TURNSTILE_SITE_KEY": "0x4AAAAAAGY5eNGucpesTWng",
-		"TURNSTILE_HOSTNAME": "barcamp-zurich.haladamateusz.workers.dev"
+		"TURNSTILE_HOSTNAME": "barcamp-zurich.haladamateusz.workers.dev,barcamp.zuerich"
 	}
 }

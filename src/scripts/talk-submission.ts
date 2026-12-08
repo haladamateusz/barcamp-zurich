@@ -14,25 +14,72 @@ interface Turnstile {
 	reset(widgetId: string): void;
 }
 
+function retryDelay(header: string | null) {
+	const delay = header && /^\d+$/.test(header)
+		? Number(header) * 1000
+		: Date.parse(header ?? '') - Date.now();
+	return Number.isFinite(delay) ? Math.max(0, delay) : 60_000;
+}
+
 const form = document.querySelector<HTMLFormElement>('#talk-form');
+const formFields = document.querySelector<HTMLElement>('#talk-fields');
 const container = document.querySelector<HTMLElement>('#talk-verification');
 const status = document.querySelector<HTMLElement>('#talk-status');
+const submissionError = document.querySelector<HTMLElement>('#talk-error');
 const success = document.querySelector<HTMLElement>('#talk-success');
+const retryMessage = document.querySelector<HTMLElement>('#talk-retry');
+const retryCountdown = document.querySelector<HTMLElement>('#talk-retry-countdown');
+const heading = document.querySelector<HTMLHeadingElement>('#talk-heading');
+const headingLabel = heading?.querySelector('span');
 
-if (form && container && status && success) {
+if (form && formFields && container && status && submissionError && success
+	&& retryMessage && retryCountdown && heading && headingLabel) {
 	const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 	const key = form.querySelector<HTMLInputElement>('input[name="submission_key"]')!.value;
-	const fields = ['title', 'speaker', 'social'] as const;
+	const title = form.querySelector<HTMLInputElement>('#title')!;
+	const speaker = form.querySelector<HTMLInputElement>('#speaker')!;
+	const fields = ['title', 'speaker', 'company', 'social'] as const;
 	let token = '';
 	let sending = false;
+	let retryAt = 0;
+	let retryTimer: number | undefined;
 	let widgetId: string;
 	let turnstile: Turnstile;
 
+	const canSubmit = () => !sending && !form.hidden && performance.now() >= retryAt
+		&& !!token && !!title.value.trim() && !!speaker.value.trim();
+	const updateSubmitButton = () => {
+		button.disabled = !canSubmit();
+		container.hidden = formFields.hidden && !!token;
+		if (formFields.hidden && performance.now() >= retryAt) {
+			retryCountdown.textContent = token ? 'Try again now.' : 'Complete verification to try again.';
+		}
+	};
+
+	const setRetryView = (active: boolean) => {
+		formFields.hidden = active;
+		retryMessage.hidden = !active;
+		form.classList.toggle('is-rate-limited', active);
+		heading.classList.toggle('is-rate-limited', active);
+		headingLabel.textContent = active ? 'Too many requests.' : 'Submit a talk';
+		button.textContent = active ? 'Submit talk again' : 'Submit talk';
+	};
+
+	const updateCountdown = () => {
+		const remaining = Math.max(0, retryAt - performance.now());
+		const seconds = Math.ceil(remaining / 1000);
+		if (seconds) {
+			retryCountdown.textContent = `Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`;
+			retryTimer = window.setTimeout(updateCountdown, remaining - (seconds - 1) * 1000);
+		}
+		updateSubmitButton();
+	};
+
 	const showWidgetError = () => {
 		token = '';
-		button.disabled = true;
-		if (!sending && !status.textContent) {
-			status.textContent = 'Verification couldn’t load. Check your connection or reload the page.';
+		updateSubmitButton();
+		if (!sending && !submissionError.textContent) {
+			submissionError.textContent = 'Verification couldn’t load. Check your connection or reload the page.';
 		}
 	};
 
@@ -55,11 +102,11 @@ if (form && container && status && success) {
 				'response-field': false,
 				callback(value) {
 					token = value;
-					button.disabled = sending;
+					updateSubmitButton();
 				},
 				'expired-callback'() {
 					token = '';
-					button.disabled = true;
+					updateSubmitButton();
 					turnstile.reset(widgetId);
 				},
 				'error-callback': showWidgetError,
@@ -69,6 +116,8 @@ if (form && container && status && success) {
 		}
 	});
 	document.head.appendChild(script);
+	form.addEventListener('input', updateSubmitButton);
+	form.addEventListener('change', updateSubmitButton);
 
 	for (const name of fields) {
 		const input = form.querySelector<HTMLInputElement>('#' + name)!;
@@ -81,30 +130,45 @@ if (form && container && status && success) {
 
 	form.addEventListener('submit', async (event) => {
 		event.preventDefault();
-		if (sending || !token) return;
+		if (!canSubmit()) return;
 
 		const body = new URLSearchParams();
 		for (const [name, value] of new FormData(form)) {
 			if (typeof value === 'string') body.set(name, value);
 		}
 		body.set('cf-turnstile-response', token);
-		sending = button.disabled = true;
+		sending = true;
+		updateSubmitButton();
+		submissionError.textContent = '';
 		status.textContent = 'Submitting your talk…';
+		let rateLimited = false;
 
 		try {
 			const response = await fetch(form.action, {
 				method: 'POST', body, signal: AbortSignal.timeout(15_000),
 			});
+			clearTimeout(retryTimer);
+			if (response.status === 429) {
+				rateLimited = true;
+				retryAt = performance.now() + retryDelay(response.headers.get('Retry-After'));
+				setRetryView(true);
+				updateCountdown();
+				heading.focus();
+				return;
+			}
+			if (formFields.hidden) setRetryView(false);
+
 			if (response.status === 201 || response.status === 204) {
+				heading.hidden = true;
 				form.hidden = true;
 				success.hidden = false;
-				success.querySelector('h2')?.focus();
+				success.querySelector('h1')?.focus();
 				return;
 			}
 
 			const result: { message: string; fields?: Partial<Record<(typeof fields)[number], string>> } =
 				await response.json();
-			status.textContent = result.message;
+			submissionError.textContent = result.message;
 			let firstInvalid: HTMLInputElement | undefined;
 			for (const name of fields) {
 				const text = result.fields?.[name];
@@ -117,14 +181,19 @@ if (form && container && status && success) {
 				input.setAttribute('aria-describedby', error.id);
 				firstInvalid ??= input;
 			}
-			(firstInvalid ?? status).focus();
+			(firstInvalid ?? submissionError).focus();
 		} catch {
-			status.textContent = 'We couldn’t confirm your submission. Please try again.';
-			status.focus();
+			clearTimeout(retryTimer);
+			if (formFields.hidden) setRetryView(false);
+			submissionError.textContent = 'We couldn’t confirm your submission. Please try again.';
+			submissionError.focus();
 		} finally {
+			status.textContent = '';
 			sending = false;
-			token = '';
-			if (!form.hidden) turnstile.reset(widgetId);
+			// Rate-limited requests are rejected before their Turnstile token is verified.
+			if (!rateLimited) token = '';
+			updateSubmitButton();
+			if (!form.hidden && !rateLimited) turnstile.reset(widgetId);
 		}
 	});
 }

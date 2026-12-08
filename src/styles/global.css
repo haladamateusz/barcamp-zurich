@@ -8,6 +8,8 @@
 	--space-lg: 1.5rem;
 	--space-xl: 2rem;
 	--content-max-width: 72rem;
+	--site-header-top: max(var(--space-lg), env(safe-area-inset-top, 0px));
+	--site-header-min-height: 80px;
 	--radius-pill: 999px;
 	--hero-navy: #031321;
 	--hero-blue: #0066cc;
@@ -79,8 +81,63 @@ textarea {
 	margin-inline: auto;
 }
 
+.content-container--narrow {
+	max-inline-size: 42rem;
+}
+
 @media (max-width: 63.999rem) {
-	:root { --content-max-width: 40rem; }
+	:root {
+		--content-max-width: 40rem;
+		--site-header-top: max(var(--space-md), env(safe-area-inset-top, 0px));
+	}
+}
+
+.content-container--below-navbar {
+	padding-block: calc(var(--site-header-top) + var(--site-header-min-height) + 2.75rem) var(--space-xl);
+}
+
+.content-container--voting {
+	padding-block-end: max(4rem, env(safe-area-inset-bottom, 0px));
+}
+
+.page-heading {
+	margin: 0;
+	font-size: clamp(1.75rem, 5.5vw, 3rem);
+	font-weight: 500;
+	line-height: 1.12;
+	letter-spacing: -0.05em;
+	text-wrap: balance;
+}
+
+.primary-action {
+	min-block-size: 3rem;
+	padding: var(--space-sm) var(--space-lg);
+	border: 0;
+	border-radius: var(--radius-pill);
+	background: var(--color-action);
+	color: var(--color-action-text);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+.primary-action:not(:disabled):is(:hover, :focus-visible) { background: var(--color-action-hover); }
+.primary-action:disabled { opacity: 0.65; cursor: default; }
+
+.page-heading-meta {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-sm);
+	margin: var(--space-sm) 0 0;
+	color: var(--color-muted);
+	font-size: 0.875rem;
+	line-height: 1.5;
+	white-space: nowrap;
+}
+
+.page-heading-meta > :first-child {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* Shared lower-page surface and spacing system. */

@@ -1,4 +1,4 @@
-export async function readUrlEncodedForm(request: Request, maxBytes: number) {
+export async function readUrlEncodedForm(request: Request, maxBytes: number, repeatedField?: string) {
 	const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
 	if (type !== 'application/x-www-form-urlencoded' || !request.body) return null;
 
@@ -23,7 +23,7 @@ export async function readUrlEncodedForm(request: Request, maxBytes: number) {
 
 	const fields = new URLSearchParams(new TextDecoder().decode(buffer.subarray(0, length)));
 	for (const field of fields.keys()) {
-		if (fields.getAll(field).length !== 1) return null;
+		if (field !== repeatedField && fields.getAll(field).length !== 1) return null;
 	}
 	return fields;
 }

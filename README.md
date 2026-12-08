@@ -44,17 +44,17 @@ Feel free to check [our documentation](https://docs.astro.build) or jump into ou
 
 ## Talk submissions
 
-`/talk-submission` sends the talk title, speaker name and one optional HTTPS link to `POST /api/submissions`. The Worker validates the form and verifies the Turnstile token before writing to D1. The same form can be retried without creating a second talk. The form collects no email address.
+`/submit-talk` sends the talk title, speaker name, optional company name, one optional HTTPS link, and two optional website publication permissions to `POST /api/submissions`. The Worker validates the form and verifies the Turnstile token before writing to D1. The same form can be retried without creating a second talk. The form collects no email address.
 
 ### Local development
 
 1. Run `npx wrangler d1 migrations apply DB --local`. In local D1, set `talk_submissions_open = 1` on the published event that should accept talks.
-2. Start the app with `astro dev --background` and open `/talk-submission` on localhost. The dev server uses [Cloudflare's Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) by default. Develop against local D1 and use a separate D1 database for any deployed preview that needs sample data.
+2. Start the app with `astro dev --background` and open `/submit-talk` on localhost. The dev server uses [Cloudflare's Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) by default. Develop against local D1 and use a separate D1 database for any deployed preview that needs sample data.
 
 ### Production
 
 1. Apply the migrations to production D1 with `npx wrangler d1 migrations apply DB --remote` before deploying the Worker.
-2. Create a managed [Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/) for the form's public hostname. Add `TURNSTILE_SITE_KEY` and `TURNSTILE_HOSTNAME` (the exact hostname, without a scheme or port) under `vars` in Wrangler configuration. Store its secret with `npx wrangler secret put TURNSTILE_SECRET_KEY`.
+2. Create a managed [Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/) and authorize each public hostname in the widget settings. Add `TURNSTILE_SITE_KEY` and `TURNSTILE_HOSTNAME` under `vars` in Wrangler configuration. Use a comma-separated list of exact hostnames without schemes or ports. Store the widget secret with `npx wrangler secret put TURNSTILE_SECRET_KEY`.
 3. Set `talk_submissions_open = 1` on the published event in production D1 when ready. Set it back to `0` to close the form. If several published events are open, the earliest event is selected.
 
-Review submissions in the Cloudflare dashboard. Talks are private by default. Set a talk's `published` flag to `1` when it is ready to appear on the ballot.
+Review submission permissions in the Cloudflare dashboard. Check that `allow_talk_publication` is `1` before featuring the title and speaker name elsewhere on the website. Check that `allow_photo_publication` is `1` before posting a photo of the speaker. A value of `0` means the form recorded no permission, including for submissions received before the checkboxes were added.
