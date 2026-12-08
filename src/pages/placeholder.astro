@@ -15,7 +15,7 @@ export const prerender = true;
 	</head>
 	<body>
 		<main class="hero">
-			<HeroBackground iconScale={1.33} evenSpacing namesShortcut />
+			<HeroBackground denseOnWide iconScale={1.33} evenSpacing namesShortcut />
 			<h1 data-hero-background-obstacle>
 				<Fragment set:html={fireLogo} />
 			</h1>
@@ -35,7 +35,7 @@ export const prerender = true;
 	}
 
 	h1 {
-		width: min(100%, 58rem);
+		width: clamp(90%, 58rem, 100%);
 		margin: 0;
 	}
 
