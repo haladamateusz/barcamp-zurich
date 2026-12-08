@@ -1,0 +1,60 @@
+---
+import '../../styles/global.css';
+
+export const prerender = false;
+
+const { dashboardEmail } = Astro.locals;
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link href="https://fonts.googleapis.com/css2?family=Sora:wght@100..800&display=swap" rel="stylesheet" />
+		<title>Dashboard · Barcamp Zürich</title>
+	</head>
+	<body>
+		<main class="content-container content-container--narrow dashboard">
+			<a class="back-link" href="/">← Back to Barcamp Zürich</a>
+			<h1 class="page-heading">Dashboard</h1>
+			<dl class="identity">
+				<dt>Signed in as</dt>
+				<dd>{dashboardEmail}</dd>
+			</dl>
+		</main>
+	</body>
+</html>
+
+<style>
+	.dashboard {
+		padding-block: clamp(2rem, 8vw, 6rem);
+	}
+
+	.back-link {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: 2.75rem;
+		margin-block-end: var(--space-lg);
+		color: var(--color-brand);
+		font-size: 0.875rem;
+		text-underline-offset: 0.2em;
+	}
+
+	.identity {
+		margin: var(--space-xl) 0 0;
+		padding-block-start: var(--space-md);
+		border-block-start: 1px solid var(--color-border);
+		line-height: 1.5;
+	}
+
+	.identity dt {
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+
+	.identity dd {
+		margin: var(--space-xs) 0 0;
+		overflow-wrap: anywhere;
+	}
+</style>

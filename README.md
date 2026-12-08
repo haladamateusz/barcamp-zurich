@@ -45,6 +45,56 @@ All commands are run from the root of the project, from a terminal:
 
 Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
 
+## Maintainer dashboard
+
+`/dashboard` shows the authenticated maintainer's email. Keep future admin endpoints
+under `/dashboard/` so they run through the same authentication middleware.
+
+### Cloudflare setup
+
+1. In **Zero Trust**, enable the **Cloudflare** identity provider if needed. Note the
+   team domain, for example `your-team.cloudflareaccess.com`.
+2. Go to **Access controls → Applications → Add an application** and create a
+   **Self-hosted** application with public hostname entries for both
+   `barcamp.zuerich/dashboard` and `barcamp.zuerich/dashboard/*`. Put both entries in
+   the same application so the Worker can validate one audience. Select **Cloudflare**
+   as the login method. [Application paths](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)
+3. Attach the existing staging maintainer policy if its allowlist matches the
+   production maintainers. Otherwise, add an **Allow** policy with **Include → Emails**
+   and enter their exact Cloudflare sign-in addresses. Save the application.
+4. Edit the Access application and copy its **Application Audience (AUD) Tag** under
+   **Additional settings**. In **Workers & Pages → barcamp-zurich → Settings →
+   Variables and Secrets**, add these values as **Secret** bindings so subsequent
+   Wrangler deploys retain them. [Find the audience tag](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/#get-your-aud-tag)
+
+   | Binding | Value |
+   | --- | --- |
+   | `DASHBOARD_ACCESS_TEAM_DOMAIN` | Team hostname only, such as `your-team.cloudflareaccess.com` |
+   | `DASHBOARD_ACCESS_AUD` | Audience tag for the production dashboard application |
+
+5. Deploy the app and open `https://barcamp.zuerich/dashboard` in a private window.
+   Confirm that Access prompts for sign-in and a maintainer lands on the dashboard.
+   Check that an unlisted account is denied and that the public homepage remains
+   reachable without signing in.
+
+If you deploy a staging Worker, configure the same two bindings there with the
+staging Access application's audience. Keep the production dashboard and staging
+as separate Access applications so each Worker accepts only its own audience.
+
+### Local setup
+
+1. Use the Node version in `.node-version` and install dependencies with `npm ci`.
+2. If Astro is already running, stop it with `npm run astro -- dev stop`. Start it
+   with `npm run dev:local -- --background`. This selects `wrangler.local.jsonc`,
+   which enables a fake maintainer identity for the Astro development server on a
+   loopback hostname.
+3. Open `http://localhost:4321/dashboard`. The page should show
+   `maintainer@example.test`. The dashboard landing page needs no database seed or
+   Cloudflare credentials.
+4. To check the denied state, stop that server with `npm run astro -- dev stop`,
+   start `npm run dev -- --background`, and revisit the same URL. It should return
+   HTTP 403. Use staging to test Cloudflare's actual sign-in flow.
+
 ## Talk voting
 
 `/vote` opens today's ballot in Europe/Zurich. Share `/vote?poll=<poll-uuid>` for a specific ballot.
