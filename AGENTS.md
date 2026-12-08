@@ -8,6 +8,10 @@ astro dev --background
 
 Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
 
+## Commit messages
+
+Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) for all commit messages. For example, `docs: document commit message conventions` or `fix(voting): handle empty poll results`.
+
 ## Documentation
 
 Full documentation: https://docs.astro.build
