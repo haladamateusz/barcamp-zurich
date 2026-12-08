@@ -2,8 +2,7 @@ name: Quality checks
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -11,6 +10,7 @@ permissions:
 
 jobs:
   quality:
+    name: Type check, lint, and formatting
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

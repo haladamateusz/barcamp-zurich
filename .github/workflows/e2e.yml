@@ -2,8 +2,7 @@ name: End-to-end tests
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -11,6 +10,7 @@ permissions:
 
 jobs:
   playwright:
+    name: Playwright
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

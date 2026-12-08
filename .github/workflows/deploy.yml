@@ -1,54 +1,26 @@
-name: Deploy to Cloudflare
+name: Validate and deploy
 
 on:
   push:
     branches: [main]
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
-  checks:
-    name: Wait for quality and end-to-end tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      actions: read
-    steps:
-      - name: Check workflow results for this commit
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          deadline=$((SECONDS + 20 * 60))
-          while (( SECONDS < deadline )); do
-            all_passed=true
-            for workflow in quality.yml e2e.yml; do
-              result=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
-                -f event=push -f branch=main -f head_sha="$GITHUB_SHA" -F per_page=1 \
-                --jq '.workflow_runs[0] | if .status == "completed" then .conclusion else "pending" end')
-              echo "$workflow: $result"
-              case "$result" in
-                success) ;;
-                pending) all_passed=false ;;
-                *) echo "::error::$workflow finished with $result for $GITHUB_SHA"; exit 1 ;;
-              esac
-            done
-            if [[ "$all_passed" == true ]]; then
-              exit 0
-            fi
-            sleep 30
-          done
+  quality:
+    name: Quality checks
+    uses: ./.github/workflows/quality.yml
 
-          echo "::error::Timed out waiting for quality and end-to-end tests for $GITHUB_SHA"
-          exit 1
+  e2e:
+    name: End-to-end tests
+    uses: ./.github/workflows/e2e.yml
 
   deploy:
-    name: Deploy Worker
-    needs: checks
+    name: Deploy to Cloudflare
+    needs: [quality, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
     environment: production
     concurrency:
       group: cloudflare-production
