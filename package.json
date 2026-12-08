@@ -9,6 +9,10 @@
     "dev": "astro dev",
     "dev:local": "CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=wrangler.local.jsonc astro dev",
     "build": "astro build",
+    "check": "npm run generate-types && astro check",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write src scripts tests '*.mjs'",
+    "format:check": "prettier --check src scripts tests '*.mjs'",
     "test:e2e": "npm run build && playwright test",
     "preview": "astro preview",
     "astro": "astro",
@@ -23,8 +27,18 @@
     "wrangler": "^4.168.0"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@eslint/js": "^10.0.1",
     "@faker-js/faker": "^10.6.0",
     "@playwright/test": "^1.65.2",
-    "msw": "^3.0.10"
+    "eslint": "^10.16.0",
+    "eslint-plugin-astro": "^3.2.3",
+    "eslint-plugin-jsx-a11y-x": "^0.2.1",
+    "globals": "^17.15.0",
+    "msw": "^3.0.10",
+    "prettier": "^3.10.2",
+    "prettier-plugin-astro": "^1.1.2",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.75.0"
   }
 }

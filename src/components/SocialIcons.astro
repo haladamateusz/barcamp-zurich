@@ -4,7 +4,11 @@ import LinkedInIcon from '../assets/icons/linkedin.svg';
 
 const socials = [
 	{ label: 'Meetup', href: 'https://www.meetup.com/barcamp-zurich/', Icon: MeetupIcon },
-	{ label: 'LinkedIn', href: 'https://www.linkedin.com/company/barcamp-zurich', Icon: LinkedInIcon },
+	{
+		label: 'LinkedIn',
+		href: 'https://www.linkedin.com/company/barcamp-zurich',
+		Icon: LinkedInIcon,
+	},
 ];
 ---
 
@@ -32,5 +36,7 @@ const socials = [
 		color: var(--color-muted);
 		transition: color 140ms ease;
 	}
-	.social-icons a:hover { color: var(--color-text); }
+	.social-icons a:hover {
+		color: var(--color-text);
+	}
 </style>

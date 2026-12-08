@@ -8,7 +8,9 @@ interface Props extends HTMLAttributes<'div'> {
 const { tone = 'info', ...attributes } = Astro.props;
 ---
 
-<div {...attributes} data-tone={tone}><slot /></div>
+<div {...attributes} data-tone={tone}>
+	<slot />
+</div>
 
 <style>
 	div:not([hidden], :empty) {

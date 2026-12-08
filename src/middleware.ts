@@ -19,5 +19,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	const headers = new Headers(response.headers);
 	headers.set('Cache-Control', 'private, no-store');
 	headers.set('X-Robots-Tag', 'noindex');
-	return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	});
 });

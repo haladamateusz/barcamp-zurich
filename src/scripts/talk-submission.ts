@@ -1,23 +1,25 @@
 export {};
 
 interface Turnstile {
-	render(container: HTMLElement, options: {
-		sitekey: string;
-		action: string;
-		cData: string;
-		size: 'compact' | 'normal';
-		'response-field': false;
-		callback(token: string): void;
-		'expired-callback'(): void;
-		'error-callback'(): void;
-	}): string;
+	render(
+		container: HTMLElement,
+		options: {
+			sitekey: string;
+			action: string;
+			cData: string;
+			size: 'compact' | 'normal';
+			'response-field': false;
+			callback(token: string): void;
+			'expired-callback'(): void;
+			'error-callback'(): void;
+		},
+	): string;
 	reset(widgetId: string): void;
 }
 
 function retryDelay(header: string | null) {
-	const delay = header && /^\d+$/.test(header)
-		? Number(header) * 1000
-		: Date.parse(header ?? '') - Date.now();
+	const delay =
+		header && /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header ?? '') - Date.now();
 	return Number.isFinite(delay) ? Math.max(0, delay) : 60_000;
 }
 
@@ -32,8 +34,18 @@ const retryCountdown = document.querySelector<HTMLElement>('#talk-retry-countdow
 const heading = document.querySelector<HTMLHeadingElement>('#talk-heading');
 const headingLabel = heading?.querySelector('span');
 
-if (form && formFields && container && status && submissionError && success
-	&& retryMessage && retryCountdown && heading && headingLabel) {
+if (
+	form &&
+	formFields &&
+	container &&
+	status &&
+	submissionError &&
+	success &&
+	retryMessage &&
+	retryCountdown &&
+	heading &&
+	headingLabel
+) {
 	const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 	const key = form.querySelector<HTMLInputElement>('input[name="submission_key"]')!.value;
 	const title = form.querySelector<HTMLInputElement>('#title')!;
@@ -46,8 +58,13 @@ if (form && formFields && container && status && submissionError && success
 	let widgetId: string;
 	let turnstile: Turnstile;
 
-	const canSubmit = () => !sending && !form.hidden && performance.now() >= retryAt
-		&& !!token && !!title.value.trim() && !!speaker.value.trim();
+	const canSubmit = () =>
+		!sending &&
+		!form.hidden &&
+		performance.now() >= retryAt &&
+		!!token &&
+		!!title.value.trim() &&
+		!!speaker.value.trim();
 	const updateSubmitButton = () => {
 		button.disabled = !canSubmit();
 		container.hidden = formFields.hidden && !!token;
@@ -79,7 +96,8 @@ if (form && formFields && container && status && submissionError && success
 		token = '';
 		updateSubmitButton();
 		if (!sending && !submissionError.textContent) {
-			submissionError.textContent = 'Verification couldn’t load. Check your connection or reload the page.';
+			submissionError.textContent =
+				'Verification couldn’t load. Check your connection or reload the page.';
 		}
 	};
 
@@ -145,7 +163,9 @@ if (form && formFields && container && status && submissionError && success
 
 		try {
 			const response = await fetch(form.action, {
-				method: 'POST', body, signal: AbortSignal.timeout(15_000),
+				method: 'POST',
+				body,
+				signal: AbortSignal.timeout(15_000),
 			});
 			clearTimeout(retryTimer);
 			if (response.status === 429) {

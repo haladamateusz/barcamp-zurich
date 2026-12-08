@@ -1,4 +1,8 @@
-export async function readUrlEncodedForm(request: Request, maxBytes: number, repeatedField?: string) {
+export async function readUrlEncodedForm(
+	request: Request,
+	maxBytes: number,
+	repeatedField?: string,
+) {
 	const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
 	if (type !== 'application/x-www-form-urlencoded' || !request.body) return null;
 

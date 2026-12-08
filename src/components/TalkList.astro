@@ -10,6 +10,7 @@ const visibleRows = 5;
 const overflow = count > visibleRows;
 ---
 
+{/* eslint-disable astro/jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to focus the scroll region. */}
 <div
 	class="talk-list"
 	data-talk-list={visibleRows}
@@ -19,8 +20,12 @@ const overflow = count > visibleRows;
 	aria-label={label}
 	tabindex={overflow || (fitViewport && count > 0) ? 0 : undefined}
 >
-	<ul role="list"><slot /></ul>
+	{/* eslint-disable-next-line astro/jsx-a11y/no-redundant-roles -- Safari can omit list semantics when list-style is none. */}
+	<ul role="list">
+		<slot />
+	</ul>
 </div>
+{/* eslint-enable astro/jsx-a11y/no-noninteractive-tabindex */}
 
 <style define:vars={{ 'visible-rows': visibleRows }}>
 	ul {
@@ -32,16 +37,22 @@ const overflow = count > visibleRows;
 	}
 
 	[data-overflow] {
-		max-block-size: calc(var(--visible-rows) * (var(--row-size) + var(--space-sm)) - var(--space-sm));
+		max-block-size: calc(
+			var(--visible-rows) * (var(--row-size) + var(--space-sm)) - var(--space-sm)
+		);
 	}
 
 	[data-fit-viewport] {
 		max-block-size: none;
 	}
 
-	[data-fit-viewport]:has(li) { min-block-size: var(--row-size); }
+	[data-fit-viewport]:has(li) {
+		min-block-size: var(--row-size);
+	}
 
-	.talk-list { --row-size: var(--talk-row-size, 5rem); }
+	.talk-list {
+		--row-size: var(--talk-row-size, 5rem);
+	}
 
 	:is([data-overflow], [data-fit-viewport]) {
 		overflow-y: auto;
@@ -50,7 +61,13 @@ const overflow = count > visibleRows;
 		scroll-snap-type: y mandatory;
 	}
 
-	[data-overflow] ul > :global(li) { scroll-snap-align: start; }
-	[data-overflow] ul > :global(li > *) { min-block-size: var(--row-size); }
-	[data-virtual] ul > :global(li) { block-size: var(--row-size); }
+	[data-overflow] ul > :global(li) {
+		scroll-snap-align: start;
+	}
+	[data-overflow] ul > :global(li > *) {
+		min-block-size: var(--row-size);
+	}
+	[data-virtual] ul > :global(li) {
+		block-size: var(--row-size);
+	}
 </style>

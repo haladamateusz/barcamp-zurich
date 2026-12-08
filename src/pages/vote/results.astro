@@ -27,9 +27,12 @@ if (pollId === undefined) {
 	}
 }
 
-const dateLabel = results && new Intl.DateTimeFormat('en-GB', {
-	dateStyle: 'full', timeZone: 'UTC',
-}).format(new Date(results.day));
+const dateLabel =
+	results &&
+	new Intl.DateTimeFormat('en-GB', {
+		dateStyle: 'full',
+		timeZone: 'UTC',
+	}).format(new Date(results.day));
 const live = results && results.closesAt > Date.now() / 1000;
 ---
 
@@ -39,19 +42,29 @@ const live = results && results.closesAt > Date.now() / 1000;
 		<meta name="viewport" content="width=device-width" />
 		<meta name="robots" content="noindex" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link href="https://fonts.googleapis.com/css2?family=Sora:wght@100..800&display=swap" rel="stylesheet" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Sora:wght@100..800&display=swap"
+			rel="stylesheet"
+		/>
 		<title>Voting results · Barcamp Zürich</title>
 	</head>
 	<body>
-		<a class="skip-link" href="#main">Skip to content</a>
+		<a class="skip-link" href="#main">
+			Skip to content
+		</a>
 		<Navbar />
-		<main id="main" class="content-container content-container--narrow content-container--below-navbar content-container--voting" tabindex="-1">
+		<main
+			id="main"
+			class="content-container content-container--narrow content-container--below-navbar content-container--voting"
+			tabindex="-1"
+		>
 			<header>
 				<div class="heading-row">
 					<h1 class="page-heading">{live ? 'Live voting results' : 'Voting results'}</h1>
 					{results && (
 						<p class="total" aria-live="polite" aria-atomic="true">
-							<strong data-total>{results.totalVotes}</strong> <span data-total-label>{results.totalVotes === 1 ? 'vote cast' : 'votes cast'}</span>
+							<strong data-total>{results.totalVotes}</strong>{' '}
+							<span data-total-label>{results.totalVotes === 1 ? 'vote cast' : 'votes cast'}</span>
 						</p>
 					)}
 				</div>
@@ -65,15 +78,28 @@ const live = results && results.closesAt > Date.now() / 1000;
 			</header>
 
 			{results ? (
-				<section aria-label="Votes by talk" data-live-url={live ? `/vote/results/live?poll=${pollId}` : undefined}>
+				<section
+					aria-label="Votes by talk"
+					data-live-url={live ? `/vote/results/live?poll=${pollId}` : undefined}
+				>
 					<p class="updates" data-updates role="status"></p>
-					<p data-empty hidden={results.talks.length > 0}>There are no talks on this ballot yet.</p>
+					<p data-empty hidden={results.talks.length > 0}>
+						There are no talks on this ballot yet.
+					</p>
 					<TalkList count={results.talks.length} label="Talk rankings" fitViewport>
-						{results.talks.map((talk) => <VoteResultRow talk={talk} totalVotes={results.totalVotes} />)}
+						{results.talks.map((talk) => (
+							<VoteResultRow talk={talk} totalVotes={results.totalVotes} />
+						))}
 					</TalkList>
-					{live && <template data-result-row><VoteResultRow /></template>}
+					{live && (
+						<template data-result-row>
+							<VoteResultRow />
+						</template>
+					)}
 				</section>
-			) : <p class="message">{status}</p>}
+			) : (
+				<p class="message">{status}</p>
+			)}
 		</main>
 	</body>
 </html>
@@ -110,7 +136,7 @@ const live = results && results.closesAt > Date.now() / 1000;
 		let lastRefresh = Date.now();
 		let lastTally = '';
 
-		function show(snapshot: VoteResultsSnapshot) {
+		const show = (snapshot: VoteResultsSnapshot) => {
 			const tally = JSON.stringify(snapshot.talks);
 			if (tally === lastTally) return;
 			lastTally = tally;
@@ -134,7 +160,10 @@ const live = results && results.closesAt > Date.now() / 1000;
 					const fill = card.querySelector<HTMLElement>('[data-fill]')!;
 					const share = String(snapshot.totalVotes ? talk.votes / snapshot.totalVotes : 0);
 					if (fill.style.getPropertyValue('--share').trim() !== share) {
-						const from = !reducedMotion.matches && fill.isConnected ? getComputedStyle(fill).transform : undefined;
+						const from =
+							!reducedMotion.matches && fill.isConnected
+								? getComputedStyle(fill).transform
+								: undefined;
 						fillChanges.push({ fill, share, from });
 					}
 					return entry;
@@ -143,7 +172,8 @@ const live = results && results.closesAt > Date.now() / 1000;
 					const { card } = nextRows[index];
 					card.querySelector('[data-title]')!.textContent = talk.title;
 					card.querySelector('[data-speaker]')!.textContent = talk.speakerName;
-					card.querySelector('[data-count]')!.textContent = `${talk.votes} ${talk.votes === 1 ? 'vote' : 'votes'}`;
+					card.querySelector('[data-count]')!.textContent =
+						`${talk.votes} ${talk.votes === 1 ? 'vote' : 'votes'}`;
 				}
 				return nextRows;
 			});
@@ -153,12 +183,15 @@ const live = results && results.closesAt > Date.now() / 1000;
 				fill.style.setProperty('--share', share);
 				if (!from || !fill.isConnected) continue;
 				const animation = fill.animate(
-					[{ transform: from }, { transform: `scaleX(${share})` }], talkResultMotion,
+					[{ transform: from }, { transform: `scaleX(${share})` }],
+					talkResultMotion,
 				);
 				fills.set(fill, animation);
-				animation.onfinish = () => { fills.delete(fill); };
+				animation.onfinish = () => {
+					fills.delete(fill);
+				};
 			}
-		}
+		};
 
 		async function refresh() {
 			if (refreshing || document.hidden) return;
@@ -170,9 +203,11 @@ const live = results && results.closesAt > Date.now() / 1000;
 				if (!response.ok) throw new Error('Results unavailable');
 				const snapshot: VoteResultsSnapshot = await response.json();
 				if (previousPushCount === pushCount) show(snapshot);
-				if (socket?.readyState !== WebSocket.OPEN) updates.textContent = 'Reconnecting to live results…';
+				if (socket?.readyState !== WebSocket.OPEN)
+					updates.textContent = 'Reconnecting to live results…';
 			} catch {
-				if (socket?.readyState !== WebSocket.OPEN) updates.textContent = 'Updates are temporarily unavailable.';
+				if (socket?.readyState !== WebSocket.OPEN)
+					updates.textContent = 'Updates are temporarily unavailable.';
 			} finally {
 				refreshing = false;
 			}
@@ -199,16 +234,21 @@ const live = results && results.closesAt > Date.now() / 1000;
 
 		connect();
 		window.setInterval(() => {
-			if (socket?.readyState !== WebSocket.OPEN || Date.now() - lastRefresh >= 30_000) void refresh();
+			if (socket?.readyState !== WebSocket.OPEN || Date.now() - lastRefresh >= 30_000)
+				void refresh();
 		}, 2000);
-		document.addEventListener('visibilitychange', () => { void refresh(); });
+		document.addEventListener('visibilitychange', () => {
+			void refresh();
+		});
 		window.addEventListener('pagehide', () => {
 			window.clearTimeout(reconnect);
 			const connection = socket;
 			socket = undefined;
 			connection?.close();
 		});
-		window.addEventListener('pageshow', (event) => { if (event.persisted) connect(); });
+		window.addEventListener('pageshow', (event) => {
+			if (event.persisted) connect();
+		});
 	}
 </script>
 
@@ -226,7 +266,9 @@ const live = results && results.closesAt > Date.now() / 1000;
 		gap: var(--space-sm);
 	}
 
-	.message { margin-block-start: var(--space-xl); }
+	.message {
+		margin-block-start: var(--space-xl);
+	}
 	section {
 		display: flex;
 		flex-direction: column;
@@ -244,8 +286,14 @@ const live = results && results.closesAt > Date.now() / 1000;
 		color: var(--color-text);
 	}
 
-	.updates { font-size: 0.875rem; color: var(--color-muted); }
-	.updates:empty { margin: 0; }
-	section > :global([data-talk-list]) { margin-block-start: var(--space-lg); }
-
+	.updates {
+		font-size: 0.875rem;
+		color: var(--color-muted);
+	}
+	.updates:empty {
+		margin: 0;
+	}
+	section > :global([data-talk-list]) {
+		margin-block-start: var(--space-lg);
+	}
 </style>

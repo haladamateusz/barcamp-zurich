@@ -5,35 +5,55 @@ export const submissionAction = 'talk_submission';
 const testSiteKey = '1x00000000000000000000AA';
 const testSecret = '1x0000000000000000000000000000000AA';
 
-const openEvent = 'FROM events WHERE published = 1 AND talk_submissions_open = 1 ORDER BY starts_at, rowid LIMIT 1';
+const openEvent =
+	'FROM events WHERE published = 1 AND talk_submissions_open = 1 ORDER BY starts_at, rowid LIMIT 1';
 
 export async function loadSubmissionEvent() {
 	return env.DB.prepare(`SELECT id ${openEvent}`).first<{ id: string }>();
 }
 
-const socialUrl = z.string().trim().max(500).transform((value, ctx) => {
-	if (!value) return null;
+const socialUrl = z
+	.string()
+	.trim()
+	.max(500)
+	.transform((value, ctx) => {
+		if (!value) return null;
 
-	const url = /^https:\/\//i.test(value) ? URL.parse(value) : null;
-	if (url?.protocol === 'https:' && !url.username && !url.password && url.href.length <= 500) {
-		return url.href;
-	}
-	ctx.addIssue({ code: 'custom', message: 'Enter an HTTPS link of up to 500 characters.' });
-	return z.NEVER;
-});
+		const url = /^https:\/\//i.test(value) ? URL.parse(value) : null;
+		if (url?.protocol === 'https:' && !url.username && !url.password && url.href.length <= 500) {
+			return url.href;
+		}
+		ctx.addIssue({ code: 'custom', message: 'Enter an HTTPS link of up to 500 characters.' });
+		return z.NEVER;
+	});
 
-const publicationPermission = z.literal('1').optional().transform((value) => value === '1' ? 1 : 0);
+const publicationPermission = z
+	.literal('1')
+	.optional()
+	.transform((value) => (value === '1' ? 1 : 0));
 
 export const submissionSchema = z.strictObject({
 	event_id: z.uuidv4().toLowerCase(),
 	submission_key: z.uuidv4().toLowerCase(),
-	title: z.string().trim().min(1, 'Enter a talk title.').max(200, 'Use 200 characters or fewer.')
+	title: z
+		.string()
+		.trim()
+		.min(1, 'Enter a talk title.')
+		.max(200, 'Use 200 characters or fewer.')
 		.regex(/^[^\p{Cc}]*$/u, 'Enter a title on one line.'),
-	speaker: z.string().trim().min(1, 'Enter a speaker name.').max(120, 'Use 120 characters or fewer.')
+	speaker: z
+		.string()
+		.trim()
+		.min(1, 'Enter a speaker name.')
+		.max(120, 'Use 120 characters or fewer.')
 		.regex(/^[^\p{Cc}]*$/u, 'Enter a name on one line.'),
-	company: z.string().trim().max(120, 'Use 120 characters or fewer.')
+	company: z
+		.string()
+		.trim()
+		.max(120, 'Use 120 characters or fewer.')
 		.regex(/^[^\p{Cc}]*$/u, 'Enter a company name on one line.')
-		.transform((value) => value || null).default(null),
+		.transform((value) => value || null)
+		.default(null),
 	social: socialUrl.default(null),
 	allow_talk_publication: publicationPermission,
 	allow_photo_publication: publicationPermission,
@@ -52,7 +72,8 @@ export function loadSubmissionSettings(hostname: string) {
 		TURNSTILE_HOSTNAME?: string;
 	};
 	const allowedHostnames = TURNSTILE_HOSTNAME?.split(',').map((entry) => entry.trim());
-	if (!TURNSTILE_SITE_KEY || !TURNSTILE_SECRET_KEY || !allowedHostnames?.includes(hostname)) return null;
+	if (!TURNSTILE_SITE_KEY || !TURNSTILE_SECRET_KEY || !allowedHostnames?.includes(hostname))
+		return null;
 	return { siteKey: TURNSTILE_SITE_KEY, secret: TURNSTILE_SECRET_KEY, hostname, localTest: false };
 }
 
@@ -73,35 +94,72 @@ export async function verifyTurnstile(
 	});
 	if (!response.ok) return 'unavailable';
 
-	const result = await response.json<{ success?: boolean; hostname?: string; action?: string; cdata?: string;
-		'error-codes'?: string[] }>();
+	const result = await response.json<{
+		success?: boolean;
+		hostname?: string;
+		action?: string;
+		cdata?: string;
+		'error-codes'?: string[];
+	}>();
 	const errors = result['error-codes'] ?? [];
-	if (errors.some((error) => ['internal-error', 'missing-input-secret', 'invalid-input-secret'].includes(error))) {
+	if (
+		errors.some((error) =>
+			['internal-error', 'missing-input-secret', 'invalid-input-secret'].includes(error),
+		)
+	) {
 		return 'unavailable';
 	}
 	if (result.success !== true || result.hostname !== settings.hostname) return 'invalid';
 	if (settings.localTest) return 'verified';
-	return result.action === submissionAction && result.cdata === submissionKey ? 'verified' : 'invalid';
+	return result.action === submissionAction && result.cdata === submissionKey
+		? 'verified'
+		: 'invalid';
 }
 
 export async function saveTalk(submission: z.infer<typeof submissionSchema>) {
-	const { event_id, submission_key, title, speaker, company, social, allow_talk_publication, allow_photo_publication } = submission;
-	const parameters = [event_id, submission_key, title, speaker, company, social, allow_talk_publication, allow_photo_publication];
+	const {
+		event_id,
+		submission_key,
+		title,
+		speaker,
+		company,
+		social,
+		allow_talk_publication,
+		allow_photo_publication,
+	} = submission;
+	const parameters = [
+		event_id,
+		submission_key,
+		title,
+		speaker,
+		company,
+		social,
+		allow_talk_publication,
+		allow_photo_publication,
+	];
 	// Recheck event availability and claim the submission key in the same statement.
-	const result = await env.DB.prepare(`
+	const result = await env.DB.prepare(
+		`
 		INSERT INTO talks (event_id, public_submission_key, title, speaker_name, company_name, social_url,
 			allow_talk_publication, allow_photo_publication)
 		SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
 		WHERE ?1 = (SELECT id ${openEvent})
 		ON CONFLICT (public_submission_key) DO NOTHING
-	`).bind(...parameters).run();
+	`,
+	)
+		.bind(...parameters)
+		.run();
 	if (result.meta.changes === 1) return 'created';
 
-	const previous = await env.DB.prepare(`
+	const previous = await env.DB.prepare(
+		`
 		SELECT event_id = ?1 AND title = ?3 AND speaker_name = ?4 AND company_name IS ?5 AND social_url IS ?6
 			AND allow_talk_publication = ?7 AND allow_photo_publication = ?8 AS same_submission
 		FROM talks WHERE public_submission_key = ?2
-	`).bind(...parameters).first<{ same_submission: number }>();
+	`,
+	)
+		.bind(...parameters)
+		.first<{ same_submission: number }>();
 	if (!previous) return 'closed';
 	return previous.same_submission === 1 ? 'duplicate' : 'conflict';
 }

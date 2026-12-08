@@ -16,7 +16,9 @@ interface ResultRow {
 }
 
 export async function loadVoteResults(db: D1Database, pollId: string) {
-	const { results } = await db.prepare(`
+	const { results } = await db
+		.prepare(
+			`
 		SELECT events.title AS eventTitle, polls.day, polls.closes_at AS closesAt, talks.id,
 			talks.title, talks.speaker_name AS speakerName, COUNT(votes.talk_id) AS votes
 		FROM vote_polls AS polls
@@ -26,7 +28,10 @@ export async function loadVoteResults(db: D1Database, pollId: string) {
 		WHERE polls.id = ?1
 		GROUP BY talks.id
 		ORDER BY votes DESC, talks.rowid
-	`).bind(pollId).all<ResultRow>();
+	`,
+		)
+		.bind(pollId)
+		.all<ResultRow>();
 	const poll = results[0];
 	if (!poll) return null;
 

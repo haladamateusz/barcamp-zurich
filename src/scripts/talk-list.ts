@@ -31,7 +31,7 @@ export function mountTalkList(viewport: HTMLElement) {
 	function showRow(index: number, visible: boolean) {
 		const { slot, card } = rows[index];
 		if (visible) {
-			if (!slot.contains(card)) slot.append(card);
+			if (!slot.contains(card)) slot.appendChild(card);
 			slot.removeAttribute('aria-hidden');
 		} else {
 			if (card.contains(document.activeElement)) viewport.focus({ preventScroll: true });
@@ -82,7 +82,9 @@ export function mountTalkList(viewport: HTMLElement) {
 			return;
 		}
 		viewport.tabIndex = 0;
-		rowSize = Math.ceil(rows.reduce((max, { card }) => Math.max(max, card.getBoundingClientRect().height), 0));
+		rowSize = Math.ceil(
+			rows.reduce((max, { card }) => Math.max(max, card.getBoundingClientRect().height), 0),
+		);
 		stride = rowSize + parseFloat(getComputedStyle(list).rowGap);
 		viewport.style.setProperty('--talk-row-size', `${rowSize}px`);
 		viewport.setAttribute('data-virtual', '');
@@ -104,7 +106,11 @@ export function mountTalkList(viewport: HTMLElement) {
 	viewport.addEventListener('scroll', draw, { passive: true });
 	reducedMotion.addEventListener('change', cancelMoves);
 	const resize = new ResizeObserver(() => {
-		if (list.clientWidth !== measuredWidth || (fitViewport && viewport.clientHeight !== measuredHeight)) measure();
+		if (
+			list.clientWidth !== measuredWidth ||
+			(fitViewport && viewport.clientHeight !== measuredHeight)
+		)
+			measure();
 	});
 	resize.observe(list);
 	if (fitViewport) resize.observe(viewport);
@@ -146,7 +152,9 @@ export function mountTalkList(viewport: HTMLElement) {
 					talkResultMotion,
 				);
 				moves.set(card, move);
-				move.onfinish = () => { moves.delete(card); };
+				move.onfinish = () => {
+					moves.delete(card);
+				};
 			}
 		},
 		reveal(index: number) {
@@ -154,9 +162,10 @@ export function mountTalkList(viewport: HTMLElement) {
 			const top = viewport.scrollTop;
 			const rowTop = index * stride;
 			if (rowTop >= top && rowTop + rowSize <= top + viewport.clientHeight) return;
-			const start = rowTop < top
-				? index
-				: Math.max(0, Math.ceil((rowTop + rowSize - viewport.clientHeight) / stride));
+			const start =
+				rowTop < top
+					? index
+					: Math.max(0, Math.ceil((rowTop + rowSize - viewport.clientHeight) / stride));
 			viewport.scrollTop = start * stride;
 			draw();
 		},

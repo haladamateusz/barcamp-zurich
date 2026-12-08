@@ -10,36 +10,40 @@ test('the built dashboard requires a signed assertion for its Access application
 	const audience = 'dashboard-test-audience';
 	const email = 'maintainer@example.test';
 	const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
-	const testKey = { ...await exportJWK(publicKey), kid: 'dashboard-test-key' };
+	const testKey = { ...(await exportJWK(publicKey)), kid: 'dashboard-test-key' };
 
 	const network = setupServer(
 		http.get(`${issuer}/cdn-cgi/access/certs`, () => HttpResponse.json({ keys: [testKey] })),
 	);
 	const worker = createTestHarness({
-		workers: [{
-			configPath: './dist/server/wrangler.json',
-			prebuiltWorkerDir: './dist/server',
-			vars: {
-				DASHBOARD_ACCESS_TEAM_DOMAIN: teamDomain,
-				DASHBOARD_ACCESS_AUD: audience,
-				DASHBOARD_LOCAL_AUTH: 'true',
+		workers: [
+			{
+				configPath: './dist/server/wrangler.json',
+				prebuiltWorkerDir: './dist/server',
+				vars: {
+					DASHBOARD_ACCESS_TEAM_DOMAIN: teamDomain,
+					DASHBOARD_ACCESS_AUD: audience,
+					DASHBOARD_LOCAL_AUTH: 'true',
+				},
 			},
-		}],
+		],
 	});
 
 	network.listen();
 	try {
 		const { url } = await worker.listen();
-		const signedToken = (aud, expires) => new SignJWT({ email })
-			.setProtectedHeader({ alg: 'RS256', kid: testKey.kid })
-			.setIssuer(issuer)
-			.setSubject('test-maintainer-id')
-			.setAudience(aud)
-			.setExpirationTime(expires)
-			.sign(privateKey);
-		const requestDashboard = (token) => fetch(new URL('/dashboard', url), {
-			headers: { 'Cf-Access-Jwt-Assertion': token },
-		});
+		const signedToken = (aud, expires) =>
+			new SignJWT({ email })
+				.setProtectedHeader({ alg: 'RS256', kid: testKey.kid })
+				.setIssuer(issuer)
+				.setSubject('test-maintainer-id')
+				.setAudience(aud)
+				.setExpirationTime(expires)
+				.sign(privateKey);
+		const requestDashboard = (token) =>
+			fetch(new URL('/dashboard', url), {
+				headers: { 'Cf-Access-Jwt-Assertion': token },
+			});
 
 		for (const path of ['/dashboard', '/dashboard/', '/dashboard/api/future-endpoint']) {
 			const response = await fetch(new URL(path, url));

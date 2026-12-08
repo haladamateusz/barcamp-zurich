@@ -13,14 +13,28 @@ const links = [
 	<a class="brand" href="/" aria-label="barcamp Zürich home">
 		<!-- Crop the export's empty canvas while preserving the original artwork. -->
 		<svg class="brand-logo" viewBox="22 342 1876 432" width="220" height="51" aria-hidden="true">
-			<image class="logo-light" href="/logo%20horizontal%20light%20mode.svg" width="1920" height="1080" />
-			<image class="logo-dark" href="/logo%20horizontal%20dark%20mode.svg" width="1920" height="1080" />
+			<image
+				class="logo-light"
+				href="/logo%20horizontal%20light%20mode.svg"
+				width="1920"
+				height="1080"
+			/>
+			<image
+				class="logo-dark"
+				href="/logo%20horizontal%20dark%20mode.svg"
+				width="1920"
+				height="1080"
+			/>
 		</svg>
 	</a>
 
 	<nav class="desktop-nav" aria-label="Main navigation">
 		<ul>
-			{links.map(({ label, href }) => <li><a href={href}>{label}</a></li>)}
+			{links.map(({ label, href }) => (
+				<li>
+					<a href={href}>{label}</a>
+				</li>
+			))}
 		</ul>
 	</nav>
 	<div class="desktop-socials">
@@ -30,19 +44,36 @@ const links = [
 	<details class="mobile-menu">
 		<summary aria-label="Navigation menu">
 			<span class="menu-label">Menu</span>
-			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+			<svg
+				width="20"
+				height="20"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.5"
+				stroke-linecap="round"
+				aria-hidden="true"
+			>
 				<path class="menu-line-top" d="M4 8h16" />
 				<path class="menu-line-bottom" d="M4 16h16" />
 			</svg>
 		</summary>
 		<nav class="mobile-panel" aria-label="Mobile navigation">
 			<ul>
-				{links.map(({ label, href }) => <li><a href={href}>{label}</a></li>)}
+				{links.map(({ label, href }) => (
+					<li>
+						<a href={href}>{label}</a>
+					</li>
+				))}
 			</ul>
 			<hr class="mobile-separator" />
 			<ul class="mobile-socials" aria-label="Social platforms">
-				<li><a href="https://www.meetup.com/barcamp-zurich/">Meetup</a></li>
-				<li><a href="https://www.linkedin.com/company/barcamp-zurich">LinkedIn</a></li>
+				<li>
+					<a href="https://www.meetup.com/barcamp-zurich/">Meetup</a>
+				</li>
+				<li>
+					<a href="https://www.linkedin.com/company/barcamp-zurich">LinkedIn</a>
+				</li>
 			</ul>
 		</nav>
 	</details>
@@ -73,7 +104,10 @@ const links = [
 			} else {
 				menu!.removeAttribute('data-expanded');
 				if (immediate || reducedMotion.matches) menu!.open = false;
-				else closingTimer = setTimeout(() => { menu!.open = false; }, 180);
+				else
+					closingTimer = setTimeout(() => {
+						menu!.open = false;
+					}, 180);
 			}
 		}
 		const onSummaryClick = (event: MouseEvent) => {
@@ -98,14 +132,18 @@ const links = [
 		document.addEventListener('keydown', onKeyDown);
 		document.addEventListener('click', onOutsideClick);
 		desktop.addEventListener('change', onBreakpoint);
-		document.addEventListener('astro:before-swap', () => {
-			clearTimeout(closingTimer);
-			summary.removeEventListener('click', onSummaryClick);
-			menu.removeEventListener('click', onMenuClick);
-			document.removeEventListener('keydown', onKeyDown);
-			document.removeEventListener('click', onOutsideClick);
-			desktop.removeEventListener('change', onBreakpoint);
-		}, { once: true });
+		document.addEventListener(
+			'astro:before-swap',
+			() => {
+				clearTimeout(closingTimer);
+				summary.removeEventListener('click', onSummaryClick);
+				menu.removeEventListener('click', onMenuClick);
+				document.removeEventListener('keydown', onKeyDown);
+				document.removeEventListener('click', onOutsideClick);
+				desktop.removeEventListener('change', onBreakpoint);
+			},
+			{ once: true },
+		);
 	}
 </script>
 
@@ -126,7 +164,9 @@ const links = [
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-pill);
 		background: var(--color-surface);
-		box-shadow: 0 2px 4px rgb(0 0 0 / 8%), 0 12px 32px rgb(0 0 0 / 8%);
+		box-shadow:
+			0 2px 4px rgb(0 0 0 / 8%),
+			0 12px 32px rgb(0 0 0 / 8%);
 	}
 
 	.brand {
@@ -139,14 +179,32 @@ const links = [
 		white-space: nowrap;
 	}
 
-	.brand-logo { display: block; width: 182px; max-width: 100%; height: auto; flex-shrink: 0; }
-	.logo-dark { display: none; }
+	.brand-logo {
+		display: block;
+		width: 182px;
+		max-width: 100%;
+		height: auto;
+		flex-shrink: 0;
+	}
+	.logo-dark {
+		display: none;
+	}
 	@media (prefers-color-scheme: dark) {
-		.logo-light { display: none; }
-		.logo-dark { display: block; }
+		.logo-light {
+			display: none;
+		}
+		.logo-dark {
+			display: block;
+		}
 	}
 
-	nav ul { display: flex; gap: var(--space-lg); margin: 0; padding: 0; list-style: none; }
+	nav ul {
+		display: flex;
+		gap: var(--space-lg);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
 	nav a {
 		display: flex;
 		align-items: center;
@@ -156,10 +214,19 @@ const links = [
 		text-decoration: none;
 		transition: color 140ms ease;
 	}
-	nav a:hover { color: var(--color-text); }
-	.desktop-socials { justify-self: end; padding-inline-end: var(--space-sm); }
-	.mobile-menu { display: none; }
-	.mobile-menu-backdrop { display: none; }
+	nav a:hover {
+		color: var(--color-text);
+	}
+	.desktop-socials {
+		justify-self: end;
+		padding-inline-end: var(--space-sm);
+	}
+	.mobile-menu {
+		display: none;
+	}
+	.mobile-menu-backdrop {
+		display: none;
+	}
 
 	@media (max-width: 63.999rem) {
 		.site-header {
@@ -171,10 +238,17 @@ const links = [
 			gap: var(--space-sm);
 			padding: var(--space-md) var(--space-md);
 		}
-		.desktop-nav, .desktop-socials { display: none; }
-		.mobile-menu { display: block; }
+		.desktop-nav,
+		.desktop-socials {
+			display: none;
+		}
+		.mobile-menu {
+			display: block;
+		}
 		/* Prevent closed details content from contributing overflow in Firefox. */
-		.mobile-menu:not([open]) .mobile-panel { display: none; }
+		.mobile-menu:not([open]) .mobile-panel {
+			display: none;
+		}
 		summary {
 			display: flex;
 			padding-inline-end: var(--space-md);
@@ -188,9 +262,14 @@ const links = [
 			list-style: none;
 			font-size: 0.875rem;
 		}
-		summary::-webkit-details-marker { display: none; }
-		summary:hover { color: var(--color-brand); }
-		.menu-line-top, .menu-line-bottom {
+		summary::-webkit-details-marker {
+			display: none;
+		}
+		summary:hover {
+			color: var(--color-brand);
+		}
+		.menu-line-top,
+		.menu-line-bottom {
 			transform-box: fill-box;
 			transform-origin: center;
 			transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -205,7 +284,9 @@ const links = [
 			opacity: 0;
 			transform: translateY(-8px) scale(0.98);
 			transform-origin: top right;
-			transition: opacity 180ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+			transition:
+				opacity 180ms ease-out,
+				transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 		}
 		.is-enhanced[data-expanded] .mobile-panel {
 			opacity: 1;
@@ -240,8 +321,13 @@ const links = [
 			background: var(--color-surface);
 			box-shadow: 0 12px 32px rgb(0 0 0 / 12%);
 		}
-		.mobile-panel ul { flex-direction: column; gap: var(--space-xs); }
-		.mobile-panel ul a { padding-inline: var(--space-md); }
+		.mobile-panel ul {
+			flex-direction: column;
+			gap: var(--space-xs);
+		}
+		.mobile-panel ul a {
+			padding-inline: var(--space-md);
+		}
 		.mobile-separator {
 			margin: var(--space-sm) var(--space-md);
 			border: 0;
@@ -258,17 +344,23 @@ const links = [
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.menu-line-top, .menu-line-bottom, .is-enhanced .mobile-panel, .mobile-menu-backdrop {
+		.menu-line-top,
+		.menu-line-bottom,
+		.is-enhanced .mobile-panel,
+		.mobile-menu-backdrop {
 			transition: none;
 		}
 	}
 
 	@media (max-width: 30rem) {
-		.menu-label { display: none; }
+		.menu-label {
+			display: none;
+		}
 	}
 
 	@supports ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
-		.site-header, .mobile-panel {
+		.site-header,
+		.mobile-panel {
 			background: color-mix(in srgb, var(--color-surface) 76%, transparent);
 			border-color: color-mix(in srgb, var(--color-text) 14%, transparent);
 			-webkit-backdrop-filter: blur(20px) saturate(1.12);

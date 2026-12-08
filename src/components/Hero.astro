@@ -7,8 +7,12 @@ import HeroBackground from './HeroBackground.astro';
 	<HeroBackground denseOnWide />
 	<div class="hero-layout content-container">
 		<div class="hero-content">
-		<h1 id="hero-heading">A tech unconference <span>shaped by attendees.</span></h1>
-		<p>No fixed agenda. No set speaker lineup. Just curious minds sharing ideas about technology.</p>
+			<h1 id="hero-heading">
+				A tech unconference <span>shaped by attendees.</span>
+			</h1>
+			<p>
+				No fixed agenda. No set speaker lineup. Just curious minds sharing ideas about technology.
+			</p>
 		</div>
 		<NextEvent />
 	</div>
@@ -33,7 +37,9 @@ import HeroBackground from './HeroBackground.astro';
 		align-items: center;
 		gap: clamp(2rem, 3vw, 3rem);
 	}
-	.hero-content { min-width: 0; }
+	.hero-content {
+		min-width: 0;
+	}
 	h1 {
 		margin: 0;
 		font-size: clamp(3rem, 5vw, 4.5rem);
@@ -42,7 +48,9 @@ import HeroBackground from './HeroBackground.astro';
 		letter-spacing: -0.055em;
 		text-wrap: balance;
 	}
-	h1 span { display: block; }
+	h1 span {
+		display: block;
+	}
 	p {
 		max-width: 100%;
 		margin: var(--space-lg) 0 0;
@@ -52,11 +60,21 @@ import HeroBackground from './HeroBackground.astro';
 		text-wrap: pretty;
 	}
 	@media (max-width: 63.999rem) {
-		.hero-layout { grid-template-columns: 1fr; gap: 3rem; }
+		.hero-layout {
+			grid-template-columns: 1fr;
+			gap: 3rem;
+		}
 	}
 	@media (max-width: 40rem) {
-		.hero { padding-block: 10rem 7rem; }
-		h1 { font-size: clamp(2.25rem, 8.3vw, 3.5rem); letter-spacing: -0.045em; }
-		p { font-size: 1rem; }
+		.hero {
+			padding-block: 10rem 7rem;
+		}
+		h1 {
+			font-size: clamp(2.25rem, 8.3vw, 3.5rem);
+			letter-spacing: -0.045em;
+		}
+		p {
+			font-size: 1rem;
+		}
 	}
 </style>

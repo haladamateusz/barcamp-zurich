@@ -5,7 +5,10 @@ import { readUrlEncodedForm } from './read-form';
 
 export const maxTalkChoices = 3;
 
-const dayInZurich = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', dateStyle: 'short' });
+const dayInZurich = new Intl.DateTimeFormat('en-CA', {
+	timeZone: 'Europe/Zurich',
+	dateStyle: 'short',
+});
 const talkTitleOrder = new Intl.Collator('en', { sensitivity: 'base' });
 const tokenPattern = /^[0-9a-f]{32}$/;
 const uuidSchema = z.uuidv4().toLowerCase();
@@ -36,21 +39,29 @@ interface Talk {
 
 export function loadPoll(pollId: string | null) {
 	const lookup = pollId === null ? 'polls.day' : 'polls.id';
-	return env.DB.prepare(`
+	return env.DB.prepare(
+		`
 		SELECT polls.id, polls.day, polls.event_id, events.title, polls.opens_at, polls.closes_at
 		FROM vote_polls AS polls
 		JOIN events ON events.id = polls.event_id
 		WHERE ${lookup} = ?1 AND events.published = 1
-	`).bind(pollId ?? dayInZurich.format(new Date())).first<Poll>();
+	`,
+	)
+		.bind(pollId ?? dayInZurich.format(new Date()))
+		.first<Poll>();
 }
 
 export async function loadTalks(eventId: string) {
-	const { results } = await env.DB.prepare(`
+	const { results } = await env.DB.prepare(
+		`
 		SELECT id, title, speaker_name
 		FROM talks
 		WHERE event_id = ?1
 		ORDER BY rowid
-	`).bind(eventId).all<Talk>();
+	`,
+	)
+		.bind(eventId)
+		.all<Talk>();
 	return results.sort((a, b) => talkTitleOrder.compare(a.title, b.title));
 }
 
@@ -77,15 +88,20 @@ export function issueVoter(cookies: AstroCookies, day: string, closesAt: number)
 }
 
 export async function hasVoted(pollId: string, voterHash: string) {
-	const ballot = await env.DB.prepare(`
+	const ballot = await env.DB.prepare(
+		`
 		SELECT 1 FROM talk_votes WHERE poll_id = ?1 AND voter_hash = ?2
-	`).bind(pollId, voterHash).first();
+	`,
+	)
+		.bind(pollId, voterHash)
+		.first();
 	return ballot !== null;
 }
 
 export async function recordVote(pollId: string, voterHash: string, talkIds: string[]) {
 	// Record the whole ballot in one write, after verifying every choice is eligible.
-	const { meta } = await env.DB.prepare(`
+	const { meta } = await env.DB.prepare(
+		`
 		WITH eligible_choices AS (
 			SELECT talks.id, choices.key + 1 AS choice_number
 			FROM vote_polls AS polls
@@ -99,7 +115,10 @@ export async function recordVote(pollId: string, voterHash: string, talkIds: str
 		SELECT ?1, ?2, id, choice_number FROM eligible_choices
 		WHERE (SELECT COUNT(*) FROM eligible_choices) = json_array_length(?3)
 			AND NOT EXISTS (SELECT 1 FROM talk_votes WHERE poll_id = ?1 AND voter_hash = ?2)
-	`).bind(pollId, voterHash, JSON.stringify(talkIds)).run();
+	`,
+	)
+		.bind(pollId, voterHash, JSON.stringify(talkIds))
+		.run();
 	return meta.changes > 0;
 }
 

@@ -24,11 +24,16 @@ import Faq from '../components/Faq.astro';
 		<link rel="manifest" href="/site.webmanifest" />
 		<meta name="viewport" content="width=device-width" />
 		<meta name="generator" content={Astro.generator} />
-		<meta name="description" content="Barcamp Zürich is a community-shaped unconference. Bring an idea, share what you know, and follow your curiosity." />
+		<meta
+			name="description"
+			content="Barcamp Zürich is a community-shaped unconference. Bring an idea, share what you know, and follow your curiosity."
+		/>
 		<title>barcamp Zürich</title>
 	</head>
 	<body>
-		<a class="skip-link" href="#main">Skip to content</a>
+		<a class="skip-link" href="#main">
+			Skip to content
+		</a>
 		<Navbar />
 		<main id="main" tabindex="-1">
 			<Hero />
@@ -37,10 +42,22 @@ import Faq from '../components/Faq.astro';
 				<Location />
 				<section class="about" id="about" aria-labelledby="about-heading">
 					<div class="about-copy">
-						<h2 class="content-heading" id="about-heading">About</h2>
-						<p>Zürich has an incredible tech community, but we often meet within our own technology bubbles.</p>
-						<p>We started Barcamp Zürich to bring those communities together: to exchange ideas, discover new perspectives and connect beyond programming languages, frameworks and job titles.</p>
-						<p>Whatever your stack, background or experience level, if you’re curious about tech, you’re welcome here.</p>
+						<h2 class="content-heading" id="about-heading">
+							About
+						</h2>
+						<p>
+							Zürich has an incredible tech community, but we often meet within our own technology
+							bubbles.
+						</p>
+						<p>
+							We started Barcamp Zürich to bring those communities together: to exchange ideas,
+							discover new perspectives and connect beyond programming languages, frameworks and job
+							titles.
+						</p>
+						<p>
+							Whatever your stack, background or experience level, if you’re curious about tech,
+							you’re welcome here.
+						</p>
 						<p class="organizer-names">Mateusz, Hugo and Max</p>
 						<p class="organizer-caption">The trio behind Barcamp Zürich.</p>
 					</div>
@@ -66,21 +83,38 @@ import Faq from '../components/Faq.astro';
 </html>
 
 <style>
-	p { max-width: 36rem; margin: 0; color: var(--color-muted); line-height: 1.75; text-wrap: pretty; }
+	p {
+		max-width: 36rem;
+		margin: 0;
+		color: var(--color-muted);
+		line-height: 1.75;
+		text-wrap: pretty;
+	}
 
 	.about {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		grid-template-areas: "portrait copy";
+		grid-template-areas: 'portrait copy';
 		gap: 4rem;
 		align-items: center;
 		padding-block-start: var(--content-section-gap);
 	}
 
-	.about-copy { grid-area: copy; }
-	.about-copy > p + p:not([class]) { margin-top: var(--space-md); }
-	.about-copy .organizer-names { margin-top: var(--space-xl); color: var(--color-text); font-weight: 500; }
-	.organizer-caption { margin-top: var(--space-xs); font-size: 0.875rem; }
+	.about-copy {
+		grid-area: copy;
+	}
+	.about-copy > p + p:not([class]) {
+		margin-top: var(--space-md);
+	}
+	.about-copy .organizer-names {
+		margin-top: var(--space-xl);
+		color: var(--color-text);
+		font-weight: 500;
+	}
+	.organizer-caption {
+		margin-top: var(--space-xs);
+		font-size: 0.875rem;
+	}
 
 	.organizers {
 		grid-area: portrait;
@@ -94,8 +128,15 @@ import Faq from '../components/Faq.astro';
 	}
 
 	@media (max-width: 47.999rem) {
-		.about { grid-template-columns: 1fr; grid-template-areas: "copy" "portrait"; gap: var(--space-xl); }
-		.organizers { width: min(100%, 25rem); justify-self: center; }
+		.about {
+			grid-template-columns: 1fr;
+			grid-template-areas: 'copy' 'portrait';
+			gap: var(--space-xl);
+		}
+		.organizers {
+			width: min(100%, 25rem);
+			justify-self: center;
+		}
 	}
 
 	.organizers-cutout {

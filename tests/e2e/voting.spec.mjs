@@ -2,10 +2,17 @@ import { expect, test as base } from '@playwright/test';
 import { openBallot, stubTurnstile, withVotingWorker } from './worker.mjs';
 
 const test = base.extend({
+	// eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for fixture dependencies.
 	worker: async ({}, use, testInfo) => withVotingWorker(use, testInfo),
 });
 
-const titles = ['Accessible maps', 'Building offline apps', 'CSS for print', 'Debugging async code', 'Event-driven design'];
+const titles = [
+	'Accessible maps',
+	'Building offline apps',
+	'CSS for print',
+	'Debugging async code',
+	'Event-driven design',
+];
 const [first, second, , , promoted] = titles;
 const rejected = 'Rejected sixth talk';
 
@@ -17,15 +24,19 @@ async function submitTalk(page, title) {
 	await page.getByRole('textbox', { name: 'Talk title' }).fill(title);
 	await page.getByRole('textbox', { name: 'Speaker name' }).fill('Test Speaker');
 	const [response] = await Promise.all([
-		page.waitForResponse((response) => new URL(response.url()).pathname === '/api/submissions'
-			&& response.request().method() === 'POST'),
+		page.waitForResponse(
+			(response) =>
+				new URL(response.url()).pathname === '/api/submissions' &&
+				response.request().method() === 'POST',
+		),
 		page.getByRole('button', { name: 'Submit talk', exact: true }).click(),
 	]);
 	return response;
 }
 
 async function castVote(page, ...talks) {
-	for (const talk of talks) await page.getByRole('checkbox', { name: `${talk} Test Speaker`, exact: true }).check();
+	for (const talk of talks)
+		await page.getByRole('checkbox', { name: `${talk} Test Speaker`, exact: true }).check();
 	await page.getByRole('button', { name: 'Vote', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Vote Recorded' })).toBeVisible();
 }
@@ -52,7 +63,10 @@ async function watchPromotion(row) {
 		const card = slot.firstElementChild;
 		const fill = card.querySelector('[data-fill]');
 		const total = document.querySelector('[data-total]');
-		const before = { top: card.getBoundingClientRect().top, width: fill.getBoundingClientRect().width };
+		const before = {
+			top: card.getBoundingClientRect().top,
+			width: fill.getBoundingClientRect().width,
+		};
 		window.promotion = new Promise((resolve) => {
 			const observer = new MutationObserver(() => {
 				observer.disconnect();
@@ -67,7 +81,10 @@ async function watchPromotion(row) {
 					animation.pause();
 					animation.currentTime = animation.effect.getTiming().duration / 2;
 				}
-				const midpoint = { top: card.getBoundingClientRect().top, width: fill.getBoundingClientRect().width };
+				const midpoint = {
+					top: card.getBoundingClientRect().top,
+					width: fill.getBoundingClientRect().width,
+				};
 				for (const animation of [rank, bar]) animation.play();
 				resolve({ rankAnimated: true, barAnimated: true, before, midpoint });
 			});
@@ -86,7 +103,11 @@ async function settledMetrics(row) {
 	});
 }
 
-test('submits talks, rate-limits the sixth submission, and animates live votes', async ({ page, browser, worker }) => {
+test('submits talks, rate-limits the sixth submission, and animates live votes', async ({
+	page,
+	browser,
+	worker,
+}) => {
 	const { url, db } = worker;
 	const submission = new URL('/submit-talk', url).href;
 	const rankings = page.getByRole('region', { name: 'Talk rankings' });
@@ -166,33 +187,48 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 	});
 });
 
-test('fits the ballot and rankings to the screen and keeps the last talk reachable after resizing', async ({ page, worker }) => {
+test('fits the ballot and rankings to the screen and keeps the last talk reachable after resizing', async ({
+	page,
+	worker,
+}) => {
 	const { url, db } = worker;
 	await skipExternalFonts(page);
 	const { id } = await openBallot(db);
-	await db.prepare(`
+	await db
+		.prepare(
+			`
 		WITH RECURSIVE ranks(number) AS (
 			SELECT 1 UNION ALL SELECT number + 1 FROM ranks WHERE number < 20
 		)
 		INSERT INTO talks (event_id, title, speaker_name, published)
 		SELECT event_id, printf('Talk %02d', number), 'Test Speaker', 1
 		FROM vote_polls CROSS JOIN ranks WHERE vote_polls.id = ?
-	`).bind(id).run();
+	`,
+		)
+		.bind(id)
+		.run();
 
-	const viewports = [{ width: 1440, height: 1200 }, { width: 390, height: 650 }];
+	const viewports = [
+		{ width: 1440, height: 1200 },
+		{ width: 390, height: 650 },
+	];
 	await page.setViewportSize(viewports[0]);
 	await page.goto(new URL(`/vote?poll=${id}`, url).href);
 	const choices = page.getByRole('region', { name: 'Talks on this ballot' });
 	const voteButton = page.getByRole('button', { name: 'Vote', exact: true });
 	await expect(choices).toHaveAttribute('data-virtual');
-	await expect(choices.getByRole('checkbox', { name: 'Talk 06 Test Speaker', exact: true })).toBeInViewport();
+	await expect(
+		choices.getByRole('checkbox', { name: 'Talk 06 Test Speaker', exact: true }),
+	).toBeInViewport();
 
 	for (const viewport of viewports) {
 		await page.setViewportSize(viewport);
-		await expect.poll(async () => {
-			const box = await voteButton.boundingBox();
-			return viewport.height - (box.y + box.height);
-		}).toBeCloseTo(64, 0);
+		await expect
+			.poll(async () => {
+				const box = await voteButton.boundingBox();
+				return viewport.height - (box.y + box.height);
+			})
+			.toBeCloseTo(64, 0);
 	}
 
 	const choicesBox = await choices.boundingBox();
@@ -200,7 +236,9 @@ test('fits the ballot and rankings to the screen and keeps the last talk reachab
 	expect(voteBox.x).toBeCloseTo(choicesBox.x, 0);
 	expect(voteBox.width).toBeCloseTo(choicesBox.width, 0);
 
-	await choices.getByRole('checkbox', { name: 'Talk 01 Test Speaker', exact: true }).press('ArrowUp');
+	await choices
+		.getByRole('checkbox', { name: 'Talk 01 Test Speaker', exact: true })
+		.press('ArrowUp');
 	const lastChoice = choices.getByRole('checkbox', { name: 'Talk 20 Test Speaker', exact: true });
 	await expect(lastChoice).toBeFocused();
 	await expect(lastChoice).toBeInViewport({ ratio: 1 });
@@ -219,10 +257,12 @@ test('fits the ballot and rankings to the screen and keeps the last talk reachab
 		const countBox = await voteCount.boundingBox();
 		expect(countBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
 		expect(countBox.y).toBeLessThan(headingBox.y + headingBox.height);
-		await expect.poll(async () => {
-			const box = await rankings.boundingBox();
-			return viewport.height - (box.y + box.height);
-		}).toBeCloseTo(64, 0);
+		await expect
+			.poll(async () => {
+				const box = await rankings.boundingBox();
+				return viewport.height - (box.y + box.height);
+			})
+			.toBeCloseTo(64, 0);
 	}
 
 	await rankings.focus();

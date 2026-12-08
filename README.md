@@ -41,6 +41,11 @@ All commands are run from the root of the project, from a terminal:
 | `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
 | `npm run astro -- --help` | Get help using the Astro CLI                     |
 
+`npm run check` generates Cloudflare binding types and checks TypeScript and Astro files.
+Run `npm run lint` for ESLint and `npm run format:check` for Prettier. Use
+`npm run format` to apply formatting. The Quality checks workflow runs on pull
+requests and alongside Playwright on pushes to `main`.
+
 ## 👀 Want to learn more?
 
 Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).

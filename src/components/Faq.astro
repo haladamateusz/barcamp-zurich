@@ -10,15 +10,18 @@ const questions = [
 	},
 	{
 		question: 'Do I have to give a talk?',
-		answer: 'Not at all! You’re welcome to just listen, ask questions, and meet other people. If you’d like to share something, you can propose a 10-minute talk.',
+		answer:
+			'Not at all! You’re welcome to just listen, ask questions, and meet other people. If you’d like to share something, you can propose a 10-minute talk.',
 	},
 	{
 		question: 'How does the agenda work?',
-		answer: 'Bring your ideas on the day! Everyone can propose a 10-minute talk, and together we vote on what goes into the agenda.',
+		answer:
+			'Bring your ideas on the day! Everyone can propose a 10-minute talk, and together we vote on what goes into the agenda.',
 	},
 	{
 		question: 'What topics can I bring?',
-		answer: 'Anything related to tech! Share a recent achievement, a project you’ve built, or a technology you enjoy. Non-technical talks related to tech are welcome too.',
+		answer:
+			'Anything related to tech! Share a recent achievement, a project you’ve built, or a technology you enjoy. Non-technical talks related to tech are welcome too.',
 	},
 	{
 		question: 'Will there be drinks?',
@@ -28,17 +31,33 @@ const questions = [
 ---
 
 <section class="faq" id="faq" aria-labelledby="faq-heading">
-	<h2 class="content-heading" id="faq-heading">Frequently asked questions</h2>
+	<h2 class="content-heading" id="faq-heading">
+		Frequently asked questions
+	</h2>
 	<div class="faq-list">
 		{questions.map(({ question, answer }) => (
 			<details>
 				<summary>
 					<span>{question}</span>
-					<svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+					<svg
+						class="faq-chevron"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.75"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+						focusable="false"
+					>
 						<path d="m6 9 6 6 6-6" />
 					</svg>
 				</summary>
-				<div class="answer"><div class="answer-inner"><p>{answer}</p></div></div>
+				<div class="answer">
+					<div class="answer-inner">
+						<p>{answer}</p>
+					</div>
+				</div>
 			</details>
 		))}
 	</div>
@@ -67,32 +86,40 @@ const questions = [
 			else {
 				const duration = getComputedStyle(item).getPropertyValue('--faq-duration').trim();
 				const durationMs = Number.parseFloat(duration) * (duration.endsWith('ms') ? 1 : 1000);
-				closeTimers.set(item, setTimeout(() => {
-					item.open = false;
-					closeTimers.delete(item);
-				}, durationMs));
+				closeTimers.set(
+					item,
+					setTimeout(() => {
+						item.open = false;
+						closeTimers.delete(item);
+					}, durationMs),
+				);
 			}
 		}
 	};
 
-	items.forEach(item => {
+	items.forEach((item) => {
 		item.dataset.expanded = String(item.open);
 		item.classList.add('enhanced');
 		const summary = item.querySelector('summary')!;
 		summary.setAttribute('aria-expanded', String(item.open));
-		summary.addEventListener('click', event => {
+		summary.addEventListener('click', (event) => {
 			event.preventDefault();
 			const expanding = item.dataset.expanded !== 'true';
-			if (expanding) items.forEach(other => {
-				if (other !== item && other.dataset.expanded === 'true') setExpanded(other, false);
-			});
+			if (expanding)
+				items.forEach((other) => {
+					if (other !== item && other.dataset.expanded === 'true') setExpanded(other, false);
+				});
 			setExpanded(item, expanding);
 		});
 	});
 
-	document.addEventListener('astro:before-swap', () => {
-		closeTimers.forEach(timer => clearTimeout(timer));
-	}, { once: true });
+	document.addEventListener(
+		'astro:before-swap',
+		() => {
+			closeTimers.forEach((timer) => clearTimeout(timer));
+		},
+		{ once: true },
+	);
 </script>
 
 <style>
@@ -104,7 +131,9 @@ const questions = [
 		padding-block-start: var(--content-section-gap);
 	}
 
-	details { border-bottom: 1px solid var(--content-border); }
+	details {
+		border-bottom: 1px solid var(--content-border);
+	}
 
 	summary {
 		display: flex;
@@ -119,9 +148,15 @@ const questions = [
 		cursor: pointer;
 	}
 
-	summary::-webkit-details-marker { display: none; }
-	summary:is(:hover, :focus-visible) { color: var(--color-brand); }
-	summary:focus-visible { outline-offset: 2px; }
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary:is(:hover, :focus-visible) {
+		color: var(--color-brand);
+	}
+	summary:focus-visible {
+		outline-offset: 2px;
+	}
 	.faq-chevron {
 		width: 1.5rem;
 		height: 1.5rem;
@@ -129,23 +164,40 @@ const questions = [
 		transition: transform var(--faq-duration) var(--faq-easing);
 	}
 	details[open]:not(.enhanced) .faq-chevron,
-	details[data-expanded="true"] .faq-chevron { transform: rotate(180deg); }
+	details[data-expanded='true'] .faq-chevron {
+		transform: rotate(180deg);
+	}
 
-	details[data-expanded="false"] { --faq-duration: 180ms; }
+	details[data-expanded='false'] {
+		--faq-duration: 180ms;
+	}
 	.enhanced .answer {
 		display: grid;
 		grid-template-rows: 0fr;
 		opacity: 0;
-		transition: grid-template-rows var(--faq-duration) var(--faq-easing), opacity var(--faq-duration) var(--faq-easing);
+		transition:
+			grid-template-rows var(--faq-duration) var(--faq-easing),
+			opacity var(--faq-duration) var(--faq-easing);
 	}
-	.enhanced[data-expanded="true"] .answer { grid-template-rows: 1fr; opacity: 1; }
-	.answer-inner { min-height: 0; overflow: hidden; }
+	.enhanced[data-expanded='true'] .answer {
+		grid-template-rows: 1fr;
+		opacity: 1;
+	}
+	.answer-inner {
+		min-height: 0;
+		overflow: hidden;
+	}
 
 	@media (max-width: 47.999rem) {
-		.faq { width: 100%; }
+		.faq {
+			width: 100%;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.enhanced .answer, .faq-chevron { transition: none; }
+		.enhanced .answer,
+		.faq-chevron {
+			transition: none;
+		}
 	}
 
 	p {

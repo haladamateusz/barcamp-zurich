@@ -17,7 +17,9 @@ const share = talk && totalVotes ? talk.votes / totalVotes : 0;
 			<strong data-title>{talk?.title}</strong>
 			<span data-speaker>{talk?.speakerName}</span>
 		</p>
-		<p class="count" data-count>{talk && `${talk.votes} ${talk.votes === 1 ? 'vote' : 'votes'}`}</p>
+		<p class="count" data-count>
+			{talk && `${talk.votes} ${talk.votes === 1 ? 'vote' : 'votes'}`}
+		</p>
 	</div>
 </li>
 
@@ -38,13 +40,29 @@ const share = talk && totalVotes ? talk.votes / totalVotes : 0;
 		overflow: hidden;
 	}
 
-	:global(li:nth-child(3n + 2)) > .result-row { --bar-blue: var(--hero-lion); }
-	:global(li:nth-child(3n)) > .result-row { --bar-blue: #344cc9; }
+	:global(li:nth-child(3n + 2)) > .result-row {
+		--bar-blue: var(--hero-lion);
+	}
+	:global(li:nth-child(3n)) > .result-row {
+		--bar-blue: #344cc9;
+	}
 
-	p { margin: 0; }
-	.talk { overflow-wrap: anywhere; }
-	.talk span { display: block; font-size: 0.875rem; }
-	.count { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+	p {
+		margin: 0;
+	}
+	.talk {
+		overflow-wrap: anywhere;
+	}
+	.talk span {
+		display: block;
+		font-size: 0.875rem;
+	}
+	.count {
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		text-align: right;
+	}
 
 	.fill {
 		position: absolute;

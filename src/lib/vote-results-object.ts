@@ -18,9 +18,11 @@ export class VoteResults extends DurableObject<Env> {
 		const [client, server] = Object.values(new WebSocketPair());
 		this.ctx.acceptWebSocket(server);
 		// A broadcast may have completed during the initial D1 read.
-		server.send(this.lastBroadcast.read > previousBroadcast
-			? this.lastBroadcast.message
-			: JSON.stringify(results));
+		server.send(
+			this.lastBroadcast.read > previousBroadcast
+				? this.lastBroadcast.message
+				: JSON.stringify(results),
+		);
 		return new Response(null, { status: 101, webSocket: client });
 	}
 

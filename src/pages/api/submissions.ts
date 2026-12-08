@@ -2,7 +2,12 @@ import type { APIRoute } from 'astro';
 import { z } from 'astro/zod';
 import { env } from 'cloudflare:workers';
 import { readUrlEncodedForm } from '../../lib/read-form';
-import { loadSubmissionSettings, saveTalk, submissionSchema, verifyTurnstile } from '../../lib/talk-submissions';
+import {
+	loadSubmissionSettings,
+	saveTalk,
+	submissionSchema,
+	verifyTurnstile,
+} from '../../lib/talk-submissions';
 
 const headers = { 'Cache-Control': 'no-store' };
 const unavailable = 'Talk submissions are temporarily unavailable. Please try again shortly.';
@@ -22,7 +27,8 @@ export const POST: APIRoute = async ({ request, url }) => {
 	try {
 		const ip = request.headers.get('CF-Connecting-IP');
 		const { success } = await env.TALK_SUBMISSION_RATE_LIMIT.limit({ key: ip ?? 'unknown' });
-		if (!success) return error(429, 'Too many attempts. Wait a minute and try again.', { 'Retry-After': '60' });
+		if (!success)
+			return error(429, 'Too many attempts. Wait a minute and try again.', { 'Retry-After': '60' });
 
 		const form = await readUrlEncodedForm(request, 8192);
 		if (!form) return error(400, 'We couldn’t read the form. Check your entries and try again.');
@@ -32,20 +38,33 @@ export const POST: APIRoute = async ({ request, url }) => {
 			const { fieldErrors } = z.flattenError(parsed.error);
 			const { title, speaker, company, social } = fieldErrors;
 			if (title || speaker || company || social) {
-				return Response.json({
-					message: 'Check the highlighted fields and try again.',
-					fields: { title: title?.[0], speaker: speaker?.[0], company: company?.[0], social: social?.[0] },
-				}, { status: 400, headers });
+				return Response.json(
+					{
+						message: 'Check the highlighted fields and try again.',
+						fields: {
+							title: title?.[0],
+							speaker: speaker?.[0],
+							company: company?.[0],
+							social: social?.[0],
+						},
+					},
+					{ status: 400, headers },
+				);
 			}
-			if (fieldErrors['cf-turnstile-response']) return error(400, 'Complete the verification and try again.');
+			if (fieldErrors['cf-turnstile-response'])
+				return error(400, 'Complete the verification and try again.');
 			return error(400, 'Reload the talk submission page and try again.');
 		}
 
 		const verification = await verifyTurnstile(
-			settings, parsed.data['cf-turnstile-response'], parsed.data.submission_key, ip,
+			settings,
+			parsed.data['cf-turnstile-response'],
+			parsed.data.submission_key,
+			ip,
 		);
 		if (verification === 'unavailable') return error(503, unavailable);
-		if (verification === 'invalid') return error(400, 'Verification failed. Complete the new check and try again.');
+		if (verification === 'invalid')
+			return error(400, 'Verification failed. Complete the new check and try again.');
 
 		switch (await saveTalk(parsed.data)) {
 			case 'created':

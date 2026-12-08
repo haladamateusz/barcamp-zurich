@@ -24,7 +24,9 @@ export default {
 			}
 
 			const results = await loadVoteResults(env.DB, pollId);
-			return results ? Response.json(results, { headers }) : new Response(null, { status: 404, headers });
+			return results
+				? Response.json(results, { headers })
+				: new Response(null, { status: 404, headers });
 		} catch (error) {
 			console.error('Could not load live vote results', error);
 			return new Response(null, { status: 503, headers });

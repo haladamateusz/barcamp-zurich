@@ -6,7 +6,15 @@ import Notice from '../components/Notice.astro';
 import TalkList from '../components/TalkList.astro';
 import { env } from 'cloudflare:workers';
 import {
-	hasVoted, issueVoter, loadPoll, loadTalks, maxTalkChoices, readPollId, readTalkIds, readVoter, recordVote,
+	hasVoted,
+	issueVoter,
+	loadPoll,
+	loadTalks,
+	maxTalkChoices,
+	readPollId,
+	readTalkIds,
+	readVoter,
+	recordVote,
 } from '../lib/talk-voting';
 
 const { request, url, cookies, response } = Astro;
@@ -21,7 +29,10 @@ if (!isPost && request.method !== 'GET' && request.method !== 'HEAD') {
 	return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD, POST' } });
 }
 if (isPost && request.headers.get('origin') !== url.origin) {
-	return new Response('This form must be submitted from the voting page.', { status: 403, headers });
+	return new Response('This form must be submitted from the voting page.', {
+		status: 403,
+		headers,
+	});
 }
 
 const pollId = readPollId(url.searchParams);
@@ -31,9 +42,15 @@ function formatBallotDate(day: string) {
 	const date = new Date(day);
 	const dayOfMonth = date.getUTCDate();
 	const ordinal = new Intl.PluralRules('en-GB', { type: 'ordinal' }).select(dayOfMonth);
-	const suffixes: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'st', two: 'nd', few: 'rd' };
+	const suffixes: Partial<Record<Intl.LDMLPluralRule, string>> = {
+		one: 'st',
+		two: 'nd',
+		few: 'rd',
+	};
 	const monthAndYear = new Intl.DateTimeFormat('en-GB', {
-		month: 'long', year: 'numeric', timeZone: 'UTC',
+		month: 'long',
+		year: 'numeric',
+		timeZone: 'UTC',
 	}).format(date);
 	return `${dayOfMonth}${suffixes[ordinal] ?? 'th'} of ${monthAndYear}`;
 }
@@ -51,12 +68,12 @@ if (pollId === undefined) {
 	try {
 		poll = await loadPoll(pollId);
 		if (poll) action = `/vote?poll=${poll.id}`;
-		const voter = poll && await readVoter(cookies, poll.day);
+		const voter = poll && (await readVoter(cookies, poll.day));
 
 		if (!poll) {
 			response.status = isPost || pollId ? 404 : 200;
 			status = 'There is no ballot to display.';
-		} else if (!isPost && voter && await hasVoted(poll.id, voter)) {
+		} else if (!isPost && voter && (await hasVoted(poll.id, voter))) {
 			outcome = 'recorded';
 		} else if (Date.now() < poll.opens_at * 1000) {
 			response.status = isPost ? 409 : 200;
@@ -78,15 +95,17 @@ if (pollId === undefined) {
 					response.status = 400;
 					error = `Choose between 1 and ${maxTalkChoices} talks from this ballot.`;
 				} else {
-				const recorded = await recordVote(poll.id, voter, talkIds);
+					const recorded = await recordVote(poll.id, voter, talkIds);
 					if (recorded) {
 						Astro.locals.cfContext.waitUntil(
-						env.VOTE_RESULTS.getByName(poll.id).broadcast(poll.id).catch((error) => {
-								console.error('Could not broadcast vote results', error);
-							}),
+							env.VOTE_RESULTS.getByName(poll.id)
+								.broadcast(poll.id)
+								.catch((error) => {
+									console.error('Could not broadcast vote results', error);
+								}),
 						);
 					}
-				if (recorded || await hasVoted(poll.id, voter)) {
+					if (recorded || (await hasVoted(poll.id, voter))) {
 						return new Response(null, { status: 303, headers: { ...headers, Location: action } });
 					}
 					response.status = 409;
@@ -119,7 +138,9 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 		<title>{outcome ? outcomeHeading : 'Vote'} · Barcamp Zürich</title>
 	</head>
 	<body>
-		<a class="skip-link" href="#main">Skip to content</a>
+		<a class="skip-link" href="#main">
+			Skip to content
+		</a>
 		<Navbar />
 		<main
 			id="main"
@@ -150,16 +171,28 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 					actionLabel="View voting results"
 				>
 					{outcome === 'closed' ? (
-						<>{poll.title} · <time datetime={poll.day}>{formatBallotDate(poll.day)}</time></>
+						<>
+							{poll.title} · <time datetime={poll.day}>{formatBallotDate(poll.day)}</time>
+						</>
 					) : (
-						<>Your vote for {poll.title} on <time datetime={poll.day}>{formatBallotDate(poll.day)}</time> has been recorded.</>
+						<>
+							Your vote for {poll.title} on{' '}
+							<time datetime={poll.day}>{formatBallotDate(poll.day)}</time> has been recorded.
+						</>
 					)}
 				</Confirmation>
-			) : status ? <Notice tone={response.status >= 400 ? 'error' : 'info'}>{status}</Notice> : (
+			) : status ? (
+				<Notice tone={(response.status ?? 200) >= 400 ? 'error' : 'info'}>{status}</Notice>
+			) : (
 				<form method="post" action={action} data-choice-limit={choiceLimit}>
-					<fieldset aria-label="Talk choices" aria-describedby={error ? 'vote-hint vote-error' : 'vote-hint'}>
+					<fieldset
+						aria-label="Talk choices"
+						aria-describedby={error ? 'vote-hint vote-error' : 'vote-hint'}
+					>
 						<div class="choice-guide">
-							<p id="vote-hint">{choiceLimit === 1 ? 'Select one talk.' : `Select up to ${choiceLimit} talks.`}</p>
+							<p id="vote-hint">
+								{choiceLimit === 1 ? 'Select one talk.' : `Select up to ${choiceLimit} talks.`}
+							</p>
 							<output data-selection-count hidden aria-live="polite"></output>
 						</div>
 						<TalkList count={talks.length} label="Talks on this ballot" fitViewport>
@@ -177,7 +210,11 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 								</li>
 							))}
 						</TalkList>
-						{error && <p id="vote-error" role="alert">{error}</p>}
+						{error && (
+							<p id="vote-error" role="alert">
+								{error}
+							</p>
+						)}
 					</fieldset>
 					<button type="submit">Vote</button>
 				</form>
@@ -229,7 +266,13 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 			for (const choice of selected()) event.formData.append('talk', choice.value);
 		});
 		viewport.addEventListener('keydown', (event) => {
-			if (!(event.target instanceof HTMLInputElement) || event.altKey || event.ctrlKey || event.metaKey) return;
+			if (
+				!(event.target instanceof HTMLInputElement) ||
+				event.altKey ||
+				event.ctrlKey ||
+				event.metaKey
+			)
+				return;
 			const direction = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 			const step = direction[event.key as keyof typeof direction];
 			if (!step) return;
@@ -249,17 +292,27 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 	}
 
 	@media (max-height: 32rem) {
-		.content-container--voting { block-size: auto; }
+		.content-container--voting {
+			block-size: auto;
+		}
 	}
 
-	form, fieldset {
+	form,
+	fieldset {
 		display: flex;
 		flex-direction: column;
 		min-block-size: 0;
 	}
 
-	form { margin-block-start: var(--space-xl); }
-	fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+	form {
+		margin-block-start: var(--space-xl);
+	}
+	fieldset {
+		min-inline-size: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
 	.choice-guide {
 		display: flex;
 		flex-wrap: wrap;
@@ -269,8 +322,12 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 		color: var(--color-muted);
 		font-size: 0.875rem;
 	}
-	.choice-guide p { margin: 0; }
-	.choice-guide output { font-variant-numeric: tabular-nums; }
+	.choice-guide p {
+		margin: 0;
+	}
+	.choice-guide output {
+		font-variant-numeric: tabular-nums;
+	}
 
 	.choice {
 		display: grid;
@@ -299,7 +356,9 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 	}
 
 	.choice-control input,
-	.choice-control::after { grid-area: 1 / 1; }
+	.choice-control::after {
+		grid-area: 1 / 1;
+	}
 
 	.choice-control input {
 		appearance: none;
@@ -317,7 +376,9 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 		background-color: var(--color-brand);
 	}
 
-	.choice-control input:focus-visible { outline-offset: 3px; }
+	.choice-control input:focus-visible {
+		outline-offset: 3px;
+	}
 
 	.choice-control::after {
 		content: '';
@@ -338,7 +399,9 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 
 	@media (prefers-reduced-motion: no-preference) {
 		.choice-control:has(input:checked)::after {
-			transition: opacity 120ms ease-out, transform 120ms ease-out;
+			transition:
+				opacity 120ms ease-out,
+				transform 120ms ease-out;
 		}
 	}
 
@@ -350,12 +413,22 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 	}
 
 	@media (forced-colors: active) {
-		.choice-control input { appearance: auto; }
-		.choice-control::after { display: none; }
+		.choice-control input {
+			appearance: auto;
+		}
+		.choice-control::after {
+			display: none;
+		}
 	}
 
-	.speaker { display: block; color: var(--color-muted); font-size: 0.875rem; }
-	#vote-error { margin: var(--space-md) 0 0; }
+	.speaker {
+		display: block;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+	#vote-error {
+		margin: var(--space-md) 0 0;
+	}
 
 	button {
 		align-self: flex-end;
@@ -372,9 +445,13 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 		cursor: pointer;
 	}
 
-	button:hover { background: var(--color-action-hover); }
+	button:hover {
+		background: var(--color-action-hover);
+	}
 
 	@media (max-width: 40rem) {
-		button { align-self: stretch; }
+		button {
+			align-self: stretch;
+		}
 	}
 </style>
