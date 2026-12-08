@@ -7,14 +7,23 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "dev:local": "CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=wrangler.local.jsonc astro dev",
     "build": "astro build",
+    "test:e2e": "npm run build && playwright test",
     "preview": "astro preview",
     "astro": "astro",
+    "seed-local": "node scripts/seed-local.mjs",
+    "reset-ballot": "node scripts/reset-ballot.mjs",
     "generate-types": "wrangler types"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.9",
     "astro": "^7.4.11",
     "wrangler": "^4.168.0"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "@playwright/test": "^1.65.2",
+    "msw": "^3.0.10"
   }
 }

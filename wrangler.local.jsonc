@@ -1,0 +1,38 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"compatibility_date": "2026-11-23",
+	"compatibility_flags": ["global_fetch_strictly_public"],
+	"name": "barcamp-zurich",
+	"main": "./src/worker.ts",
+	"assets": {
+		"directory": "./dist/client",
+		"binding": "ASSETS"
+	},
+	"observability": {
+		"enabled": true
+	},
+	"ratelimits": [
+		{
+			"name": "TALK_SUBMISSION_RATE_LIMIT",
+			"namespace_id": "1002",
+			"simple": { "limit": 2, "period": 60 }
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "barcamp-zurich",
+			"database_id": "0bb542d1-00f6-4a8d-9f9b-5c9dc1ba1d1d"
+		}
+	],
+	"durable_objects": {
+		"bindings": [{ "name": "VOTE_RESULTS", "class_name": "VoteResults" }]
+	},
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["VoteResults"] }
+	],
+	"vars": {
+		"TURNSTILE_SITE_KEY": "0x4AAAAAAGY5eNGucpesTWng",
+		"TURNSTILE_HOSTNAME": "barcamp-zurich.haladamateusz.workers.dev,barcamp.zuerich"
+	}
+}
