@@ -1,9 +1,10 @@
 ---
 import '../../styles/global.css';
+import Navbar from '../../components/Navbar.astro';
 
 export const prerender = false;
 
-const { dashboardEmail } = Astro.locals;
+const { dashboardIdentity } = Astro.locals;
 ---
 
 <html lang="en">
@@ -18,34 +19,30 @@ const { dashboardEmail } = Astro.locals;
 		<title>Dashboard · Barcamp Zürich</title>
 	</head>
 	<body>
-		<main class="content-container content-container--narrow dashboard">
-			<a class="back-link" href="/">
-				← Back to Barcamp Zürich
-			</a>
+		<a class="skip-link" href="#main">
+			Skip to content
+		</a>
+		<Navbar />
+		<main
+			id="main"
+			class="content-container content-container--narrow content-container--below-navbar"
+			tabindex="-1"
+		>
 			<h1 class="page-heading">Dashboard</h1>
 			<dl class="identity">
 				<dt>Signed in as</dt>
-				<dd>{dashboardEmail}</dd>
+				<dd>
+					{dashboardIdentity?.displayName && <strong>{dashboardIdentity.displayName}</strong>}
+					<span class:list={{ 'identity-email': dashboardIdentity?.displayName }}>
+						{dashboardIdentity?.email}
+					</span>
+				</dd>
 			</dl>
 		</main>
 	</body>
 </html>
 
 <style>
-	.dashboard {
-		padding-block: clamp(2rem, 8vw, 6rem);
-	}
-
-	.back-link {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: 2.75rem;
-		margin-block-end: var(--space-lg);
-		color: var(--color-brand);
-		font-size: 0.875rem;
-		text-underline-offset: 0.2em;
-	}
-
 	.identity {
 		margin: var(--space-xl) 0 0;
 		padding-block-start: var(--space-md);
@@ -61,5 +58,10 @@ const { dashboardEmail } = Astro.locals;
 	.identity dd {
 		margin: var(--space-xs) 0 0;
 		overflow-wrap: anywhere;
+	}
+
+	.identity-email {
+		display: block;
+		color: var(--color-muted);
 	}
 </style>

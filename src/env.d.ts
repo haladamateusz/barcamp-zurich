@@ -1,5 +1,5 @@
 declare namespace App {
 	interface Locals {
-		dashboardEmail?: string;
+		dashboardIdentity?: import('./lib/dashboard-auth').DashboardIdentity;
 	}
 }
