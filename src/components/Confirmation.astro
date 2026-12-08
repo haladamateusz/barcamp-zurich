@@ -3,32 +3,37 @@ interface Props {
 	id?: string;
 	hidden?: boolean;
 	heading: string;
-	icon?: 'check' | 'clock';
-	actionHref: string;
-	actionLabel: string;
+	icon?: 'check' | 'clock' | 'x';
+	actionHref?: string;
+	actionLabel?: string;
 }
 
 const { id, hidden, heading, icon = 'check', actionHref, actionLabel } = Astro.props;
+const iconPaths = {
+	check: 'm7.5 12 3 3 6-6',
+	clock: 'M12 6.5V12l3.5 2',
+	x: 'm8 8 8 8m0-8-8 8',
+};
 ---
 
 <section id={id} class="confirmation" hidden={hidden}>
 	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
 		<circle cx="12" cy="12" r="10" />
-		<path
-			d={icon === 'clock' ? 'M12 6.5V12l3.5 2' : 'm7.5 12 3 3 6-6'}
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		/>
+		<path d={iconPaths[icon]} stroke-linecap="round" stroke-linejoin="round" />
 	</svg>
 	<h1 class="page-heading" tabindex="-1">
 		{heading}
 	</h1>
-	<p>
-		<slot />
-	</p>
-	<a class="primary-action" href={actionHref}>
-		{actionLabel}
-	</a>
+	{Astro.slots.has('default') && (
+		<p>
+			<slot />
+		</p>
+	)}
+	{actionHref && actionLabel && (
+		<a class="primary-action" href={actionHref}>
+			{actionLabel}
+		</a>
+	)}
 </section>
 
 <style>

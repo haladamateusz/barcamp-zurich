@@ -24,6 +24,7 @@ function retryDelay(header: string | null) {
 }
 
 const form = document.querySelector<HTMLFormElement>('#talk-form');
+const main = form?.closest('main');
 const formFields = document.querySelector<HTMLElement>('#talk-fields');
 const container = document.querySelector<HTMLElement>('#talk-verification');
 const status = document.querySelector<HTMLElement>('#talk-status');
@@ -36,6 +37,7 @@ const headingLabel = heading?.querySelector('span');
 
 if (
 	form &&
+	main &&
 	formFields &&
 	container &&
 	status &&
@@ -78,6 +80,7 @@ if (
 		retryMessage.hidden = !active;
 		form.classList.toggle('is-rate-limited', active);
 		heading.classList.toggle('is-rate-limited', active);
+		main.classList.toggle('content-container--outcome', active);
 		headingLabel.textContent = active ? 'Too many requests.' : 'Submit a talk';
 		button.textContent = active ? 'Submit talk again' : 'Submit talk';
 	};
@@ -182,6 +185,7 @@ if (
 				heading.hidden = true;
 				form.hidden = true;
 				success.hidden = false;
+				main.classList.add('content-container--outcome');
 				success.querySelector('h1')?.focus();
 				return;
 			}

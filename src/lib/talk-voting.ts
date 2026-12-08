@@ -2,13 +2,10 @@ import type { AstroCookies } from 'astro';
 import { z } from 'astro/zod';
 import { env } from 'cloudflare:workers';
 import { readUrlEncodedForm } from './read-form';
+import { dayInZurich } from './zurich-day';
 
 export const maxTalkChoices = 3;
 
-const dayInZurich = new Intl.DateTimeFormat('en-CA', {
-	timeZone: 'Europe/Zurich',
-	dateStyle: 'short',
-});
 const talkTitleOrder = new Intl.Collator('en', { sensitivity: 'base' });
 const tokenPattern = /^[0-9a-f]{32}$/;
 const uuidSchema = z.uuidv4().toLowerCase();
@@ -27,6 +24,7 @@ interface Poll {
 	day: string;
 	event_id: string;
 	title: string;
+	starts_at: number;
 	opens_at: number;
 	closes_at: number;
 }
@@ -41,7 +39,8 @@ export function loadPoll(pollId: string | null) {
 	const lookup = pollId === null ? 'polls.day' : 'polls.id';
 	return env.DB.prepare(
 		`
-		SELECT polls.id, polls.day, polls.event_id, events.title, polls.opens_at, polls.closes_at
+		SELECT polls.id, polls.day, polls.event_id, events.title, events.starts_at,
+			polls.opens_at, polls.closes_at
 		FROM vote_polls AS polls
 		JOIN events ON events.id = polls.event_id
 		WHERE ${lookup} = ?1 AND events.published = 1

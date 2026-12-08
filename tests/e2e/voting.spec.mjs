@@ -20,6 +20,41 @@ function skipExternalFonts(page) {
 	return page.route('https://fonts.googleapis.com/**', (route) => route.abort());
 }
 
+async function expectCenteredOutcome(page, heading, action) {
+	const originalViewport = page.viewportSize();
+	const main = page.getByRole('main');
+	await expect(heading).toBeVisible();
+	await expect(heading).toHaveCSS('text-align', 'center');
+	for (const viewport of [
+		{ width: 390, height: 650 },
+		{ width: 1440, height: 900 },
+	]) {
+		await page.setViewportSize(viewport);
+		const { first, last, top, height, topPadding } = await main.evaluate((element) => {
+			const items = Array.from(element.children).filter((child) => child.getClientRects().length);
+			const bounds = element.getBoundingClientRect();
+			return {
+				first: items[0].getBoundingClientRect().top,
+				last: items.at(-1).getBoundingClientRect().bottom,
+				top: bounds.top,
+				height: bounds.height,
+				topPadding: Number.parseFloat(getComputedStyle(element).paddingTop),
+			};
+		});
+		const desktopOffset = viewport.width >= 1024 ? viewport.height * 0.15 : 0;
+		expect((first + last) / 2).toBeCloseTo(top + (height + topPadding - 32) / 2 - desktopOffset, 0);
+		const icon = main.locator('svg:visible');
+		const headingLabel = heading.locator(':scope > span');
+		const headingBox = await ((await headingLabel.count()) ? headingLabel : heading).boundingBox();
+		const iconBox = await icon.boundingBox();
+		expect(iconBox.y + iconBox.height).toBeLessThan(headingBox.y);
+		for (const box of [iconBox, headingBox, ...(action ? [await action.boundingBox()] : [])]) {
+			expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
+		}
+	}
+	await page.setViewportSize(originalViewport);
+}
+
 async function submitTalk(page, title) {
 	await page.getByRole('textbox', { name: 'Talk title' }).fill(title);
 	await page.getByRole('textbox', { name: 'Speaker name' }).fill('Test Speaker');
@@ -103,6 +138,76 @@ async function settledMetrics(row) {
 	});
 }
 
+test('accepts talks only for an existing open event on the Zürich calendar day', async ({
+	page,
+	worker,
+}) => {
+	const { url, db } = worker;
+	const submission = new URL('/submit-talk', url).href;
+	const form = page.locator('#talk-form');
+	const now = Math.floor(Date.now() / 1000);
+	const closedHeading = page.getByRole('heading', {
+		name: 'Talk submissions are closed',
+		exact: true,
+	});
+	await skipExternalFonts(page);
+	await stubTurnstile(page);
+	await page.goto(submission);
+	await expectCenteredOutcome(page, closedHeading);
+	expect(await db.prepare('SELECT COUNT(*) AS count FROM events').first()).toEqual({ count: 0 });
+
+	const { results: events } = await db
+		.prepare(
+			`
+			INSERT INTO events (title, starts_at, venue, address, published, talk_submissions_open)
+			VALUES ('Past', ?1, 'Venue', 'Address', 1, 1),
+			       ('Future', ?2, 'Venue', 'Address', 1, 1),
+			       ('Unpublished', ?3, 'Venue', 'Address', 0, 1),
+			       ('Today', ?3, 'Venue', 'Address', 1, 0)
+			RETURNING id, title
+		`,
+		)
+		.bind(now - 172_800, now + 172_800, now)
+		.all();
+	const today = events.find(({ title }) => title === 'Today').id;
+	const setOpen = (open) =>
+		db.prepare('UPDATE events SET talk_submissions_open = ? WHERE id = ?').bind(open, today).run();
+
+	await page.reload();
+	await expect(closedHeading).toBeVisible();
+	await expect(form).toHaveCount(0);
+
+	await setOpen(1);
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await expect(form.locator('[name="event_id"]')).toHaveValue(today);
+	const staleForm = await form.evaluate((element) => Object.fromEntries(new FormData(element)));
+	const endpoint = new URL('/api/submissions', url);
+	const submit = (eventId) =>
+		page.request.post(endpoint.href, {
+			headers: { Origin: endpoint.origin },
+			form: {
+				...staleForm,
+				event_id: eventId,
+				title: 'A talk for today',
+				speaker: 'Test Speaker',
+				'cf-turnstile-response': 'test-' + staleForm.submission_key,
+			},
+		});
+
+	for (const { id } of events.filter(({ id }) => id !== today)) {
+		expect((await submit(id)).status()).toBe(409);
+	}
+	await setOpen(0);
+	expect((await submit(today)).status()).toBe(409);
+	expect(await db.prepare('SELECT COUNT(*) AS count FROM talks').first()).toEqual({ count: 0 });
+	await setOpen(1);
+	expect((await submit(today)).status()).toBe(201);
+	expect(await db.prepare('SELECT event_id FROM talks').all()).toMatchObject({
+		results: [{ event_id: today }],
+	});
+	expect(await db.prepare('SELECT COUNT(*) AS count FROM events').first()).toEqual({ count: 4 });
+});
+
 test('submits talks, rate-limits the sixth submission, and animates live votes', async ({
 	page,
 	browser,
@@ -121,6 +226,7 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 	await test.step('Start with no ballot and open one with no talks', async () => {
 		await page.goto(new URL('/vote', url).href);
 		await expect(page.getByText('There is no ballot to display.')).toBeVisible();
+		await expect(page.getByRole('link', { name: 'View voting results' })).toHaveCount(0);
 		const { id } = await openBallot(db);
 		ballot = new URL(`/vote?poll=${id}`, url).href;
 		await page.goto(ballot);
@@ -133,15 +239,23 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 		for (const title of titles) {
 			const response = await submitTalk(page, title);
 			expect(response.status()).toBe(201);
-			await expect(page.getByRole('heading', { name: 'Talk Submitted' })).toBeVisible();
-			await page.getByRole('link', { name: 'Submit another talk' }).click();
+			const successHeading = page.getByRole('heading', { name: 'Talk Submitted' });
+			const submitAnother = page.getByRole('link', { name: 'Submit another talk' });
+			if (title === first) await expectCenteredOutcome(page, successHeading, submitAnother);
+			else await expect(successHeading).toBeVisible();
+			await submitAnother.click();
 		}
 		const response = await submitTalk(page, rejected);
 		expect(response.status()).toBe(429);
 		expect(response.headers()['retry-after']).toBe('60');
-		await expect(page.getByRole('heading', { name: 'Too many requests.' })).toBeVisible();
+		const retry = page.getByRole('button', { name: 'Submit talk again' });
+		await expectCenteredOutcome(
+			page,
+			page.getByRole('heading', { name: 'Too many requests.' }),
+			retry,
+		);
 		await expect(page.getByRole('timer')).toHaveText(/Try again in \d+ seconds?\./);
-		await expect(page.getByRole('button', { name: 'Submit talk again' })).toBeDisabled();
+		await expect(retry).toBeDisabled();
 	});
 
 	await test.step('Cast a ballot and open its live results', async () => {
@@ -184,6 +298,35 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 		expect(motion.midpoint.top).toBeGreaterThan(settled.top);
 		expect(motion.midpoint.width).toBeGreaterThan(motion.before.width);
 		expect(motion.midpoint.width).toBeLessThan(settled.width);
+	});
+
+	await test.step('Center the closed ballot and its results link', async () => {
+		const pollId = new URL(ballot).searchParams.get('poll');
+		await db
+			.prepare('UPDATE vote_polls SET closes_at = unixepoch() WHERE id = ?')
+			.bind(pollId)
+			.run();
+		await page.context().clearCookies();
+		await page.goto(ballot);
+		await expect(page.getByRole('main').getByRole('paragraph')).toHaveCount(0);
+		await expectCenteredOutcome(
+			page,
+			page.getByRole('heading', { name: 'Voting has closed' }),
+			page.getByRole('link', { name: 'View voting results' }),
+		);
+	});
+
+	await test.step('Hide the results link when the ballot event is on another date', async () => {
+		const pollId = new URL(ballot).searchParams.get('poll');
+		await db
+			.prepare(
+				'UPDATE events SET starts_at = starts_at - 172800 WHERE id = (SELECT event_id FROM vote_polls WHERE id = ?)',
+			)
+			.bind(pollId)
+			.run();
+		await page.reload();
+		await expect(page.getByRole('link', { name: 'View voting results' })).toHaveCount(0);
+		await expectCenteredOutcome(page, page.getByRole('heading', { name: 'Voting has closed' }));
 	});
 });
 

@@ -16,6 +16,7 @@ import {
 	readVoter,
 	recordVote,
 } from '../lib/talk-voting';
+import { dayInZurich } from '../lib/zurich-day';
 
 const { request, url, cookies, response } = Astro;
 const headers = {
@@ -123,6 +124,11 @@ if (pollId === undefined) {
 
 const choiceLimit = Math.min(maxTalkChoices, talks.length);
 const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Recorded';
+const today = dayInZurich.format(new Date());
+const resultsHref =
+	poll && poll.day === today && dayInZurich.format(poll.starts_at * 1000) === today
+		? `/vote/results?poll=${poll.id}`
+		: undefined;
 ---
 
 <html lang="en">
@@ -146,7 +152,10 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 			id="main"
 			class:list={[
 				'content-container content-container--narrow content-container--below-navbar',
-				{ 'content-container--voting': !outcome && !status },
+				{
+					'content-container--voting': !outcome && !status,
+					'content-container--outcome': outcome === 'closed',
+				},
 			]}
 			tabindex="-1"
 		>
@@ -163,23 +172,21 @@ const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Record
 				</header>
 			)}
 
-			{outcome && poll ? (
+			{outcome === 'closed' && poll ? (
 				<Confirmation
 					heading={outcomeHeading}
-					icon={outcome === 'closed' ? 'clock' : 'check'}
-					actionHref={`/vote/results?poll=${poll.id}`}
+					icon="clock"
+					actionHref={resultsHref}
+					actionLabel="View voting results"
+				/>
+			) : outcome === 'recorded' && poll ? (
+				<Confirmation
+					heading={outcomeHeading}
+					actionHref={resultsHref}
 					actionLabel="View voting results"
 				>
-					{outcome === 'closed' ? (
-						<>
-							{poll.title} · <time datetime={poll.day}>{formatBallotDate(poll.day)}</time>
-						</>
-					) : (
-						<>
-							Your vote for {poll.title} on{' '}
-							<time datetime={poll.day}>{formatBallotDate(poll.day)}</time> has been recorded.
-						</>
-					)}
+					Your vote for {poll.title} on{' '}
+					<time datetime={poll.day}>{formatBallotDate(poll.day)}</time> has been recorded.
 				</Confirmation>
 			) : status ? (
 				<Notice tone={(response.status ?? 200) >= 400 ? 'error' : 'info'}>{status}</Notice>

@@ -112,6 +112,21 @@ textarea {
 		var(--space-xl);
 }
 
+.content-container--outcome {
+	display: grid;
+	min-block-size: 100dvh;
+	align-content: center;
+	justify-items: center;
+	text-align: center;
+}
+
+@media (min-width: 64rem) {
+	.content-container--outcome {
+		/* Extra end padding moves the center up by half its value. */
+		padding-block-end: calc(var(--space-xl) + 30dvh);
+	}
+}
+
 .content-container--voting {
 	padding-block-end: max(4rem, env(safe-area-inset-bottom, 0px));
 }

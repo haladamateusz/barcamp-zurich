@@ -20,13 +20,14 @@ try {
 	event = await loadSubmissionEvent();
 	if (event) siteKey = loadSubmissionSettings(Astro.url.hostname)?.siteKey ?? '';
 	if (event && !siteKey) Astro.response.status = 503;
-	else if (!event) message = 'Talk submissions are closed.';
 } catch {
 	Astro.response.status = 503;
 }
 if (Astro.response.status === 503) {
 	message = 'Talk submissions are temporarily unavailable. Please check back soon.';
 }
+const submissionsClosed = !event && !message;
+const pageHeading = submissionsClosed ? 'Talk submissions are closed' : 'Submit a talk';
 
 const fields = [
 	{ name: 'title', label: 'Talk title', type: 'text', max: 200, required: true },
@@ -66,7 +67,7 @@ const fields = [
 			href="https://fonts.googleapis.com/css2?family=Sora:wght@100..800&display=swap"
 			rel="stylesheet"
 		/>
-		<title>Submit a talk · Barcamp Zürich</title>
+		<title>{pageHeading} · Barcamp Zürich</title>
 	</head>
 	<body>
 		<a class="skip-link" href="#main">
@@ -75,26 +76,33 @@ const fields = [
 		<Navbar />
 		<main
 			id="main"
-			class="content-container content-container--narrow content-container--below-navbar submission"
+			class:list={[
+				'content-container content-container--narrow content-container--below-navbar submission',
+				{ 'content-container--outcome': submissionsClosed },
+			]}
 			tabindex="-1"
 		>
-			<h1 id="talk-heading" class="page-heading" tabindex="-1">
-				<svg
-					class="talk-retry-mark"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.4"
-					aria-hidden="true"
-				>
-					<circle cx="12" cy="12" r="10" />
-					<path d="M12 6.5V12l3.5 2" stroke-linecap="round" stroke-linejoin="round" />
-				</svg>
-				<span>Submit a talk</span>
-			</h1>
+			{!submissionsClosed && (
+				<h1 id="talk-heading" class="page-heading" tabindex="-1">
+					<svg
+						class="talk-retry-mark"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.4"
+						aria-hidden="true"
+					>
+						<circle cx="12" cy="12" r="10" />
+						<path d="M12 6.5V12l3.5 2" stroke-linecap="round" stroke-linejoin="round" />
+					</svg>
+					<span>{pageHeading}</span>
+				</h1>
+			)}
 
-			{message ? (
-				<Notice tone={(Astro.response.status ?? 200) >= 400 ? 'error' : 'info'}>{message}</Notice>
+			{submissionsClosed ? (
+				<Confirmation heading={pageHeading} icon="x" />
+			) : message ? (
+				<Notice tone="error">{message}</Notice>
 			) : (
 				<>
 					<form id="talk-form" class="talk-form" method="post" action="/api/submissions">
@@ -180,7 +188,7 @@ const fields = [
 </script>
 
 <style>
-	.submission {
+	.submission:not(.content-container--outcome) {
 		padding-block-end: 4rem;
 	}
 

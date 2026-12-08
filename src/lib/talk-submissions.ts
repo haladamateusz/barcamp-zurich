@@ -1,15 +1,23 @@
 import { z } from 'astro/zod';
 import { env } from 'cloudflare:workers';
+import { zurichDayBounds } from './zurich-day';
 
 export const submissionAction = 'talk_submission';
 const testSiteKey = '1x00000000000000000000AA';
 const testSecret = '1x0000000000000000000000000000000AA';
 
-const openEvent =
-	'FROM events WHERE published = 1 AND talk_submissions_open = 1 ORDER BY starts_at, rowid LIMIT 1';
+const openEvent = `
+	SELECT id FROM events
+	WHERE published = 1 AND talk_submissions_open = 1
+		AND starts_at >= ?1 AND starts_at < ?2
+		AND unixepoch() >= ?1 AND unixepoch() < ?2
+	ORDER BY starts_at, rowid LIMIT 1
+`;
 
 export async function loadSubmissionEvent() {
-	return env.DB.prepare(`SELECT id ${openEvent}`).first<{ id: string }>();
+	return env.DB.prepare(openEvent)
+		.bind(...zurichDayBounds(new Date()))
+		.first<{ id: string }>();
 }
 
 const socialUrl = z
@@ -140,14 +148,15 @@ export async function saveTalk(submission: z.infer<typeof submissionSchema>) {
 	// Recheck event availability and claim the submission key in the same statement.
 	const result = await env.DB.prepare(
 		`
+		WITH submission_event AS (${openEvent})
 		INSERT INTO talks (event_id, public_submission_key, title, speaker_name, company_name, social_url,
 			allow_talk_publication, allow_photo_publication)
-		SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
-		WHERE ?1 = (SELECT id ${openEvent})
+		SELECT id, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM submission_event
+		WHERE id = ?3
 		ON CONFLICT (public_submission_key) DO NOTHING
 	`,
 	)
-		.bind(...parameters)
+		.bind(...zurichDayBounds(new Date()), ...parameters)
 		.run();
 	if (result.meta.changes === 1) return 'created';
 
