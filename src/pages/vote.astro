@@ -1,0 +1,380 @@
+---
+import '../styles/global.css';
+import Confirmation from '../components/Confirmation.astro';
+import Navbar from '../components/Navbar.astro';
+import Notice from '../components/Notice.astro';
+import TalkList from '../components/TalkList.astro';
+import { env } from 'cloudflare:workers';
+import {
+	hasVoted, issueVoter, loadPoll, loadTalks, maxTalkChoices, readPollId, readTalkIds, readVoter, recordVote,
+} from '../lib/talk-voting';
+
+const { request, url, cookies, response } = Astro;
+const headers = {
+	'Cache-Control': 'private, no-store',
+	'Referrer-Policy': 'same-origin',
+};
+for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+
+const isPost = request.method === 'POST';
+if (!isPost && request.method !== 'GET' && request.method !== 'HEAD') {
+	return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD, POST' } });
+}
+if (isPost && request.headers.get('origin') !== url.origin) {
+	return new Response('This form must be submitted from the voting page.', { status: 403, headers });
+}
+
+const pollId = readPollId(url.searchParams);
+let action = '/vote';
+
+function formatBallotDate(day: string) {
+	const date = new Date(day);
+	const dayOfMonth = date.getUTCDate();
+	const ordinal = new Intl.PluralRules('en-GB', { type: 'ordinal' }).select(dayOfMonth);
+	const suffixes: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'st', two: 'nd', few: 'rd' };
+	const monthAndYear = new Intl.DateTimeFormat('en-GB', {
+		month: 'long', year: 'numeric', timeZone: 'UTC',
+	}).format(date);
+	return `${dayOfMonth}${suffixes[ordinal] ?? 'th'} of ${monthAndYear}`;
+}
+
+let poll: Awaited<ReturnType<typeof loadPoll>> = null;
+let talks: Awaited<ReturnType<typeof loadTalks>> = [];
+let status = '';
+let error = '';
+let outcome: 'recorded' | 'closed' | undefined;
+
+if (pollId === undefined) {
+	response.status = 400;
+	status = 'Open a valid ballot link to vote.';
+} else {
+	try {
+		poll = await loadPoll(pollId);
+		if (poll) action = `/vote?poll=${poll.id}`;
+		const voter = poll && await readVoter(cookies, poll.day);
+
+		if (!poll) {
+			response.status = isPost || pollId ? 404 : 200;
+			status = 'There is no ballot to display.';
+		} else if (!isPost && voter && await hasVoted(poll.id, voter)) {
+			outcome = 'recorded';
+		} else if (Date.now() < poll.opens_at * 1000) {
+			response.status = isPost ? 409 : 200;
+			status = 'Voting hasn’t opened yet.';
+		} else if (Date.now() >= poll.closes_at * 1000) {
+			response.status = isPost ? 409 : 200;
+			outcome = 'closed';
+		} else {
+			talks = await loadTalks(poll.event_id);
+			if (!talks.length) {
+				response.status = isPost ? 409 : 200;
+				status = 'There are no talks to vote for yet.';
+			} else if (isPost && !voter) {
+				response.status = 400;
+				error = 'Open the ballot again with cookies enabled, then submit your vote.';
+			} else if (isPost && voter) {
+				const talkIds = await readTalkIds(request);
+				if (!talkIds || !talkIds.every((id) => talks.some((talk) => talk.id === id))) {
+					response.status = 400;
+					error = `Choose between 1 and ${maxTalkChoices} talks from this ballot.`;
+				} else {
+				const recorded = await recordVote(poll.id, voter, talkIds);
+					if (recorded) {
+						Astro.locals.cfContext.waitUntil(
+						env.VOTE_RESULTS.getByName(poll.id).broadcast(poll.id).catch((error) => {
+								console.error('Could not broadcast vote results', error);
+							}),
+						);
+					}
+				if (recorded || await hasVoted(poll.id, voter)) {
+						return new Response(null, { status: 303, headers: { ...headers, Location: action } });
+					}
+					response.status = 409;
+					status = 'The ballot has changed. Reload the page to see what’s available.';
+				}
+			} else if (!voter && request.method === 'GET') {
+				issueVoter(cookies, poll.day, poll.closes_at);
+			}
+		}
+	} catch {
+		response.status = 503;
+		status = 'Voting is temporarily unavailable. Please try again.';
+	}
+}
+
+const choiceLimit = Math.min(maxTalkChoices, talks.length);
+const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Recorded';
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="robots" content="noindex" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Sora:wght@100..800&display=swap"
+			rel="stylesheet"
+		/>
+		<title>{outcome ? outcomeHeading : 'Vote'} · Barcamp Zürich</title>
+	</head>
+	<body>
+		<a class="skip-link" href="#main">Skip to content</a>
+		<Navbar />
+		<main
+			id="main"
+			class:list={[
+				'content-container content-container--narrow content-container--below-navbar',
+				{ 'content-container--voting': !outcome && !status },
+			]}
+			tabindex="-1"
+		>
+			{!outcome && (
+				<header>
+					<h1 class="page-heading">Vote for your favourite talks</h1>
+					{poll && (
+						<p class="page-heading-meta">
+							<span>{poll.title}</span>
+							<span aria-hidden="true">·</span>
+							<time datetime={poll.day}>{formatBallotDate(poll.day)}</time>
+						</p>
+					)}
+				</header>
+			)}
+
+			{outcome && poll ? (
+				<Confirmation
+					heading={outcomeHeading}
+					icon={outcome === 'closed' ? 'clock' : 'check'}
+					actionHref={`/vote/results?poll=${poll.id}`}
+					actionLabel="View voting results"
+				>
+					{outcome === 'closed' ? (
+						<>{poll.title} · <time datetime={poll.day}>{formatBallotDate(poll.day)}</time></>
+					) : (
+						<>Your vote for {poll.title} on <time datetime={poll.day}>{formatBallotDate(poll.day)}</time> has been recorded.</>
+					)}
+				</Confirmation>
+			) : status ? <Notice tone={response.status >= 400 ? 'error' : 'info'}>{status}</Notice> : (
+				<form method="post" action={action} data-choice-limit={choiceLimit}>
+					<fieldset aria-label="Talk choices" aria-describedby={error ? 'vote-hint vote-error' : 'vote-hint'}>
+						<div class="choice-guide">
+							<p id="vote-hint">{choiceLimit === 1 ? 'Select one talk.' : `Select up to ${choiceLimit} talks.`}</p>
+							<output data-selection-count hidden aria-live="polite"></output>
+						</div>
+						<TalkList count={talks.length} label="Talks on this ballot" fitViewport>
+							{talks.map((talk) => (
+								<li>
+									<label class="choice">
+										<span class="choice-control">
+											<input type="checkbox" name="talk" value={talk.id} />
+										</span>
+										<span>
+											<strong>{talk.title}</strong>
+											<span class="speaker">{talk.speaker_name}</span>
+										</span>
+									</label>
+								</li>
+							))}
+						</TalkList>
+						{error && <p id="vote-error" role="alert">{error}</p>}
+					</fieldset>
+					<button type="submit">Vote</button>
+				</form>
+			)}
+		</main>
+	</body>
+</html>
+
+<script>
+	import { mountTalkList } from '../scripts/talk-list';
+
+	const viewport = document.querySelector<HTMLElement>('[data-talk-list]');
+	const form = viewport?.closest('form');
+	if (viewport && form) {
+		const choices = Array.from(viewport.querySelectorAll<HTMLInputElement>('input[name="talk"]'));
+		const limit = Number(form.dataset.choiceLimit);
+		const count = form.querySelector<HTMLOutputElement>('[data-selection-count]')!;
+		const list = mountTalkList(viewport);
+		const selected = () => choices.filter((choice) => choice.checked);
+		const limitMessage = `Limit of ${limit} reached.`;
+
+		function showCount(total: number) {
+			count.textContent = `${total} of ${limit} selected`;
+		}
+
+		showCount(selected().length);
+		count.hidden = false;
+		viewport.addEventListener('change', (event) => {
+			if (!(event.target instanceof HTMLInputElement)) return;
+			const total = selected().length;
+			if (event.target.checked && total > limit) {
+				event.target.checked = false;
+				count.textContent = limitMessage;
+			} else {
+				showCount(total);
+			}
+		});
+		form.addEventListener('submit', (event) => {
+			const total = selected().length;
+			if (total > 0 && total <= limit) return;
+			event.preventDefault();
+			count.textContent = total ? limitMessage : 'Select a talk to vote.';
+			list.reveal(0);
+			choices[0].focus();
+		});
+		form.addEventListener('formdata', (event) => {
+			// Virtualized checkboxes can be selected while detached from the form.
+			event.formData.delete('talk');
+			for (const choice of selected()) event.formData.append('talk', choice.value);
+		});
+		viewport.addEventListener('keydown', (event) => {
+			if (!(event.target instanceof HTMLInputElement) || event.altKey || event.ctrlKey || event.metaKey) return;
+			const direction = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+			const step = direction[event.key as keyof typeof direction];
+			if (!step) return;
+			event.preventDefault();
+			const index = (choices.indexOf(event.target) + step + choices.length) % choices.length;
+			list.reveal(index);
+			choices[index].focus();
+		});
+	}
+</script>
+
+<style>
+	.content-container--voting {
+		display: flex;
+		flex-direction: column;
+		block-size: 100dvh;
+	}
+
+	@media (max-height: 32rem) {
+		.content-container--voting { block-size: auto; }
+	}
+
+	form, fieldset {
+		display: flex;
+		flex-direction: column;
+		min-block-size: 0;
+	}
+
+	form { margin-block-start: var(--space-xl); }
+	fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+	.choice-guide {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: var(--space-xs) var(--space-md);
+		margin-block-end: var(--space-sm);
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+	.choice-guide p { margin: 0; }
+	.choice-guide output { font-variant-numeric: tabular-nums; }
+
+	.choice {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: var(--space-md);
+		padding: var(--space-md) var(--space-lg);
+		border: 1px solid var(--color-border);
+		border-radius: var(--space-sm);
+		background: var(--color-surface);
+		cursor: pointer;
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+
+	.choice:has(:checked) {
+		border-color: var(--color-brand);
+		background: color-mix(in srgb, var(--color-surface), var(--color-brand) 8%);
+	}
+
+	.choice-control {
+		display: grid;
+		place-items: center;
+	}
+
+	.choice-control input,
+	.choice-control::after { grid-area: 1 / 1; }
+
+	.choice-control input {
+		appearance: none;
+		inline-size: 1.25rem;
+		block-size: 1.25rem;
+		margin: 0;
+		border: 2px solid color-mix(in srgb, var(--color-muted) 82%, var(--color-surface));
+		border-radius: 0.3125rem;
+		background-color: var(--color-surface);
+		cursor: inherit;
+	}
+
+	.choice-control input:checked {
+		border-color: var(--color-brand);
+		background-color: var(--color-brand);
+	}
+
+	.choice-control input:focus-visible { outline-offset: 3px; }
+
+	.choice-control::after {
+		content: '';
+		box-sizing: border-box;
+		inline-size: 0.375rem;
+		block-size: 0.625rem;
+		border: solid var(--color-page);
+		border-width: 0 2px 2px 0;
+		transform: translateY(-1px) rotate(45deg) scale(0.7);
+		pointer-events: none;
+		opacity: 0;
+	}
+
+	.choice-control:has(input:checked)::after {
+		transform: translateY(-1px) rotate(45deg) scale(1);
+		opacity: 1;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.choice-control:has(input:checked)::after {
+			transition: opacity 120ms ease-out, transform 120ms ease-out;
+		}
+	}
+
+	@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+		.choice:hover .choice-control input:not(:checked) {
+			border-color: var(--color-brand);
+			background-color: color-mix(in srgb, var(--color-surface), var(--color-brand) 6%);
+		}
+	}
+
+	@media (forced-colors: active) {
+		.choice-control input { appearance: auto; }
+		.choice-control::after { display: none; }
+	}
+
+	.speaker { display: block; color: var(--color-muted); font-size: 0.875rem; }
+	#vote-error { margin: var(--space-md) 0 0; }
+
+	button {
+		align-self: flex-end;
+		flex-shrink: 0;
+		min-height: 3rem;
+		margin-top: var(--space-lg);
+		padding: var(--space-sm) var(--space-lg);
+		border: 0;
+		border-radius: var(--radius-pill);
+		background: var(--color-action);
+		color: var(--color-action-text);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	button:hover { background: var(--color-action-hover); }
+
+	@media (max-width: 40rem) {
+		button { align-self: stretch; }
+	}
+</style>
