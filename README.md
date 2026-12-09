@@ -112,7 +112,7 @@ today's Zürich poll, the command removes current and upcoming events without po
 polls without events, talks without a past or poll-backed event, and votes with missing
 or removed references. It then creates a one-hour demo poll with 15 talks and sample
 votes. The command also tops up today's existing demo poll to 15 talks while keeping
-its voting window, and adds a published demo event for tomorrow at 10:00 Zürich time.
+its voting window, and adds a published demo event for tomorrow at 10:00.
 It seeds three published past events on unoccupied Zürich dates, each with three to
 eight talks, a closed poll, and sample votes. Demo events get randomized venue names.
 Rerunning the seed reuses the past events and the upcoming event for the same date,
@@ -163,13 +163,13 @@ Talk submissions are available on the event's calendar day in Europe/Zurich. The
 
 ### Local development
 
-1. Run `npx wrangler d1 migrations apply DB --local`. In local D1, set `talk_submissions_open = 1` on a published event scheduled for today.
+1. Run `npx wrangler d1 migrations apply DB --local`. In the local dashboard, publish an event scheduled for today and turn on **Talk submissions**.
 2. Start the app with `astro dev --background` and open `/submit-talk` on localhost. The dev server uses [Cloudflare's Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) by default. Develop against local D1 and use a separate D1 database for any deployed preview that needs sample data.
 
 ### Production
 
 1. Give the production `CLOUDFLARE_API_TOKEN` account-level **D1 Edit** permission alongside its existing deploy permissions. The deploy workflow applies pending migrations to production D1 and stops if a migration fails.
 2. Create a managed [Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/) and authorize each public hostname in the widget settings. Add `TURNSTILE_SITE_KEY` and `TURNSTILE_HOSTNAME` under `vars` in Wrangler configuration. Use a comma-separated list of exact hostnames without schemes or ports. Store the widget secret with `npx wrangler secret put TURNSTILE_SECRET_KEY`.
-3. Set `talk_submissions_open = 1` on the published event in production D1 to enable the form on the event day. Set it back to `0` to close the form early.
+3. In the dashboard, turn on **Talk submissions** for a published event to enable the form on the event day. Turn the switch off to close the form early.
 
 Review submission permissions in the Cloudflare dashboard. Check that `allow_talk_publication` is `1` before featuring the title and speaker name elsewhere on the website. Check that `allow_photo_publication` is `1` before posting a photo of the speaker. A value of `0` means the form recorded no permission, including for submissions received before the checkboxes were added.

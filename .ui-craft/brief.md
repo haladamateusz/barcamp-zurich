@@ -22,6 +22,8 @@ Default page background with left-aligned headline and explanation on the left, 
 
 ## Learned constraints
 
+- 2026-12-08 — Use a rounded, filled style for all primary buttons. Use plain text without an underline for secondary buttons. Right-align buttons and button groups on desktop and center them on mobile. This keeps action hierarchy and placement consistent across screens.
+
 - 2026-11-26: Give the hero heading more horizontal room with a 2:1 desktop column ratio and a 32–48px gap. Keep the event card at least 320px wide and retain the stacked layout below 1024px. This supersedes the earlier 1.6:1 ratio.
 
 - 2026-11-26: Separate the lower-page sections with whitespace instead of divider lines. Keep the dividers between FAQ questions to make the clickable rows clear.
