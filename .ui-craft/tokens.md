@@ -7,7 +7,7 @@ Source of truth: `src/styles/global.css`.
 - About portrait background: the theme's brand blue via `--color-portrait-background`; one rounded frame enclosing the heads.
 - Hero: default page background and text tokens. Decorative mono logos use `--color-hero-icon`, a 32% brand-blue mix with the page background in both themes.
 - Neutral page/surface: white in light mode; #0a0a0a / #141414 in dark mode.
-- Spacing: 4, 8, 16, 24, 32px; larger section spaces are multiples of 16px.
+- Spacing: `--space-xs` through `--space-xl` are 4, 8, 16, 24, and 32px. `--space-2xl` through `--space-7xl` are 48, 64, 80, 96, 112, and 128px. Use these tokens for gaps, margins, and padding, including the fixed bounds of fluid spacing.
 - Navigation: capsule radius 999px; height 80px; glass fill 76% opacity with 20px backdrop blur. Mobile dropdown fill 90%. Solid fallback when backdrop blur is unavailable.
 - Mobile menu motion: 200ms hamburger-to-X stroke transforms; panel fade/slide/scale opens in 240ms and closes in 180ms. A separate fixed backdrop uses static 6px blur and fades its opacity with the panel. Closed/closing panel is inert; remove native details `open` only after exit. Reduced motion skips transitions and closes immediately.
 - Hero logos: 17 mono marks on desktop/tablet, 6 at viewport widths up to 40rem, approximately 29–43px across all screen sizes. No compact-screen size reduction or automatic shrinking below 1024px. Farthest-point placement distributes them through the measured negative space around navbar, actual text lines/CTA, and rounded card. Recalculate after resize and font loading.

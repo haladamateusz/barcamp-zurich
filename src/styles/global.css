@@ -7,9 +7,16 @@
 	--space-md: 1rem;
 	--space-lg: 1.5rem;
 	--space-xl: 2rem;
+	--space-2xl: 3rem;
+	--space-3xl: 4rem;
+	--space-4xl: 5rem;
+	--space-5xl: 6rem;
+	--space-6xl: 7rem;
+	--space-7xl: 8rem;
 	--content-max-width: 72rem;
 	--site-header-top: max(var(--space-lg), env(safe-area-inset-top, 0px));
 	--site-header-min-height: 80px;
+	--site-header-content-gap: 2.75rem;
 	--radius-pill: 999px;
 	--hero-navy: #031321;
 	--hero-blue: #0066cc;
@@ -61,7 +68,7 @@ a {
 	outline-offset: 5px;
 }
 [id] {
-	scroll-margin-top: 9rem;
+	scroll-margin-top: calc(var(--space-7xl) + var(--space-md));
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -72,7 +79,7 @@ a {
 
 .skip-link {
 	position: fixed;
-	top: -6rem;
+	top: calc(-1 * var(--space-5xl));
 	left: var(--space-lg);
 	z-index: 20;
 	padding: var(--space-md);
@@ -108,7 +115,9 @@ textarea {
 }
 
 .content-container--below-navbar {
-	padding-block: calc(var(--site-header-top) + var(--site-header-min-height) + 2.75rem)
+	padding-block: calc(
+			var(--site-header-top) + var(--site-header-min-height) + var(--site-header-content-gap)
+		)
 		var(--space-xl);
 }
 
@@ -128,7 +137,7 @@ textarea {
 }
 
 .content-container--voting {
-	padding-block-end: max(4rem, env(safe-area-inset-bottom, 0px));
+	padding-block-end: max(var(--space-3xl), env(safe-area-inset-bottom, 0px));
 }
 
 .page-heading {
@@ -181,7 +190,7 @@ textarea {
 	--content-tint: color-mix(in srgb, var(--color-surface), var(--color-brand) 4%);
 	--content-border: color-mix(in srgb, var(--color-border), var(--color-brand) 12%);
 	--content-radius: 1.5rem;
-	--content-section-gap: clamp(6rem, 10vw, 8rem);
+	--content-section-gap: clamp(var(--space-5xl), 10vw, var(--space-7xl));
 	display: grid;
 	gap: var(--content-section-gap);
 	padding-block: var(--content-section-gap);

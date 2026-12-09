@@ -197,7 +197,7 @@
 	.steps {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 5rem;
+		gap: var(--space-4xl);
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -259,7 +259,7 @@
 	@media (max-width: 59.999rem) {
 		.steps {
 			grid-template-columns: 1fr;
-			gap: 4rem;
+			gap: var(--space-3xl);
 			max-width: 22rem;
 			margin-inline: auto;
 		}

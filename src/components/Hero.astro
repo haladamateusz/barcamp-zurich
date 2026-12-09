@@ -24,8 +24,8 @@ import HeroBackground from './HeroBackground.astro';
 		isolation: isolate;
 		display: grid;
 		place-items: center;
-		min-height: max(41rem, calc(100svh - 1.5rem));
-		padding-block: 11rem 7rem;
+		min-height: max(41rem, calc(100svh - var(--space-lg)));
+		padding-block: calc(var(--space-7xl) + var(--space-2xl)) var(--space-6xl);
 		overflow: hidden;
 		background: var(--color-page);
 		color: var(--color-text);
@@ -35,7 +35,7 @@ import HeroBackground from './HeroBackground.astro';
 		display: grid;
 		grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
 		align-items: center;
-		gap: clamp(2rem, 3vw, 3rem);
+		gap: clamp(var(--space-xl), 3vw, var(--space-2xl));
 	}
 	.hero-content {
 		min-width: 0;
@@ -62,12 +62,12 @@ import HeroBackground from './HeroBackground.astro';
 	@media (max-width: 63.999rem) {
 		.hero-layout {
 			grid-template-columns: 1fr;
-			gap: 3rem;
+			gap: var(--space-2xl);
 		}
 	}
 	@media (max-width: 40rem) {
 		.hero {
-			padding-block: 10rem 7rem;
+			padding-block-start: calc(var(--space-7xl) + var(--space-xl));
 		}
 		h1 {
 			font-size: clamp(2.25rem, 8.3vw, 3.5rem);
