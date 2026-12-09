@@ -39,7 +39,7 @@ if (isPost && request.headers.get('origin') !== url.origin) {
 const pollId = readPollId(url.searchParams);
 let action = '/vote';
 
-function formatBallotDate(day: string) {
+function formatPollDate(day: string) {
 	const date = new Date(day);
 	const dayOfMonth = date.getUTCDate();
 	const ordinal = new Intl.PluralRules('en-GB', { type: 'ordinal' }).select(dayOfMonth);
@@ -64,7 +64,7 @@ let outcome: 'recorded' | 'closed' | undefined;
 
 if (pollId === undefined) {
 	response.status = 400;
-	status = 'Open a valid ballot link to vote.';
+	status = 'Open a valid poll link to vote.';
 } else {
 	try {
 		poll = await loadPoll(pollId);
@@ -89,12 +89,12 @@ if (pollId === undefined) {
 				status = 'There are no talks to vote for yet.';
 			} else if (isPost && !voter) {
 				response.status = 400;
-				error = 'Open the ballot again with cookies enabled, then submit your vote.';
+				error = 'Open the poll again with cookies enabled, then submit your vote.';
 			} else if (isPost && voter) {
 				const talkIds = await readTalkIds(request);
 				if (!talkIds || !talkIds.every((id) => talks.some((talk) => talk.id === id))) {
 					response.status = 400;
-					error = `Choose between 1 and ${maxTalkChoices} talks from this ballot.`;
+					error = `Choose between 1 and ${maxTalkChoices} talks from this poll.`;
 				} else {
 					const recorded = await recordVote(poll.id, voter, talkIds);
 					if (recorded) {
@@ -110,14 +110,14 @@ if (pollId === undefined) {
 						return new Response(null, { status: 303, headers: { ...headers, Location: action } });
 					}
 					response.status = 409;
-					status = 'The ballot has changed. Reload the page to see what’s available.';
+					status = 'The poll has changed. Reload the page to see what’s available.';
 				}
 			} else if (!voter && request.method === 'GET') {
 				issueVoter(cookies, poll.day, poll.closes_at);
 			}
 		}
 	} catch (error) {
-		console.error('Could not process ballot request', error);
+		console.error('Could not process poll request', error);
 		response.status = 503;
 		outcome = 'closed';
 	}
@@ -170,7 +170,7 @@ const resultsHref =
 						<p class="page-heading-meta">
 							<span>{poll.title}</span>
 							<span aria-hidden="true">·</span>
-							<time datetime={poll.day}>{formatBallotDate(poll.day)}</time>
+							<time datetime={poll.day}>{formatPollDate(poll.day)}</time>
 						</p>
 					)}
 				</header>
@@ -189,8 +189,8 @@ const resultsHref =
 					actionHref={resultsHref}
 					actionLabel="View voting results"
 				>
-					Your vote for {poll.title} on{' '}
-					<time datetime={poll.day}>{formatBallotDate(poll.day)}</time> has been recorded.
+					Your vote for {poll.title} on <time datetime={poll.day}>{formatPollDate(poll.day)}</time>{' '}
+					has been recorded.
 				</Confirmation>
 			) : status ? (
 				<Notice tone={(response.status ?? 200) >= 400 ? 'error' : 'info'}>{status}</Notice>
@@ -206,7 +206,7 @@ const resultsHref =
 							</p>
 							<output data-selection-count hidden aria-live="polite"></output>
 						</div>
-						<TalkList count={talks.length} label="Talks on this ballot" fitViewport>
+						<TalkList count={talks.length} label="Talks on this poll" fitViewport>
 							{talks.map((talk) => (
 								<li>
 									<label class="choice">

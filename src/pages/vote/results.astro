@@ -25,7 +25,7 @@ if (pollId === undefined) {
 	}
 }
 const invalidLink = Astro.response.status === 400;
-const noBallot = !results && !invalidLink;
+const noPoll = !results && !invalidLink;
 
 const dateLabel =
 	results &&
@@ -57,11 +57,11 @@ const live = results && results.closesAt > Date.now() / 1000;
 			id="main"
 			class:list={[
 				'content-container content-container--narrow content-container--below-navbar',
-				noBallot ? 'content-container--outcome' : 'content-container--voting',
+				noPoll ? 'content-container--outcome' : 'content-container--voting',
 			]}
 			tabindex="-1"
 		>
-			{!noBallot && (
+			{!noPoll && (
 				<header>
 					<div class="heading-row">
 						<h1 class="page-heading">{live ? 'Live voting results' : 'Voting results'}</h1>
@@ -91,7 +91,7 @@ const live = results && results.closesAt > Date.now() / 1000;
 				>
 					<p class="updates" data-updates role="status"></p>
 					<p data-empty hidden={results.talks.length > 0}>
-						There are no talks on this ballot yet.
+						There are no talks on this poll yet.
 					</p>
 					<TalkList count={results.talks.length} label="Talk rankings" fitViewport>
 						{results.talks.map((talk) => (
@@ -107,7 +107,7 @@ const live = results && results.closesAt > Date.now() / 1000;
 			) : invalidLink ? (
 				<p class="message">Open a valid voting results link.</p>
 			) : (
-				<Confirmation heading="No ballot to display" icon="x" />
+				<Confirmation heading="No poll to display" icon="x" />
 			)}
 		</main>
 	</body>

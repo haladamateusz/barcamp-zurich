@@ -17,7 +17,7 @@
     "preview": "astro preview",
     "astro": "astro",
     "seed-local": "node scripts/seed-local.mjs",
-    "reset-ballot": "node scripts/reset-ballot.mjs",
+    "reset-poll": "node scripts/reset-poll.mjs",
     "generate-types": "wrangler types"
   },
   "dependencies": {

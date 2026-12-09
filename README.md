@@ -33,8 +33,8 @@ All commands are run from the root of the project, from a terminal:
 | :------------------------ | :----------------------------------------------- |
 | `npm install`             | Installs dependencies                            |
 | `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run seed-local`      | Cleans and seeds local D1 voting data             |
-| `npm run reset-ballot`    | Reopens today's local ballot for one hour         |
+| `npm run seed-local`      | Cleans up orphans and seeds local D1 voting data   |
+| `npm run reset-poll`    | Reopens today's local poll for one hour         |
 | `npm run build`           | Build your production site to `./dist/`          |
 | `npm run test:e2e`        | Run the voting flow in Chromium against a fresh local Worker |
 | `npm run preview`         | Preview your build locally, before deploying     |
@@ -102,19 +102,25 @@ as separate Access applications so each Worker accepts only its own audience.
 
 ## Talk voting
 
-`/vote` opens today's ballot in Europe/Zurich. Share `/vote?poll=<poll-uuid>` for a specific ballot.
-`/vote/results?poll=<poll-uuid>` is the public chart for that ballot. It shows all talks for the event
+`/vote` opens today's poll in Europe/Zurich. Share `/vote?poll=<poll-uuid>` for a specific poll.
+`/vote/results?poll=<poll-uuid>` is the public chart for that poll. It shows all talks for the event
 with zero votes from the start and updates over WebSockets after each vote.
-The same Worker deploys the `VOTE_RESULTS` Durable Object binding and keeps ballots in D1.
+The same Worker deploys the `VOTE_RESULTS` Durable Object binding and keeps polls in D1.
 
-Run `npm run seed-local` to apply local D1 migrations and delete votes and talks outside
-today's Zürich ballot. If today's ballot is missing, the command creates a one-hour demo
-ballot with 15 talks and sample votes. It also tops up existing demo ballots to 15 talks
-while keeping their voting window, talks, and votes.
+Run `npm run seed-local` to apply local D1 migrations. If there is no event linked to
+today's Zürich poll, the command removes current and upcoming events without polls,
+polls without events, talks without a past or poll-backed event, and votes with missing
+or removed references. It then creates a one-hour demo poll with 15 talks and sample
+votes. The command also tops up today's existing demo poll to 15 talks while keeping
+its voting window, and adds a published demo event for tomorrow at 10:00 Zürich time.
+It seeds three published past events on unoccupied Zürich dates, each with three to
+eight talks, a closed poll, and sample votes. Demo events get randomized venue names.
+Rerunning the seed reuses the past events and the upcoming event for the same date,
+and replaces any fixture's original `Test venue` placeholder.
 
-Run `npm run reset-ballot` to reset the voting window of today's existing local ballot
+Run `npm run reset-poll` to reset the voting window of today's existing local poll
 to one hour starting now. The command updates only the opening and closing times.
-The ballot and results each show five talks at a time in a scrollable list.
+The poll and results each show five talks at a time in a scrollable list.
 
 Start Astro separately with `npm run dev -- --background`. Open `/vote` and `/vote/results`
 in separate tabs and cast a vote to check that the chart updates without a reload.
@@ -132,19 +138,19 @@ Apply the voting schema to the local D1 database with
 `npx wrangler d1 migrations apply DB --local`. The production deploy workflow applies pending
 migrations before publishing the Worker.
 
-For each ballot, use an existing published event and add one `vote_polls` row for that day and event with `opens_at` and `closes_at` as Unix seconds. Open talk submissions for the same event. The ballot includes every talk with that `event_id` as soon as the talk is saved.
+For each poll, use an existing published event and add one `polls` row for that day and event with `opens_at` and `closes_at` as Unix seconds. Open talk submissions for the same event. The poll includes every talk with that `event_id` as soon as the talk is saved.
 
 D1 generates a UUID for each new event, talk, and poll when you omit its `id`. Use those UUIDs when creating related rows.
 
-D1 accepts one ballot per poll and browser cookie, with one to three distinct talks per ballot. Each selected talk adds one vote to the results. A different browser or cleared cookie permits another ballot. Vote rows store the poll UUID, the chosen talk, and a hash of the random poll-specific token. Keep cookie headers and vote request bodies out of logs.
+D1 accepts one submission per poll and browser cookie, with one to three distinct talks per submission. Each selected talk adds one vote to the results. A different browser or cleared cookie permits another submission. Vote rows store the poll UUID, the chosen talk, and a hash of the random poll-specific token. Keep cookie headers and vote request bodies out of logs.
 
-To tally a closed ballot in D1, use the event date in this query:
+To tally a closed poll in D1, use its UUID in this query:
 
 ```sql
 SELECT talks.title, talks.speaker_name, COUNT(*) AS votes
-FROM talk_votes
-JOIN talks ON talks.id = talk_votes.talk_id
-WHERE talk_votes.poll_id = '<poll-uuid>'
+FROM votes
+JOIN talks ON talks.id = votes.talk_id
+WHERE votes.poll_id = '<poll-uuid>'
 GROUP BY talks.id
 ORDER BY votes DESC, talks.rowid;
 ```

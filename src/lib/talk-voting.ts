@@ -41,7 +41,7 @@ export function loadPoll(pollId: string | null) {
 		`
 		SELECT polls.id, polls.day, polls.event_id, events.title, events.starts_at,
 			polls.opens_at, polls.closes_at
-		FROM vote_polls AS polls
+		FROM polls
 		JOIN events ON events.id = polls.event_id
 		WHERE ${lookup} = ?1 AND events.published = 1
 	`,
@@ -87,33 +87,33 @@ export function issueVoter(cookies: AstroCookies, day: string, closesAt: number)
 }
 
 export async function hasVoted(pollId: string, voterHash: string) {
-	const ballot = await env.DB.prepare(
+	const vote = await env.DB.prepare(
 		`
-		SELECT 1 FROM talk_votes WHERE poll_id = ?1 AND voter_hash = ?2
+		SELECT 1 FROM votes WHERE poll_id = ?1 AND voter_hash = ?2
 	`,
 	)
 		.bind(pollId, voterHash)
 		.first();
-	return ballot !== null;
+	return vote !== null;
 }
 
 export async function recordVote(pollId: string, voterHash: string, talkIds: string[]) {
-	// Record the whole ballot in one write, after verifying every choice is eligible.
+	// Record every selected talk in one write after verifying that each choice is eligible.
 	const { meta } = await env.DB.prepare(
 		`
 		WITH eligible_choices AS (
 			SELECT talks.id, choices.key + 1 AS choice_number
-			FROM vote_polls AS polls
+			FROM polls
 			JOIN events ON events.id = polls.event_id
 			JOIN talks ON talks.event_id = polls.event_id
 			JOIN json_each(?3) AS choices ON talks.id = choices.value
 			WHERE polls.id = ?1 AND events.published = 1
 				AND unixepoch() >= polls.opens_at AND unixepoch() < polls.closes_at
 		)
-		INSERT INTO talk_votes (poll_id, voter_hash, talk_id, choice_number)
+		INSERT INTO votes (poll_id, voter_hash, talk_id, choice_number)
 		SELECT ?1, ?2, id, choice_number FROM eligible_choices
 		WHERE (SELECT COUNT(*) FROM eligible_choices) = json_array_length(?3)
-			AND NOT EXISTS (SELECT 1 FROM talk_votes WHERE poll_id = ?1 AND voter_hash = ?2)
+			AND NOT EXISTS (SELECT 1 FROM votes WHERE poll_id = ?1 AND voter_hash = ?2)
 	`,
 	)
 		.bind(pollId, voterHash, JSON.stringify(talkIds))

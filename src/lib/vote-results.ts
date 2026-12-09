@@ -21,10 +21,10 @@ export async function loadVoteResults(db: D1Database, pollId: string) {
 			`
 		SELECT events.title AS eventTitle, polls.day, polls.closes_at AS closesAt, talks.id,
 			talks.title, talks.speaker_name AS speakerName, COUNT(votes.talk_id) AS votes
-		FROM vote_polls AS polls
+		FROM polls
 		JOIN events ON events.id = polls.event_id AND events.published = 1
 		LEFT JOIN talks ON talks.event_id = events.id
-		LEFT JOIN talk_votes AS votes ON votes.poll_id = polls.id AND votes.talk_id = talks.id
+		LEFT JOIN votes ON votes.poll_id = polls.id AND votes.talk_id = talks.id
 		WHERE polls.id = ?1
 		GROUP BY talks.id
 		ORDER BY votes DESC, talks.rowid

@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import { openBallot, stubTurnstile, withVotingWorker } from './worker.mjs';
+import { openPoll, stubTurnstile, withVotingWorker } from './worker.mjs';
 
 const test = base.extend({
 	// eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for fixture dependencies.
@@ -76,11 +76,11 @@ async function castVote(page, ...talks) {
 	await expect(page.getByRole('heading', { name: 'Vote Recorded' })).toBeVisible();
 }
 
-async function voteInBackground(browser, ballot, talk, socket, totalVotes) {
+async function voteInBackground(browser, poll, talk, socket, totalVotes) {
 	const voter = await browser.newPage();
 	try {
 		await skipExternalFonts(voter);
-		await voter.goto(ballot, { waitUntil: 'domcontentloaded' });
+		await voter.goto(poll, { waitUntil: 'domcontentloaded' });
 		const [frame] = await Promise.all([
 			socket.waitForEvent('framereceived', {
 				predicate: ({ payload }) => JSON.parse(String(payload)).totalVotes === totalVotes,
@@ -208,7 +208,7 @@ test('accepts talks only for an existing open event on the Zürich calendar day'
 	expect(await db.prepare('SELECT COUNT(*) AS count FROM events').first()).toEqual({ count: 4 });
 });
 
-test('centers empty and unavailable ballot and submission pages', async ({ page, worker }) => {
+test('centers empty and unavailable poll and submission pages', async ({ page, worker }) => {
 	const { url, db } = worker;
 	const missingPoll = '?poll=12345678-1234-4234-8234-123456789abc';
 	await skipExternalFonts(page);
@@ -224,12 +224,12 @@ test('centers empty and unavailable ballot and submission pages', async ({ page,
 	}
 
 	await expectOutcome(`/vote${missingPoll}`, 404, 'Voting has closed', 'M12 6.5V12l3.5 2');
-	await expectOutcome('/vote/results', 404, 'No ballot to display', 'm8 8 8 8m0-8-8 8');
+	await expectOutcome('/vote/results', 404, 'No poll to display', 'm8 8 8 8m0-8-8 8');
 
 	await db.prepare('ALTER TABLE events RENAME TO unavailable_events').run();
 	await expectOutcome('/vote', 503, 'Voting has closed', 'M12 6.5V12l3.5 2');
 	await expectOutcome('/submit-talk', 503, 'Talk submissions are closed', 'm8 8 8 8m0-8-8 8');
-	await expectOutcome('/vote/results', 503, 'No ballot to display', 'm8 8 8 8m0-8-8 8');
+	await expectOutcome('/vote/results', 503, 'No poll to display', 'm8 8 8 8m0-8-8 8');
 });
 
 test('submits talks, rate-limits the sixth submission, and animates live votes', async ({
@@ -243,17 +243,17 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 	const rows = rankings.getByRole('listitem');
 	const promotedRow = rows.filter({ hasText: promoted });
 	const total = page.locator('[data-total]');
-	let ballot;
+	let poll;
 	let socket;
 	await skipExternalFonts(page);
 
-	await test.step('Start with no ballot and open one with no talks', async () => {
+	await test.step('Start with no poll and open one with no talks', async () => {
 		await page.goto(new URL('/vote', url).href);
 		await expect(page.getByRole('heading', { name: 'Voting has closed' })).toBeVisible();
 		await expect(page.getByRole('link', { name: 'View voting results' })).toHaveCount(0);
-		const { id } = await openBallot(db);
-		ballot = new URL(`/vote?poll=${id}`, url).href;
-		await page.goto(ballot);
+		const { id } = await openPoll(db);
+		poll = new URL(`/vote?poll=${id}`, url).href;
+		await page.goto(poll);
 		await expect(page.getByText('There are no talks to vote for yet.')).toBeVisible();
 	});
 
@@ -282,8 +282,8 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 		await expect(retry).toBeDisabled();
 	});
 
-	await test.step('Cast a ballot and open its live results', async () => {
-		await page.goto(ballot);
+	await test.step('Vote in the poll and open its live results', async () => {
+		await page.goto(poll);
 		await expect(page.getByRole('checkbox')).toHaveCount(5);
 		await expect(page.getByText(rejected)).toHaveCount(0);
 		await expect(page.getByRole('main')).toHaveCSS('padding-block-end', '64px');
@@ -301,15 +301,15 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 		await expect(promotedRow.locator('[data-count]')).toHaveText('0 votes');
 	});
 
-	await test.step('Expand the bar and animate a promotion after background ballots', async () => {
-		await voteInBackground(browser, ballot, promoted, socket, 3);
+	await test.step('Expand the bar and animate a promotion after background votes', async () => {
+		await voteInBackground(browser, poll, promoted, socket, 3);
 		await expect(total).toHaveText('3');
 		await expect(page.getByText('3 votes cast', { exact: true })).toBeVisible();
 		await expect(promotedRow.locator('[data-count]')).toHaveText('1 vote');
 		expect((await settledMetrics(promotedRow)).share).toBeCloseTo(1 / 3);
 
 		await watchPromotion(promotedRow);
-		const snapshot = await voteInBackground(browser, ballot, promoted, socket, 4);
+		const snapshot = await voteInBackground(browser, poll, promoted, socket, 4);
 		expect(snapshot.talks[0]).toMatchObject({ title: promoted, votes: 2 });
 		const motion = await page.evaluate(() => window.promotion);
 		expect(motion).toMatchObject({ rankAnimated: true, barAnimated: true });
@@ -324,14 +324,11 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 		expect(motion.midpoint.width).toBeLessThan(settled.width);
 	});
 
-	await test.step('Center the closed ballot and its results link', async () => {
-		const pollId = new URL(ballot).searchParams.get('poll');
-		await db
-			.prepare('UPDATE vote_polls SET closes_at = unixepoch() WHERE id = ?')
-			.bind(pollId)
-			.run();
+	await test.step('Center the closed poll and its results link', async () => {
+		const pollId = new URL(poll).searchParams.get('poll');
+		await db.prepare('UPDATE polls SET closes_at = unixepoch() WHERE id = ?').bind(pollId).run();
 		await page.context().clearCookies();
-		await page.goto(ballot);
+		await page.goto(poll);
 		await expect(page.getByRole('main').getByRole('paragraph')).toHaveCount(0);
 		await expectCenteredOutcome(
 			page,
@@ -340,11 +337,11 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 		);
 	});
 
-	await test.step('Hide the results link when the ballot event is on another date', async () => {
-		const pollId = new URL(ballot).searchParams.get('poll');
+	await test.step('Hide the results link when the poll event is on another date', async () => {
+		const pollId = new URL(poll).searchParams.get('poll');
 		await db
 			.prepare(
-				'UPDATE events SET starts_at = starts_at - 172800 WHERE id = (SELECT event_id FROM vote_polls WHERE id = ?)',
+				'UPDATE events SET starts_at = starts_at - 172800 WHERE id = (SELECT event_id FROM polls WHERE id = ?)',
 			)
 			.bind(pollId)
 			.run();
@@ -354,13 +351,13 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 	});
 });
 
-test('fits the ballot and rankings to the screen and keeps the last talk reachable after resizing', async ({
+test('fits the poll and rankings to the screen and keeps the last talk reachable after resizing', async ({
 	page,
 	worker,
 }) => {
 	const { url, db } = worker;
 	await skipExternalFonts(page);
-	const { id } = await openBallot(db);
+	const { id } = await openPoll(db);
 	await db
 		.prepare(
 			`
@@ -369,7 +366,7 @@ test('fits the ballot and rankings to the screen and keeps the last talk reachab
 		)
 		INSERT INTO talks (event_id, title, speaker_name, published)
 		SELECT event_id, printf('Talk %02d', number), 'Test Speaker', 1
-		FROM vote_polls CROSS JOIN ranks WHERE vote_polls.id = ?
+		FROM polls CROSS JOIN ranks WHERE polls.id = ?
 	`,
 		)
 		.bind(id)
@@ -381,7 +378,7 @@ test('fits the ballot and rankings to the screen and keeps the last talk reachab
 	];
 	await page.setViewportSize(viewports[0]);
 	await page.goto(new URL(`/vote?poll=${id}`, url).href);
-	const choices = page.getByRole('region', { name: 'Talks on this ballot' });
+	const choices = page.getByRole('region', { name: 'Talks on this poll' });
 	const voteButton = page.getByRole('button', { name: 'Vote', exact: true });
 	await expect(choices).toHaveAttribute('data-virtual');
 	await expect(

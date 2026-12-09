@@ -59,7 +59,7 @@ export async function stubTurnstile(page) {
 	);
 }
 
-export async function openBallot(db) {
+export async function openPoll(db) {
 	const now = Math.floor(Date.now() / 1000);
 	const day = new Intl.DateTimeFormat('en-CA', {
 		timeZone: 'Europe/Zurich',
@@ -78,7 +78,7 @@ export async function openBallot(db) {
 	return db
 		.prepare(
 			`
-		INSERT INTO vote_polls (day, event_id, opens_at, closes_at) VALUES (?, ?, ?, ?) RETURNING id
+		INSERT INTO polls (day, event_id, opens_at, closes_at) VALUES (?, ?, ?, ?) RETURNING id
 	`,
 		)
 		.bind(day, event.id, now - 60, now + 3600)
