@@ -1,0 +1,124 @@
+---
+import type { DashboardEvent } from '../lib/dashboard-events';
+
+interface Props {
+	event: DashboardEvent;
+}
+
+const { event } = Astro.props;
+const switches = [
+	{
+		setting: 'published',
+		label: 'Status',
+		name: 'Event status',
+		on: 'Published',
+		off: 'Draft',
+	},
+	{
+		setting: 'talk_submissions_open',
+		label: 'Talk submissions',
+		name: 'Talk submissions',
+		on: 'Open',
+		off: 'Closed',
+	},
+] as const;
+---
+
+<form
+	class="event-switches"
+	method="post"
+	action={`/dashboard/events/${encodeURIComponent(event.id)}`}
+>
+	{switches.map(({ setting, label, name, on, off }) => {
+		const enabled = event[setting] === 1;
+		return (
+			<button
+				type="submit"
+				role="switch"
+				aria-checked={enabled ? 'true' : 'false'}
+				aria-label={name}
+				name={setting}
+				value={enabled ? '0' : '1'}
+			>
+				<span class="switch-copy" aria-hidden="true">
+					{label}
+					<span class="switch-state">{enabled ? on : off}</span>
+				</span>
+				<span class="switch-track" aria-hidden="true"></span>
+			</button>
+		);
+	})}
+</form>
+
+<style>
+	.event-switches {
+		grid-column: 2;
+		grid-row: details-start / details-end;
+		display: grid;
+		grid-template-rows: subgrid;
+		align-items: center;
+		min-inline-size: 0;
+	}
+
+	button {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--space-sm);
+		min-block-size: 2.75rem;
+		padding: var(--space-xs) 0;
+		border: 0;
+		border-radius: var(--space-xs);
+		background: transparent;
+		color: var(--color-text);
+		font: inherit;
+		font-size: var(--event-heading-size, 1rem);
+		font-weight: 600;
+		line-height: 1.35;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.switch-state {
+		display: block;
+		color: var(--color-muted);
+		font-size: 0.8125rem;
+		font-weight: 400;
+	}
+
+	.switch-track {
+		display: flex;
+		align-items: center;
+		inline-size: 2.75rem;
+		block-size: 1.5rem;
+		padding-inline: 3px;
+		border: 1px solid var(--color-muted);
+		border-radius: var(--radius-pill);
+		background: var(--color-muted);
+	}
+
+	.switch-track::before {
+		inline-size: 1rem;
+		block-size: 1rem;
+		border: 1px solid transparent;
+		border-radius: 50%;
+		background: var(--color-surface);
+		content: '';
+	}
+
+	[aria-checked='true'] .switch-track {
+		justify-content: end;
+		border-color: var(--color-brand);
+		background: var(--color-brand);
+	}
+
+	button:hover .switch-track {
+		border-color: var(--color-text);
+	}
+
+	@media (forced-colors: active) {
+		.switch-track::before {
+			border-color: ButtonText;
+		}
+	}
+</style>

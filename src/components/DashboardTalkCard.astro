@@ -1,0 +1,72 @@
+---
+import type { EventTalk } from '../lib/event-talks';
+
+interface Props {
+	talk?: EventTalk;
+}
+
+const { talk } = Astro.props;
+---
+
+<li data-talk-id={talk?.id}>
+	<article class="talk-card">
+		<div class="talk-avatar">
+			<img src="/avatar.svg" width="200" height="200" alt="" />
+		</div>
+		<div class="talk-copy">
+			<h3>{talk?.title}</h3>
+			<p>{talk?.speaker_name}</p>
+		</div>
+	</article>
+</li>
+
+<style>
+	.talk-card {
+		--talk-card-radius: 1rem;
+		--talk-avatar-inset: var(--space-sm);
+
+		display: grid;
+		grid-template-columns: var(--space-4xl) minmax(0, 1fr);
+		min-block-size: var(--space-4xl);
+		overflow: hidden;
+		border-radius: var(--talk-card-radius);
+		background: var(--content-tint);
+	}
+
+	.talk-avatar {
+		position: relative;
+		margin: var(--talk-avatar-inset);
+		overflow: hidden;
+		border-radius: calc(var(--talk-card-radius) - var(--talk-avatar-inset));
+		background: color-mix(in srgb, var(--color-surface), var(--color-muted) 8%);
+	}
+
+	.talk-avatar img {
+		position: absolute;
+		inset: 0;
+		inline-size: 100%;
+		block-size: 100%;
+		object-fit: contain;
+		object-position: center bottom;
+		filter: saturate(0.3);
+		opacity: 0.85;
+	}
+
+	.talk-copy {
+		align-self: center;
+		padding-block: var(--space-md);
+		padding-inline: var(--space-md) var(--space-lg);
+	}
+
+	h3 {
+		margin: 0 0 var(--space-xs);
+		font-size: 1rem;
+		font-weight: 600;
+	}
+
+	p {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+</style>

@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'astro/zod';
 import { env } from 'cloudflare:workers';
+import { eventTalksChannel } from '../../lib/event-talks';
 import { readUrlEncodedForm } from '../../lib/read-form';
 import {
 	loadSubmissionSettings,
@@ -16,7 +17,7 @@ function error(status: number, message: string, extraHeaders?: Record<string, st
 	return Response.json({ message }, { status, headers: { ...headers, ...extraHeaders } });
 }
 
-export const POST: APIRoute = async ({ request, url }) => {
+export const POST: APIRoute = async ({ request, url, locals }) => {
 	if (request.headers.get('origin') !== url.origin) {
 		return error(403, 'Submit this form from the talk submission page.');
 	}
@@ -68,6 +69,11 @@ export const POST: APIRoute = async ({ request, url }) => {
 
 		switch (await saveTalk(parsed.data)) {
 			case 'created':
+				locals.cfContext.waitUntil(
+					eventTalksChannel(parsed.data.event_id)
+						.broadcastTalks()
+						.catch((error) => console.error('Could not broadcast event talks', error)),
+				);
 				return new Response(null, { status: 201, headers });
 			case 'duplicate':
 				return new Response(null, { status: 204, headers });

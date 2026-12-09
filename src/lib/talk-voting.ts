@@ -6,7 +6,6 @@ import { dayInZurich } from './zurich-day';
 
 export const maxTalkChoices = 3;
 
-const talkTitleOrder = new Intl.Collator('en', { sensitivity: 'base' });
 const tokenPattern = /^[0-9a-f]{32}$/;
 const uuidSchema = z.uuidv4().toLowerCase();
 
@@ -29,12 +28,6 @@ interface Poll {
 	closes_at: number;
 }
 
-interface Talk {
-	id: string;
-	title: string;
-	speaker_name: string;
-}
-
 export function loadPoll(pollId: string | null) {
 	const lookup = pollId === null ? 'polls.day' : 'polls.id';
 	return env.DB.prepare(
@@ -48,20 +41,6 @@ export function loadPoll(pollId: string | null) {
 	)
 		.bind(pollId ?? dayInZurich.format(new Date()))
 		.first<Poll>();
-}
-
-export async function loadTalks(eventId: string) {
-	const { results } = await env.DB.prepare(
-		`
-		SELECT id, title, speaker_name
-		FROM talks
-		WHERE event_id = ?1
-		ORDER BY rowid
-	`,
-	)
-		.bind(eventId)
-		.all<Talk>();
-	return results.sort((a, b) => talkTitleOrder.compare(a.title, b.title));
 }
 
 function voterCookie(day: string) {

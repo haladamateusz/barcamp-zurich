@@ -1,0 +1,277 @@
+---
+import DashboardEventSwitches from '../../../components/DashboardEventSwitches.astro';
+import DashboardTalkCard from '../../../components/DashboardTalkCard.astro';
+import EventIcon from '../../../components/EventIcon.astro';
+import TalkList from '../../../components/TalkList.astro';
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import { loadDashboardEvent, setDashboardEventSwitch } from '../../../lib/dashboard-events';
+import { loadTalks } from '../../../lib/event-talks';
+import { readUrlEncodedForm } from '../../../lib/read-form';
+import { zurichDayBounds } from '../../../lib/zurich-day';
+
+export const prerender = false;
+
+const { eventId } = Astro.params;
+let settingsError = '';
+if (Astro.request.method === 'POST' && eventId) {
+	const form = await readUrlEncodedForm(Astro.request, 256);
+	const setting = form?.has('published') ? 'published' : 'talk_submissions_open';
+	const value = form?.get(setting);
+	if (form?.size !== 1 || (value !== '0' && value !== '1')) {
+		Astro.response.status = 400;
+		settingsError = 'The switch could not be saved. Try again.';
+	} else {
+		try {
+			if (await setDashboardEventSwitch(eventId, setting, value === '1')) {
+				return Astro.redirect(`/dashboard/events/${encodeURIComponent(eventId)}`, 303);
+			}
+		} catch (error) {
+			console.error('Could not update dashboard event settings', error);
+			Astro.response.status = 503;
+			settingsError = 'The switch could not be saved. Try again.';
+		}
+	}
+}
+
+let event: Awaited<ReturnType<typeof loadDashboardEvent>> = null;
+let unavailable = false;
+try {
+	if (eventId) event = await loadDashboardEvent(eventId);
+} catch (error) {
+	console.error('Could not load dashboard event', error);
+	unavailable = true;
+}
+
+if (!event) Astro.response.status = unavailable ? 503 : 404;
+
+let talks: Awaited<ReturnType<typeof loadTalks>> = [];
+let talksUnavailable = false;
+if (event) {
+	try {
+		talks = await loadTalks(event.id);
+	} catch (error) {
+		console.error('Could not load dashboard event talks', error);
+		talksUnavailable = true;
+	}
+}
+
+const title = event?.title ?? (unavailable ? 'Event unavailable' : 'Event not found');
+const start = event ? new Date(event.starts_at * 1000) : null;
+const [todayStart, todayEnd] = zurichDayBounds(new Date());
+const liveTalks = event && event.starts_at >= todayStart && event.starts_at < todayEnd;
+const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+	timeZone: 'Europe/Zurich',
+	dateStyle: 'long',
+	timeStyle: 'short',
+});
+const eventsHref = start && start.getTime() < Date.now() ? '/dashboard?events=past' : '/dashboard';
+---
+
+<DashboardLayout {title}>
+	<a class="back-link" href={eventsHref}>
+		<svg
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2.5"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="m12 5-7 7 7 7M5 12h14" />
+		</svg>
+		Back to events
+	</a>
+	<h1 class="page-heading">{title}</h1>
+	{settingsError && <p role="alert">{settingsError}</p>}
+	{event && start ? (
+		<section class="event-overview" aria-labelledby="event-details-heading">
+			<h2 id="event-details-heading">Event details</h2>
+			<dl class="event-facts">
+				<div>
+					<dt>
+						<EventIcon name="calendar" />
+						<span class="visually-hidden">Starts</span>
+					</dt>
+					<dd>
+						<time datetime={start.toISOString()}>{dateTimeFormatter.format(start)}</time>
+					</dd>
+				</div>
+				<div>
+					<dt>
+						<EventIcon name="pin" />
+						<span class="visually-hidden">Location</span>
+					</dt>
+					<dd>
+						{event.venue}
+						<br />
+						{event.address}
+					</dd>
+				</div>
+			</dl>
+			<DashboardEventSwitches {event} />
+		</section>
+	) : unavailable ? (
+		<p>
+			Event details could not be loaded. <a href={Astro.url.pathname}>Try again</a>.
+		</p>
+	) : null}
+	{event && (
+		<section
+			class="event-talks"
+			aria-labelledby="talks-heading"
+			data-live-talks={
+				liveTalks ? `/dashboard/events/${encodeURIComponent(event.id)}/talks` : undefined
+			}
+			data-live-until={liveTalks ? todayEnd * 1000 : undefined}
+		>
+			<h2 id="talks-heading">Talks</h2>
+			{(talksUnavailable || liveTalks) && (
+				<p data-talk-error hidden={!talksUnavailable}>
+					Talks could not be loaded. <a href={Astro.url.pathname}>Try again</a>.
+				</p>
+			)}
+			{(liveTalks || talks.length > 0) && (
+				<div data-talk-results hidden={!talks.length}>
+					<TalkList count={talks.length} label="Talks assigned to this event">
+						{talks.map((talk) => (
+							<DashboardTalkCard {talk} />
+						))}
+					</TalkList>
+				</div>
+			)}
+			{(liveTalks || (!talks.length && !talksUnavailable)) && (
+				<p data-talk-empty hidden={talksUnavailable || talks.length > 0}>
+					No talks have been assigned to this event yet.
+				</p>
+			)}
+			{liveTalks && (
+				<template data-talk-card>
+					<DashboardTalkCard />
+				</template>
+			)}
+		</section>
+	)}
+</DashboardLayout>
+
+<script>
+	import { refreshEventTalks } from '../../../scripts/dashboard-event-talks';
+	import { mountTalkList } from '../../../scripts/talk-list';
+
+	const section = document.querySelector<HTMLElement>('.event-talks');
+	const viewport = section?.querySelector<HTMLElement>('[data-talk-list]');
+	if (section && viewport) {
+		const list = mountTalkList(viewport);
+		if (section.dataset.liveTalks) refreshEventTalks(section, list, section.dataset.liveTalks);
+	}
+</script>
+
+<style>
+	.back-link {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-sm);
+		min-block-size: 2.75rem;
+		margin-block-end: var(--space-md);
+		text-decoration: none;
+	}
+
+	.back-link svg {
+		flex: none;
+		inline-size: 1rem;
+		block-size: 1rem;
+	}
+
+	.back-link:hover {
+		color: var(--color-brand);
+	}
+
+	.page-heading,
+	.event-overview {
+		overflow-wrap: anywhere;
+	}
+
+	.event-overview {
+		--event-heading-size: 1rem;
+
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) fit-content(55%);
+		grid-template-rows: auto [details-start] auto auto [details-end];
+		gap: var(--space-sm) var(--space-lg);
+		margin-block-start: var(--space-xl);
+		padding: var(--space-lg);
+		border-radius: 0.75rem;
+		background: var(--content-tint);
+	}
+
+	.event-overview h2 {
+		grid-column: 1 / -1;
+		margin: 0;
+		font-size: var(--event-heading-size);
+		font-weight: 600;
+		line-height: 1.35;
+	}
+
+	.event-facts {
+		grid-column: 1;
+		grid-row: details-start / details-end;
+		display: grid;
+		grid-template-rows: subgrid;
+		align-items: center;
+		margin: 0;
+	}
+
+	.event-facts > div {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		line-height: 1.5;
+	}
+
+	.event-facts dt {
+		--event-icon-size: 1.25rem;
+
+		display: flex;
+		flex: none;
+		color: var(--color-muted);
+	}
+
+	.event-facts dd {
+		margin: 0;
+	}
+
+	.visually-hidden {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	@media (max-width: 40rem) {
+		.event-overview {
+			column-gap: var(--space-sm);
+			padding: var(--space-md);
+		}
+	}
+
+	.event-talks {
+		margin-block-start: var(--space-2xl);
+		padding-block-end: var(--space-xl);
+		overflow-wrap: anywhere;
+	}
+
+	.event-talks h2 {
+		margin: 0 0 var(--space-md);
+		font-size: 1.5rem;
+		font-weight: 600;
+		letter-spacing: -0.03em;
+	}
+
+	.event-talks p {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+</style>

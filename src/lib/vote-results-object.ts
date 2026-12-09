@@ -9,21 +9,21 @@ export class VoteResults extends DurableObject<Env> {
 		if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
 			return new Response(null, { status: 426 });
 		}
-		const pollId = new URL(request.url).searchParams.get('poll');
+		const url = new URL(request.url);
+		if (url.pathname === '/event-talks') return this.upgrade('refresh');
+
+		const pollId = url.searchParams.get('poll');
 		if (!pollId) return new Response(null, { status: 400 });
 		const previousBroadcast = this.lastBroadcast.read;
 		const results = await loadVoteResults(this.env.DB, pollId);
 		if (!results) return new Response(null, { status: 404 });
 
-		const [client, server] = Object.values(new WebSocketPair());
-		this.ctx.acceptWebSocket(server);
 		// A broadcast may have completed during the initial D1 read.
-		server.send(
+		return this.upgrade(
 			this.lastBroadcast.read > previousBroadcast
 				? this.lastBroadcast.message
 				: JSON.stringify(results),
 		);
-		return new Response(null, { status: 101, webSocket: client });
 	}
 
 	async broadcast(pollId: string): Promise<void> {
@@ -33,6 +33,21 @@ export class VoteResults extends DurableObject<Env> {
 
 		const message = JSON.stringify(results);
 		this.lastBroadcast = { read, message };
+		this.send(message);
+	}
+
+	broadcastTalks(): void {
+		this.send('refresh');
+	}
+
+	private upgrade(message: string): Response {
+		const [client, server] = Object.values(new WebSocketPair());
+		this.ctx.acceptWebSocket(server);
+		server.send(message);
+		return new Response(null, { status: 101, webSocket: client });
+	}
+
+	private send(message: string): void {
 		for (const socket of this.ctx.getWebSockets()) {
 			if (socket.readyState === WebSocket.OPEN) socket.send(message);
 		}

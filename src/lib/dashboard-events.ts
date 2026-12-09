@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 
-export interface DashboardEvent {
+interface EventSummary {
+	id: string;
 	title: string;
 	starts_at: number;
 	venue: string;
@@ -8,16 +9,43 @@ export interface DashboardEvent {
 	published: number;
 }
 
+export interface DashboardEvent extends EventSummary {
+	talk_submissions_open: number;
+}
+
 export async function loadDashboardEvents(past: boolean) {
 	const selection = past
 		? 'starts_at < ?1 ORDER BY starts_at DESC'
 		: 'starts_at >= ?1 ORDER BY starts_at ASC';
 	const { results } = await env.DB.prepare(
-		`SELECT title, starts_at, venue, address, published FROM events WHERE ${selection}, id ASC`,
+		`SELECT id, title, starts_at, venue, address, published
+		 FROM events WHERE ${selection}, id ASC`,
 	)
 		.bind(Math.floor(Date.now() / 1000))
-		.all<DashboardEvent>();
+		.all<EventSummary>();
 	return results;
+}
+
+export async function loadDashboardEvent(id: string) {
+	return env.DB.prepare(
+		`SELECT id, title, starts_at, venue, address, published, talk_submissions_open
+		 FROM events WHERE id = ?1`,
+	)
+		.bind(id)
+		.first<DashboardEvent>();
+}
+
+export async function setDashboardEventSwitch(
+	id: string,
+	setting: 'published' | 'talk_submissions_open',
+	enabled: boolean,
+) {
+	const statement =
+		setting === 'published'
+			? 'UPDATE events SET published = ?2 WHERE id = ?1'
+			: 'UPDATE events SET talk_submissions_open = ?2 WHERE id = ?1';
+	const { meta } = await env.DB.prepare(statement).bind(id, Number(enabled)).run();
+	return meta.changes === 1;
 }
 
 export async function createDashboardEvent(

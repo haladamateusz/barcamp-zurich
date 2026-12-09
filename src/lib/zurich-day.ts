@@ -25,6 +25,11 @@ export function zurichDayBounds(now: Date) {
 	return [zurichMidnight(day), zurichMidnight(nextDay.toISOString().slice(0, 10))];
 }
 
+export function isTodayInZurich(timestamp: number) {
+	const [start, end] = zurichDayBounds(new Date());
+	return timestamp >= start && timestamp < end;
+}
+
 export function parseZurichDateTime(value: string) {
 	if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return;
 	const wallTime = Date.parse(`${value}Z`);
