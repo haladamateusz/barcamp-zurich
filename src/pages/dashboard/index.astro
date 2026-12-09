@@ -1,10 +1,85 @@
 ---
 import '../../styles/global.css';
 import Navbar from '../../components/Navbar.astro';
+import { createDashboardEvent, loadDashboardEvents } from '../../lib/dashboard-events';
+import { readUrlEncodedForm } from '../../lib/read-form';
+import { parseZurichDateTime } from '../../lib/zurich-day';
 
 export const prerender = false;
 
 const { dashboardIdentity } = Astro.locals;
+const firstName = dashboardIdentity?.displayName?.split(/\s+/, 1)[0];
+const past = Astro.url.searchParams.get('events') === 'past';
+const creating = Astro.url.searchParams.get('create') === '1';
+const fields = [
+	{ name: 'title', label: 'Event title', max: 200 },
+	{ name: 'venue', label: 'Venue', max: 200 },
+	{ name: 'address', label: 'Address', max: 300 },
+] as const;
+let form: URLSearchParams | null = null;
+let formError = '';
+let requestId: string = crypto.randomUUID();
+
+if (Astro.request.method === 'POST') {
+	if (!creating) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+	form = await readUrlEncodedForm(Astro.request, 8192);
+	const submittedId = form?.get('request_id');
+	const validId =
+		submittedId &&
+		/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(submittedId);
+	const [title, venue, address] = fields.map(({ name, max }) => {
+		const value = form?.get(name)?.trim();
+		return value && value.length <= max ? value : undefined;
+	});
+	const startsAt = parseZurichDateTime(form?.get('starts_at') ?? '');
+	if (validId) requestId = submittedId;
+
+	if (!validId) {
+		formError = 'The form could not be read. Try again.';
+	} else if (!title || !venue || !address) {
+		formError = 'Enter a title, venue, and address within the field limits.';
+	} else if (startsAt === undefined) {
+		formError =
+			'Enter a valid Zürich date and time. Choose a different time if the clocks change that day.';
+	} else {
+		try {
+			await createDashboardEvent(requestId, title, startsAt, venue, address);
+			return Astro.redirect(
+				startsAt < Math.floor(Date.now() / 1000) ? '/dashboard?events=past' : '/dashboard',
+				303,
+			);
+		} catch (error) {
+			console.error('Could not create dashboard event', error);
+			formError = 'The event could not be saved. Try again.';
+			Astro.response.status = 503;
+		}
+	}
+	if (formError && Astro.response.status === 200) Astro.response.status = 400;
+}
+
+let events: Awaited<ReturnType<typeof loadDashboardEvents>> = [];
+let eventsUnavailable = false;
+if (!creating) {
+	try {
+		events = await loadDashboardEvents(past);
+	} catch (error) {
+		console.error('Could not load dashboard events', error);
+		eventsUnavailable = true;
+		Astro.response.status = 503;
+	}
+}
+
+const timeZone = 'Europe/Zurich';
+const dateFormatter = new Intl.DateTimeFormat('en-GB', {
+	timeZone,
+	day: 'numeric',
+	month: 'short',
+});
+const yearFormatter = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric' });
+const timeFormatter = new Intl.DateTimeFormat('en-GB', {
+	timeZone,
+	timeStyle: 'short',
+});
 ---
 
 <html lang="en">
@@ -28,40 +103,358 @@ const { dashboardIdentity } = Astro.locals;
 			class="content-container content-container--narrow content-container--below-navbar"
 			tabindex="-1"
 		>
-			<h1 class="page-heading">Dashboard</h1>
-			<dl class="identity">
-				<dt>Signed in as</dt>
-				<dd>
-					{dashboardIdentity?.displayName && <strong>{dashboardIdentity.displayName}</strong>}
-					<span class:list={{ 'identity-email': dashboardIdentity?.displayName }}>
-						{dashboardIdentity?.email}
-					</span>
-				</dd>
-			</dl>
+			<h1 class="page-heading">{firstName ? `Hello ${firstName}` : 'Hello'}</h1>
+			{creating ? (
+				<section class="events" aria-labelledby="event-form-heading">
+					<h2 class="section-heading" id="event-form-heading">
+						Create Event
+					</h2>
+					<form class="event-form" method="post" action="/dashboard?create=1">
+						<input type="hidden" name="request_id" value={requestId} />
+						{formError && (
+							<p class="form-error" role="alert">
+								{formError}
+							</p>
+						)}
+						{fields.map(({ name, label, max }) => (
+							<label>
+								{label}
+								<input name={name} value={form?.get(name)} maxlength={max} required />
+							</label>
+						))}
+						<label>
+							Start date and time (Zürich)
+							<input
+								type="datetime-local"
+								name="starts_at"
+								value={form?.get('starts_at')}
+								required
+							/>
+						</label>
+						<div class="form-actions">
+							<a class="cancel-event" href="/dashboard">
+								Cancel
+							</a>
+							<button class="primary-action" type="submit">
+								Save draft
+							</button>
+						</div>
+					</form>
+				</section>
+			) : (
+				<section class="events" aria-labelledby="events-heading">
+					<header class="events-header">
+						<h2 class="section-heading" id="events-heading">
+							Events
+						</h2>
+						<nav class="event-switcher" aria-label="Event views">
+							<a href="/dashboard" aria-current={!past ? 'page' : undefined}>
+								Upcoming
+							</a>
+							<a href="/dashboard?events=past" aria-current={past ? 'page' : undefined}>
+								Past
+							</a>
+						</nav>
+						<a class="primary-action create-event" href="/dashboard?create=1">
+							Create Event
+						</a>
+					</header>
+					{eventsUnavailable ? (
+						<div class="events-empty">
+							<p>Events could not be loaded.</p>
+							<a href={past ? '/dashboard?events=past' : '/dashboard'}>Try again</a>
+						</div>
+					) : events.length === 0 ? (
+						<div class="events-empty">
+							<p>{past ? 'No Past Events' : 'No Upcoming Events'}</p>
+						</div>
+					) : (
+						<>
+							{/* eslint-disable-next-line astro/jsx-a11y/no-redundant-roles -- Safari can omit list semantics when list-style is none. */}
+							<ol class="event-timeline" role="list">
+								{events.map((event) => {
+									const start = new Date(event.starts_at * 1000);
+									const startDateTime = start.toISOString();
+									return (
+										<li>
+											<time class="event-date" datetime={startDateTime}>
+												<span>{dateFormatter.format(start)}</span> {yearFormatter.format(start)}
+											</time>
+											<div class="event-details">
+												<h3>{event.title}</h3>
+												<p class="event-location">
+													<svg
+														aria-hidden="true"
+														viewBox="0 0 24 24"
+														fill="none"
+														stroke="currentColor"
+														stroke-width="2"
+														stroke-linecap="round"
+														stroke-linejoin="round"
+													>
+														<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+														<circle cx="12" cy="10" r="2.5" />
+													</svg>
+													<span>
+														{event.venue} · {event.address}
+													</span>
+												</p>
+												<p>
+													<time datetime={startDateTime}>{timeFormatter.format(start)}</time>
+												</p>
+												{event.published === 0 && <p>Draft</p>}
+											</div>
+										</li>
+									);
+								})}
+							</ol>
+						</>
+					)}
+				</section>
+			)}
 		</main>
 	</body>
 </html>
 
 <style>
-	.identity {
-		margin: var(--space-xl) 0 0;
-		padding-block-start: var(--space-md);
-		border-block-start: 1px solid var(--color-border);
+	.page-heading {
+		overflow-wrap: anywhere;
+	}
+
+	.events {
+		margin-block-start: var(--space-2xl);
+	}
+
+	.events-header {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+		align-items: center;
+		gap: var(--space-md);
+	}
+
+	.section-heading {
+		margin: 0;
+		font-size: 1.5rem;
+		font-weight: 600;
+		letter-spacing: -0.03em;
+	}
+
+	.event-switcher {
+		display: inline-flex;
+		gap: var(--space-xs);
+		padding: var(--space-xs);
+		border-radius: 0.625rem;
+		background: var(--color-surface);
+		box-shadow: inset 0 0 0 1px var(--color-border);
+	}
+
+	.event-switcher a {
+		display: grid;
+		min-block-size: 2.75rem;
+		min-inline-size: 3.5rem;
+		place-items: center;
+		padding-inline: var(--space-sm);
+		border-radius: 0.375rem;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+		font-weight: 500;
+		text-decoration: none;
+	}
+
+	.event-switcher a:is(:hover, [aria-current='page']) {
+		background: color-mix(in srgb, var(--color-text) 10%, var(--color-surface));
+		color: var(--color-text);
+	}
+
+	.event-switcher a[aria-current='page'] {
+		font-weight: 600;
+	}
+
+	.events-empty {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-md);
+		padding-block: clamp(var(--space-2xl), 9vw, var(--space-4xl));
+		text-align: center;
+	}
+
+	.events-empty p {
+		margin: 0;
+		font-size: 1.125rem;
+		font-weight: 500;
+	}
+
+	.create-event {
+		display: flex;
+		align-items: center;
+		justify-self: end;
+		text-decoration: none;
+	}
+
+	.event-timeline {
+		margin: var(--space-xl) 0 var(--space-md);
+		padding: 0;
+		list-style: none;
+	}
+
+	.event-timeline li {
+		--card-padding: var(--space-md);
+		--rail-color: color-mix(in srgb, var(--color-muted) 55%, var(--color-page));
+
+		position: relative;
+		display: grid;
+		grid-template-columns: clamp(3.75rem, 12vw, 6rem) var(--space-sm) minmax(0, 1fr);
+		column-gap: clamp(var(--space-sm), 3vw, var(--space-lg));
+		overflow-wrap: anywhere;
+	}
+
+	.event-timeline li::before,
+	.event-timeline li::after {
+		position: absolute;
+		grid-area: 1 / 2 / 2 / 3;
+		justify-self: center;
+		content: '';
+	}
+
+	.event-timeline li::before {
+		inset-block: 0;
+		inline-size: 1px;
+		background: repeating-linear-gradient(
+			to bottom,
+			var(--rail-color) 0 var(--space-xs),
+			transparent var(--space-xs) var(--space-sm)
+		);
+	}
+
+	.event-timeline li:last-child::before {
+		mask-image: linear-gradient(to bottom, black, transparent calc(100% - var(--card-padding)));
+	}
+
+	.event-timeline li::after {
+		inset-block-start: 0;
+		inline-size: var(--space-sm);
+		block-size: var(--space-sm);
+		border-radius: 50%;
+		background: var(--color-muted);
+		box-shadow: 0 0 0 3px var(--color-page);
+	}
+
+	.event-date {
+		grid-column: 1;
+		align-self: start;
+		color: var(--color-muted);
+		font-size: 0.8125rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.event-date span {
+		display: block;
+		color: var(--color-text);
+		font-size: 0.875rem;
+		font-weight: 600;
+		line-height: 1.25;
+	}
+
+	.event-details {
+		grid-column: 3;
+		display: grid;
+		gap: var(--space-xs);
+		padding: var(--card-padding);
+		border-radius: 0.75rem;
+		background: var(--content-tint);
+	}
+
+	.event-timeline li:not(:last-child) .event-details {
+		margin-block-end: var(--space-xl);
+	}
+
+	.event-details :is(h3, p) {
+		margin: 0;
+	}
+
+	.event-details h3 {
+		font-size: 1rem;
+		font-weight: 600;
 		line-height: 1.5;
 	}
 
-	.identity dt {
+	.event-details p {
 		color: var(--color-muted);
 		font-size: 0.875rem;
 	}
 
-	.identity dd {
-		margin: var(--space-xs) 0 0;
-		overflow-wrap: anywhere;
+	.event-location {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-xs);
 	}
 
-	.identity-email {
-		display: block;
-		color: var(--color-muted);
+	.event-location svg {
+		flex: none;
+		inline-size: 1rem;
+		block-size: 1lh;
+	}
+
+	.event-form,
+	.event-form label {
+		display: grid;
+		gap: var(--space-sm);
+	}
+
+	.event-form {
+		gap: var(--space-md);
+		margin-block-start: var(--space-md);
+	}
+
+	.event-form input {
+		min-inline-size: 0;
+		min-block-size: 2.75rem;
+		padding: var(--space-sm);
+		border: 1px solid var(--color-border);
+		border-radius: 0.375rem;
+		background: var(--color-surface);
+		color: var(--color-text);
+		font: inherit;
+	}
+
+	.form-error {
+		margin: 0;
+		padding-inline-start: var(--space-sm);
+		border-inline-start: 2px solid currentColor;
+	}
+
+	.form-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-md);
+	}
+
+	.cancel-event {
+		display: inline-flex;
+		min-block-size: 2.75rem;
+		align-items: center;
+		padding-inline: var(--space-sm);
+		text-decoration: none;
+	}
+
+	.cancel-event:hover {
+		color: var(--color-brand);
+	}
+
+	@media (max-width: 40rem) {
+		.events-header {
+			grid-template-columns: 1fr;
+		}
+
+		.event-switcher,
+		.create-event {
+			justify-self: center;
+		}
+
+		.form-actions {
+			justify-content: center;
+		}
 	}
 </style>

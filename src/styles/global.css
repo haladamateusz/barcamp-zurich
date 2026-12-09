@@ -30,6 +30,7 @@
 	--color-text: #101010;
 	--color-muted: #585858;
 	--color-brand: #0066cc;
+	--content-tint: color-mix(in srgb, var(--color-surface), var(--color-brand) 4%);
 	--color-portrait-background: var(--color-brand);
 	--color-hero-icon: color-mix(in srgb, var(--color-brand) 32%, var(--color-page));
 	--color-action: #101010;
@@ -187,7 +188,6 @@ textarea {
 
 /* Shared lower-page surface and spacing system. */
 .page-content {
-	--content-tint: color-mix(in srgb, var(--color-surface), var(--color-brand) 4%);
 	--content-border: color-mix(in srgb, var(--color-border), var(--color-brand) 12%);
 	--content-radius: 1.5rem;
 	--content-section-gap: clamp(var(--space-5xl), 10vw, var(--space-7xl));
