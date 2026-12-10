@@ -33,8 +33,8 @@ All commands are run from the root of the project, from a terminal:
 | :------------------------ | :----------------------------------------------- |
 | `npm install`             | Installs dependencies                            |
 | `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run seed-local`      | Cleans up orphans and seeds local D1 voting data   |
-| `npm run reset-poll`    | Reopens today's local poll for one hour         |
+| `npm run seed-local`      | Seeds local D1 voting data and R2 speaker photos  |
+| `npm run purge-local`     | Deletes local events, talks, polls, votes, speakers, and speaker photos |
 | `npm run build`           | Build your production site to `./dist/`          |
 | `npm run test:e2e`        | Run the voting flow in Chromium against a fresh local Worker |
 | `npm run preview`         | Preview your build locally, before deploying     |
@@ -52,7 +52,7 @@ Feel free to check [our documentation](https://docs.astro.build) or jump into ou
 
 ## Maintainer dashboard
 
-`/dashboard` shows the authenticated maintainer's email. Keep future admin endpoints
+`/dashboard` redirects to the Events list at `/dashboard/events`. Keep future admin endpoints
 under `/dashboard/` so they run through the same authentication middleware.
 
 ### Cloudflare setup
@@ -93,9 +93,8 @@ as separate Access applications so each Worker accepts only its own audience.
    with `npm run dev:local -- --background`. This selects `wrangler.local.jsonc`,
    which enables a fake maintainer identity for the Astro development server on a
    loopback hostname.
-3. Open `http://localhost:4321/dashboard`. The page should show
-   `maintainer@example.test`. The dashboard landing page needs no database seed or
-   Cloudflare credentials.
+3. Open `http://localhost:4321/dashboard`. It should redirect to `/dashboard/events`,
+   where the navbar shows your first name. The redirect needs no Cloudflare credentials.
 4. To check the denied state, stop that server with `npm run astro -- dev stop`,
    start `npm run dev -- --background`, and revisit the same URL. It should return
    HTTP 403. Use staging to test Cloudflare's actual sign-in flow.
@@ -108,22 +107,46 @@ with zero votes from the start and updates over WebSockets after each vote.
 The same Worker deploys the `VOTE_RESULTS` Durable Object binding and keeps polls in D1.
 
 Run `npm run seed-local` to apply local D1 migrations. If there is no event linked to
-today's Zürich poll, the command removes current and upcoming events without polls,
+today's Zürich poll, the command removes current and upcoming events without polls
+while preserving tomorrow's demo event. It also removes
 polls without events, talks without a past or poll-backed event, and votes with missing
-or removed references. It then creates a one-hour demo poll with 15 talks and sample
-votes. The command also tops up today's existing demo poll to 15 talks while keeping
-its voting window, and adds a published demo event for tomorrow at 10:00.
+or removed references. It then creates a closed demo poll with 15 talks and sample
+votes. Each run schedules today's demo event up to three hours ahead, within the
+same Zürich calendar day. It tops up the poll to 15 talks and keeps its voting setting
+on repeat runs. If tomorrow's date is available, the command prepares a published demo
+event at 10:00 with a closed poll. When that event's date arrives, the next seed run
+uses it as today's voting demo and keeps its voting setting.
 It seeds three published past events on unoccupied Zürich dates, each with three to
 eight talks, a closed poll, and sample votes. Demo events get randomized venue names.
 Rerunning the seed reuses the past events and the upcoming event for the same date,
 and replaces any fixture's original `Test venue` placeholder.
 
-Run `npm run reset-poll` to reset the voting window of today's existing local poll
-to one hour starting now. The command updates only the opening and closing times.
+New demo talks get randomized consent for talk and photo publication. The seed
+fetches Pravatar portraits for consenting speakers from past demo events into local R2
+and leaves one consenting speaker per newly seeded past event without a photo. Today's generated lineup
+reuses some of those speakers. Rerunning the seed skips stored portraits and retries
+missing ones. The dashboard serves 64, 128, and 192px WebP versions on demand. For
+today's event, a speaker needs a talk from a previous Zürich calendar day as well as
+consent on today's talk for their photo to appear.
+
+Run `npm run purge-local && npm run seed-local` for a fresh demo lineup. The purge
+deletes all local events, including manually created ones, along with talks, polls,
+votes, speakers, and the contents of the local speaker photo bucket. It keeps venues
+and the database schema.
+
+For production, the Worker binds to the private R2 bucket
+`barcamp-zurich-speaker-photos` in the EU jurisdiction. The seed writes only to local R2.
+Maintainers can add or replace a speaker’s photo from **Upload photo** on an eligible
+dashboard talk card. The form accepts JPEG, PNG and WebP files up to 5 MB and stores
+a WebP version in R2. The photo follows the speaker across talks that meet the
+publication rules. **Remove photo** deletes the current image from R2 and clears it
+from all of the speaker’s talks.
+
 The poll and results each show five talks at a time in a scrollable list.
 
-Start Astro separately with `npm run dev -- --background`. Open `/vote` and `/vote/results`
-in separate tabs and cast a vote to check that the chart updates without a reload.
+Start Astro with `npm run dev:local -- --background` and turn on **Voting** for today's
+demo event in the dashboard. Open `/vote` and `/vote/results` in separate tabs and
+cast a vote to check that the chart updates without a reload.
 
 ### Browser test
 
@@ -138,7 +161,9 @@ Apply the voting schema to the local D1 database with
 `npx wrangler d1 migrations apply DB --local`. The production deploy workflow applies pending
 migrations before publishing the Worker.
 
-For each poll, use an existing published event and add one `polls` row for that day and event with `opens_at` and `closes_at` as Unix seconds. Open talk submissions for the same event. The poll includes every talk with that `event_id` as soon as the talk is saved.
+Saving a new event in the dashboard creates a closed poll for the event's Zürich calendar date. Each date can have one poll. For an older event without a poll, add a `polls` row with its Zürich calendar `day` and `event_id`. On a public event, the dashboard's **Voting** switch controls whether visitors can vote. `/vote` selects today's poll, and a direct poll link works on other dates while voting is open. The poll includes every talk with that `event_id` as soon as the talk is saved.
+
+The migration keeps polls that are open at migration time open. Use the dashboard to open previously scheduled polls when voting should begin.
 
 D1 generates a UUID for each new event, talk, and poll when you omit its `id`. Use those UUIDs when creating related rows.
 
@@ -147,9 +172,10 @@ D1 accepts one submission per poll and browser cookie, with one to three distinc
 To tally a closed poll in D1, use its UUID in this query:
 
 ```sql
-SELECT talks.title, talks.speaker_name, COUNT(*) AS votes
+SELECT talks.title, speakers.name AS speaker_name, COUNT(*) AS votes
 FROM votes
 JOIN talks ON talks.id = votes.talk_id
+JOIN speakers ON speakers.id = talks.speaker_id
 WHERE votes.poll_id = '<poll-uuid>'
 GROUP BY talks.id
 ORDER BY votes DESC, talks.rowid;

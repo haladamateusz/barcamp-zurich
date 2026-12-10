@@ -22,6 +22,8 @@ Default page background with left-aligned headline and explanation on the left, 
 
 ## Learned constraints
 
+- **2026-12-09** — Use the Voting closed pattern for full-page unavailable states. Render `Confirmation` inside `.content-container--outcome` to center the status icon and heading beneath the navbar. Use the clock for closed voting and the circled X for unavailable content. Include a short explanation when it adds context and at most one action leading to a useful destination, such as Back to events. Omit retry controls. This keeps unavailable states recognizable and gives users a clear way onward.
+
 - 2026-12-08 — Use a rounded, filled style for all primary buttons. Use plain text without an underline for secondary buttons. Right-align buttons and button groups on desktop and center them on mobile. This keeps action hierarchy and placement consistent across screens.
 
 - 2026-11-26: Give the hero heading more horizontal room with a 2:1 desktop column ratio and a 32–48px gap. Keep the event card at least 320px wide and retain the stacked layout below 1024px. This supersedes the earlier 1.6:1 ratio.
