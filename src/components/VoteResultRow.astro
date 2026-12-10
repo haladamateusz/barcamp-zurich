@@ -25,7 +25,6 @@ const share = talk && totalVotes ? talk.votes / totalVotes : 0;
 
 <style>
 	.result-row {
-		--bar-blue: var(--hero-blue);
 		position: relative;
 		isolation: isolate;
 		display: grid;
@@ -35,16 +34,9 @@ const share = talk && totalVotes ? talk.votes / totalVotes : 0;
 		min-block-size: 5rem;
 		padding: var(--space-md) clamp(var(--space-md), 4vw, var(--space-lg));
 		border-radius: 0.75rem;
-		background: color-mix(in srgb, var(--color-surface), var(--bar-blue) 13%);
+		background: color-mix(in srgb, var(--color-surface), var(--color-brand) 10%);
 		line-height: 1.5;
 		overflow: hidden;
-	}
-
-	:global(li:nth-child(3n + 2)) > .result-row {
-		--bar-blue: var(--hero-lion);
-	}
-	:global(li:nth-child(3n)) > .result-row {
-		--bar-blue: #344cc9;
 	}
 
 	p {
@@ -68,7 +60,7 @@ const share = talk && totalVotes ? talk.votes / totalVotes : 0;
 		position: absolute;
 		inset: 0;
 		z-index: -1;
-		background: color-mix(in srgb, var(--color-surface), var(--bar-blue) 45%);
+		background: color-mix(in srgb, var(--color-surface), var(--color-brand) 55%);
 		transform: scaleX(var(--share));
 		transform-origin: left;
 	}
