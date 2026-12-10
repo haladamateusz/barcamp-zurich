@@ -5,7 +5,7 @@ let cachedKeys: { issuer: string; resolve: ReturnType<typeof createRemoteJWKSet>
 
 export interface DashboardIdentity {
 	email: string;
-	displayName?: string;
+	loadDisplayName: () => Promise<string | undefined>;
 }
 
 async function getDisplayName(issuer: string, token: string, email: string) {
@@ -30,7 +30,6 @@ async function getDisplayName(issuer: string, token: string, email: string) {
 export async function authenticateDashboard(
 	request: Request,
 	hostname: string,
-	{ includeProfile }: { includeProfile: boolean },
 ): Promise<DashboardIdentity | null> {
 	const { DASHBOARD_LOCAL_AUTH, DASHBOARD_ACCESS_TEAM_DOMAIN, DASHBOARD_ACCESS_AUD } =
 		env as typeof env & {
@@ -44,7 +43,7 @@ export async function authenticateDashboard(
 		DASHBOARD_LOCAL_AUTH === 'true' &&
 		['localhost', '127.0.0.1', '[::1]'].includes(hostname)
 	) {
-		return { email: 'maintainer@example.test', displayName: 'Local maintainer' };
+		return { email: 'maintainer@example.test', loadDisplayName: async () => 'Local maintainer' };
 	}
 
 	const token = request.headers.get('Cf-Access-Jwt-Assertion');
@@ -74,8 +73,7 @@ export async function authenticateDashboard(
 
 		if (!payload.sub || typeof payload.email !== 'string' || !payload.email.trim()) return null;
 		const email = payload.email;
-		const displayName = includeProfile ? await getDisplayName(issuer, token, email) : undefined;
-		return { email, displayName };
+		return { email, loadDisplayName: () => getDisplayName(issuer, token, email) };
 	} catch {
 		return null;
 	}

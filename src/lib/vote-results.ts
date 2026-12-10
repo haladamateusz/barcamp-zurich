@@ -8,7 +8,7 @@ export interface TalkResult {
 interface ResultRow {
 	eventTitle: string;
 	day: string;
-	closesAt: number;
+	votingOpen: number;
 	id: string | null;
 	title: string;
 	speakerName: string;
@@ -19,11 +19,12 @@ export async function loadVoteResults(db: D1Database, pollId: string) {
 	const { results } = await db
 		.prepare(
 			`
-		SELECT events.title AS eventTitle, polls.day, polls.closes_at AS closesAt, talks.id,
-			talks.title, talks.speaker_name AS speakerName, COUNT(votes.talk_id) AS votes
+		SELECT events.title AS eventTitle, polls.day, polls.voting_open AS votingOpen, talks.id,
+			talks.title, speakers.name AS speakerName, COUNT(votes.talk_id) AS votes
 		FROM polls
-		JOIN events ON events.id = polls.event_id AND events.published = 1
+		JOIN events ON events.id = polls.event_id AND events.public = 1
 		LEFT JOIN talks ON talks.event_id = events.id
+		LEFT JOIN speakers ON speakers.id = talks.speaker_id
 		LEFT JOIN votes ON votes.poll_id = polls.id AND votes.talk_id = talks.id
 		WHERE polls.id = ?1
 		GROUP BY talks.id
@@ -41,7 +42,7 @@ export async function loadVoteResults(db: D1Database, pollId: string) {
 	return {
 		eventTitle: poll.eventTitle,
 		day: poll.day,
-		closesAt: poll.closesAt,
+		votingOpen: poll.votingOpen === 1,
 		totalVotes: talks.reduce((total, talk) => total + talk.votes, 0),
 		talks,
 	};

@@ -1,0 +1,2 @@
+ALTER TABLE talks ADD COLUMN presented INTEGER NOT NULL DEFAULT 0
+    CHECK (presented IN (0, 1));

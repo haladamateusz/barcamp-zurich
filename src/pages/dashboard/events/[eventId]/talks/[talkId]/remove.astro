@@ -1,0 +1,91 @@
+---
+import { env } from 'cloudflare:workers';
+import Confirmation from '../../../../../../components/Confirmation.astro';
+import RemovalConfirmation from '../../../../../../components/RemovalConfirmation.astro';
+import DashboardLayout from '../../../../../../layouts/DashboardLayout.astro';
+import {
+	eventTalksChannel,
+	loadTalkForRemoval,
+	removeEventTalk,
+} from '../../../../../../lib/event-talks';
+import { readUrlEncodedForm } from '../../../../../../lib/read-form';
+
+export const prerender = false;
+
+const { eventId, talkId } = Astro.params;
+const eventHref = `/dashboard/events/${encodeURIComponent(eventId ?? '')}`;
+const action = `${eventHref}/talks/${encodeURIComponent(talkId ?? '')}/remove`;
+let details: Awaited<ReturnType<typeof loadTalkForRemoval>> = null;
+let unavailable = false;
+try {
+	if (eventId && talkId) details = await loadTalkForRemoval(eventId, talkId);
+} catch (error) {
+	console.error('Could not load talk for removal', error);
+	unavailable = true;
+}
+
+let talkTitle = details?.talk_title ?? null;
+let formError = '';
+if (talkTitle !== null && eventId && talkId && Astro.request.method === 'POST') {
+	const fields = await readUrlEncodedForm(Astro.request, 256);
+	if (fields?.size !== 1 || fields.get('confirm') !== talkId) {
+		Astro.response.status = 400;
+		formError = 'Confirm removal to continue.';
+	} else {
+		try {
+			const removed = await removeEventTalk(eventId, talkId);
+			if (removed) {
+				Astro.locals.cfContext.waitUntil(
+					eventTalksChannel(eventId)
+						.broadcastTalks()
+						.catch((error) => console.error('Could not broadcast event talks', error)),
+				);
+				if (removed.pollId) {
+					Astro.locals.cfContext.waitUntil(
+						env.VOTE_RESULTS.getByName(removed.pollId)
+							.broadcast(removed.pollId)
+							.catch((error) => console.error('Could not broadcast vote results', error)),
+					);
+				}
+				return Astro.redirect(eventHref, 303);
+			}
+			talkTitle = null;
+		} catch (error) {
+			console.error('Could not remove talk', error);
+			Astro.response.status = 503;
+			formError = 'The talk could not be removed. Try again.';
+		}
+	}
+}
+
+if (talkTitle === null) Astro.response.status = unavailable ? 503 : 404;
+const title =
+	talkTitle !== null ? 'Remove talk' : unavailable ? 'Talk unavailable' : 'Talk not found';
+const breadcrumbs = [
+	...(details ? [{ label: details.event_title, href: eventHref }] : []),
+	...(talkTitle !== null ? [{ label: talkTitle }, { label: 'Remove' }] : [{ label: title }]),
+];
+---
+
+<DashboardLayout {title} outcome {breadcrumbs} eventStartsAt={details?.starts_at}>
+	{talkTitle !== null && talkId ? (
+		<RemovalConfirmation
+			{title}
+			{action}
+			cancelHref={eventHref}
+			confirmId={talkId}
+			error={formError}
+		>
+			Permanently remove <strong>{talkTitle}</strong>?<br />
+			This also deletes any votes for this talk.
+		</RemovalConfirmation>
+	) : (
+		<Confirmation heading={title} icon="x" />
+	)}
+</DashboardLayout>
+
+<style>
+	strong {
+		overflow-wrap: anywhere;
+	}
+</style>

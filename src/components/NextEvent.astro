@@ -1,5 +1,6 @@
 ---
 import { env } from 'cloudflare:workers';
+import { venueAddress } from '../lib/venues';
 
 interface Event {
 	title: string;
@@ -14,10 +15,10 @@ let unavailable = false;
 try {
 	event = await env.DB.prepare(
 		`
-		SELECT title, starts_at, venue, address
-		FROM events
-		WHERE published = 1 AND starts_at >= ?1
-		ORDER BY starts_at ASC, id ASC
+		SELECT events.title, starts_at, venues.title AS venue, ${venueAddress} AS address
+		FROM events JOIN venues ON venues.id = events.venue_id
+		WHERE public = 1 AND starts_at >= ?1
+		ORDER BY starts_at ASC, events.id ASC
 		LIMIT 1
 	`,
 	)

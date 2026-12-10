@@ -1,10 +1,5 @@
-export async function readUrlEncodedForm(
-	request: Request,
-	maxBytes: number,
-	repeatedField?: string,
-) {
-	const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-	if (type !== 'application/x-www-form-urlencoded' || !request.body) return null;
+async function readFormBody(request: Request, maxBytes: number) {
+	if (!request.body) return null;
 
 	const reader = request.body.getReader();
 	const buffer = new Uint8Array(maxBytes);
@@ -25,9 +20,35 @@ export async function readUrlEncodedForm(
 		reader.releaseLock();
 	}
 
-	const fields = new URLSearchParams(new TextDecoder().decode(buffer.subarray(0, length)));
+	return buffer.subarray(0, length);
+}
+
+export async function readUrlEncodedForm(
+	request: Request,
+	maxBytes: number,
+	repeatedField?: string,
+) {
+	const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+	if (type !== 'application/x-www-form-urlencoded') return null;
+	const body = await readFormBody(request, maxBytes);
+	if (!body) return null;
+
+	const fields = new URLSearchParams(new TextDecoder().decode(body));
 	for (const field of fields.keys()) {
 		if (field !== repeatedField && fields.getAll(field).length !== 1) return null;
 	}
 	return fields;
+}
+
+export async function readMultipartForm(request: Request, maxBytes: number) {
+	const contentType = request.headers.get('content-type');
+	if (contentType?.split(';')[0].trim().toLowerCase() !== 'multipart/form-data') return null;
+	const body = await readFormBody(request, maxBytes);
+	if (!body) return null;
+
+	try {
+		return await new Response(body, { headers: { 'Content-Type': contentType } }).formData();
+	} catch {
+		return null;
+	}
 }

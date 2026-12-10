@@ -1,0 +1,99 @@
+---
+import Confirmation from '../../../../components/Confirmation.astro';
+import DashboardEventForm from '../../../../components/DashboardEventForm.astro';
+import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
+import { formatEventDateTime, validateEventForm } from '../../../../lib/dashboard-event-form';
+import { loadDashboardEvent, updateDashboardEvent } from '../../../../lib/dashboard-events';
+import { readUrlEncodedForm } from '../../../../lib/read-form';
+import { loadVenues } from '../../../../lib/venues';
+
+export const prerender = false;
+
+const { eventId } = Astro.params;
+const eventHref = `/dashboard/events/${encodeURIComponent(eventId ?? '')}`;
+let event: Awaited<ReturnType<typeof loadDashboardEvent>> = null;
+let unavailable = false;
+try {
+	if (eventId) event = await loadDashboardEvent(eventId);
+} catch (error) {
+	console.error('Could not load event for editing', error);
+	unavailable = true;
+}
+
+let venues: Awaited<ReturnType<typeof loadVenues>> | null = null;
+if (event) {
+	try {
+		venues = await loadVenues();
+	} catch (error) {
+		console.error('Could not load venues for event editing', error);
+		Astro.response.status = 503;
+	}
+}
+
+let form =
+	event &&
+	new URLSearchParams({
+		title: event.title,
+		venue_id: event.venue_id,
+		starts_at: formatEventDateTime(event.starts_at),
+	});
+let formError = '';
+if (event && Astro.request.method === 'POST') {
+	const submitted = await readUrlEncodedForm(Astro.request, 8192);
+	const details = validateEventForm(submitted, venues ?? [], event.starts_at);
+	form = submitted ?? form;
+	if (!venues?.length) {
+		if (venues) Astro.response.status = 400;
+	} else if (details.error) {
+		Astro.response.status = 400;
+		formError = details.error;
+	} else {
+		try {
+			const result = await updateDashboardEvent(event.id, details);
+			if (result === 'saved') return Astro.redirect(eventHref, 303);
+			if (result === 'missing') {
+				event = null;
+			} else {
+				Astro.response.status = 409;
+				formError =
+					result === 'date-taken'
+						? 'A poll already exists for this date. Choose another date for the event.'
+						: 'This event has recorded votes. Keep the original date to save your changes.';
+			}
+		} catch (error) {
+			console.error('Could not update event', error);
+			Astro.response.status = 503;
+			formError = 'The event could not be saved. Try again.';
+		}
+	}
+}
+
+if (!event) Astro.response.status = unavailable ? 503 : 404;
+const title = event ? 'Edit event' : unavailable ? 'Event unavailable' : 'Event not found';
+---
+
+<DashboardLayout
+	{title}
+	outcome={!event}
+	breadcrumbs={
+		event ? [{ label: event.title, href: eventHref }, { label: 'Edit' }] : [{ label: title }]
+	}
+	eventStartsAt={event?.starts_at}
+>
+	{event ? (
+		<>
+			<h1 class="page-heading">{title}</h1>
+			<DashboardEventForm
+				action={`${eventHref}/edit`}
+				cancelHref={eventHref}
+				submitLabel="Save changes"
+				currentVisibility={event.public}
+				{form}
+				{formError}
+				{venues}
+			/>
+		</>
+	) : (
+		<Confirmation heading={title} icon="x" />
+	)}
+</DashboardLayout>

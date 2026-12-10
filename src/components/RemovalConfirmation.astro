@@ -1,0 +1,48 @@
+---
+import ActionButton from './ActionButton.astro';
+import Confirmation from './Confirmation.astro';
+
+interface Props {
+	title: string;
+	action: string;
+	cancelHref: string;
+	confirmId: string;
+	error: string;
+}
+
+const { title, action, cancelHref, confirmId, error } = Astro.props;
+---
+
+<Confirmation heading={title} icon="trash">
+	<slot />
+	<Fragment slot="actions">
+		{error && (
+			<p class="form-error" role="alert">
+				{error}
+			</p>
+		)}
+		<form method="post" {action}>
+			<ActionButton variant="secondary" href={cancelHref}>
+				Cancel
+			</ActionButton>
+			<ActionButton variant="delete" filled type="submit" name="confirm" value={confirmId}>
+				{title}
+			</ActionButton>
+		</form>
+	</Fragment>
+</Confirmation>
+
+<style>
+	.form-error {
+		margin: 0;
+	}
+
+	form {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: center;
+		gap: var(--space-md);
+		margin-block-start: var(--space-sm);
+	}
+</style>

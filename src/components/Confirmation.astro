@@ -1,25 +1,43 @@
 ---
+import { eventIconPaths } from '../lib/event-icons';
+import ActionButton from './ActionButton.astro';
+
 interface Props {
 	id?: string;
 	hidden?: boolean;
 	heading: string;
-	icon?: 'check' | 'clock' | 'x';
+	icon?: 'check' | 'clock' | 'trash' | 'x';
 	actionHref?: string;
 	actionLabel?: string;
+	actionVariant?: 'primary' | 'delete';
 }
 
-const { id, hidden, heading, icon = 'check', actionHref, actionLabel } = Astro.props;
+const { id, hidden, heading, icon = 'check', actionHref, actionLabel, actionVariant } = Astro.props;
 const iconPaths = {
 	check: 'm7.5 12 3 3 6-6',
 	clock: 'M12 6.5V12l3.5 2',
+	trash: eventIconPaths.trash,
 	x: 'm8 8 8 8m0-8-8 8',
 };
 ---
 
 <section id={id} class="confirmation" hidden={hidden}>
-	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+	<svg
+		class:list={[{ 'destructive-icon': icon === 'trash' }]}
+		viewBox="0 0 24 24"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.4"
+		aria-hidden="true"
+	>
 		<circle cx="12" cy="12" r="10" />
-		<path d={iconPaths[icon]} stroke-linecap="round" stroke-linejoin="round" />
+		<path
+			d={iconPaths[icon]}
+			transform={icon === 'trash' ? 'translate(6 6) scale(.5)' : undefined}
+			stroke-width={icon === 'trash' ? 2.4 : undefined}
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		/>
 	</svg>
 	<h1 class="page-heading" tabindex="-1">
 		{heading}
@@ -30,10 +48,11 @@ const iconPaths = {
 		</p>
 	)}
 	{actionHref && actionLabel && (
-		<a class="primary-action" href={actionHref}>
+		<ActionButton class="confirmation-action" href={actionHref} variant={actionVariant}>
 			{actionLabel}
-		</a>
+		</ActionButton>
 	)}
+	<slot name="actions" />
 </section>
 
 <style>
@@ -48,13 +67,13 @@ const iconPaths = {
 		block-size: 4.5rem;
 		color: var(--color-brand);
 	}
+	.destructive-icon {
+		color: var(--color-danger);
+	}
 	p {
 		margin: 0;
 	}
-	a {
-		display: inline-flex;
-		align-items: center;
+	.confirmation-action {
 		margin-block-start: var(--space-sm);
-		text-decoration: none;
 	}
 </style>

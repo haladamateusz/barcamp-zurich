@@ -1,0 +1,96 @@
+---
+import Confirmation from '../../../../../components/Confirmation.astro';
+import RemovalConfirmation from '../../../../../components/RemovalConfirmation.astro';
+import DashboardLayout from '../../../../../layouts/DashboardLayout.astro';
+import { readUrlEncodedForm } from '../../../../../lib/read-form';
+import {
+	broadcastSpeakerPhotoChange,
+	loadSpeakerForPhoto,
+	removeSpeakerPhoto,
+} from '../../../../../lib/speaker-photo-upload';
+import {
+	readSpeakerPhotoOrigin,
+	speakerPhotoHref,
+	speakerPhotoReturnHref,
+} from '../../../../../lib/speaker-photos';
+
+export const prerender = false;
+
+const { speakerId } = Astro.params;
+const origin = readSpeakerPhotoOrigin(Astro.url.searchParams, speakerId);
+const source = origin && 'eventId' in origin ? origin : undefined;
+const returnHref = speakerPhotoReturnHref(origin);
+const photoHref = speakerPhotoHref(speakerId ?? '', origin);
+let speaker: Awaited<ReturnType<typeof loadSpeakerForPhoto>> = null;
+let unavailable = false;
+try {
+	if (speakerId) speaker = await loadSpeakerForPhoto(speakerId, source);
+} catch (error) {
+	console.error('Could not load speaker photo for removal', error);
+	unavailable = true;
+}
+
+const confirmId = speaker?.photo_url ? (speaker.photo_version ?? speaker.id) : null;
+let formError = '';
+if (confirmId && speaker && Astro.request.method === 'POST') {
+	if (Astro.request.headers.get('Origin') !== Astro.url.origin) {
+		return new Response(null, { status: 403 });
+	}
+
+	const fields = await readUrlEncodedForm(Astro.request, 256);
+	if (fields?.size !== 1 || !fields.has('confirm')) {
+		Astro.response.status = 400;
+		formError = 'Confirm removal to continue.';
+	} else if (fields.get('confirm') !== confirmId) {
+		Astro.response.status = 409;
+		formError = 'The speaker photo changed. Review the current photo before removing it.';
+	} else {
+		try {
+			if (await removeSpeakerPhoto(speaker)) {
+				Astro.locals.cfContext.waitUntil(broadcastSpeakerPhotoChange(speaker.id));
+				return Astro.redirect(speakerPhotoReturnHref(origin, 'removed'), 303);
+			}
+			Astro.response.status = 409;
+			formError = 'The speaker photo changed. Review the current photo before removing it.';
+		} catch (error) {
+			console.error('Could not remove speaker photo', error);
+			Astro.response.status = 503;
+			formError = 'The photo could not be removed. Try again.';
+		}
+	}
+}
+
+if (!confirmId) Astro.response.status = unavailable ? 503 : 404;
+const title = confirmId ? 'Remove photo' : unavailable ? 'Photo unavailable' : 'No photo to remove';
+const breadcrumbs = speaker
+	? [{ label: speaker.name }, { label: 'Photo', href: photoHref }, { label: 'Remove' }]
+	: [{ label: title }];
+---
+
+<DashboardLayout {title} outcome {breadcrumbs} breadcrumbSection="speakers">
+	{confirmId && speaker ? (
+		<RemovalConfirmation
+			{title}
+			action={speakerPhotoHref(speaker.id, origin, true)}
+			cancelHref={returnHref}
+			{confirmId}
+			error={formError}
+		>
+			Permanently remove the photo of <strong>{speaker.name}</strong>? It will be removed from all
+			of this speaker’s talks.
+		</RemovalConfirmation>
+	) : (
+		<Confirmation
+			heading={title}
+			icon="x"
+			actionHref={speaker ? returnHref : undefined}
+			actionLabel={source ? 'Back to event' : origin ? 'Back to speaker' : 'Back to speakers'}
+		/>
+	)}
+</DashboardLayout>
+
+<style>
+	strong {
+		overflow-wrap: anywhere;
+	}
+</style>

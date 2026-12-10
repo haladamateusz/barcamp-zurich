@@ -78,7 +78,10 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
 			case 'duplicate':
 				return new Response(null, { status: 204, headers });
 			case 'closed':
-				return error(409, 'The event changed or submissions closed. Reload the page to check.');
+				return Response.json(
+					{ code: 'submissions_closed', message: 'Talk submissions are closed' },
+					{ status: 409, headers },
+				);
 			case 'conflict':
 				return error(409, 'This form already submitted a talk. Open a new form to submit another.');
 		}

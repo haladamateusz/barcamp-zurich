@@ -58,12 +58,8 @@ const overflow = count > visibleRows;
 		overflow-y: auto;
 		overflow-anchor: none;
 		scrollbar-gutter: stable;
-		scroll-snap-type: y mandatory;
 	}
 
-	[data-overflow] ul > :global(li) {
-		scroll-snap-align: start;
-	}
 	[data-overflow] ul > :global(li > *) {
 		min-block-size: var(--row-size);
 	}

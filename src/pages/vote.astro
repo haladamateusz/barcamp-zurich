@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import ActionButton from '../components/ActionButton.astro';
 import Confirmation from '../components/Confirmation.astro';
 import Navbar from '../components/Navbar.astro';
 import Notice from '../components/Notice.astro';
@@ -76,10 +77,7 @@ if (pollId === undefined) {
 			outcome = 'closed';
 		} else if (!isPost && voter && (await hasVoted(poll.id, voter))) {
 			outcome = 'recorded';
-		} else if (Date.now() < poll.opens_at * 1000) {
-			response.status = isPost ? 409 : 200;
-			status = 'Voting hasn’t opened yet.';
-		} else if (Date.now() >= poll.closes_at * 1000) {
+		} else if (poll.voting_open !== 1) {
 			response.status = isPost ? 409 : 200;
 			outcome = 'closed';
 		} else {
@@ -96,7 +94,7 @@ if (pollId === undefined) {
 					response.status = 400;
 					error = `Choose between 1 and ${maxTalkChoices} talks from this poll.`;
 				} else {
-					const recorded = await recordVote(poll.id, voter, talkIds);
+					const recorded = await recordVote(poll.id, voter, talkIds, poll.day);
 					if (recorded) {
 						Astro.locals.cfContext.waitUntil(
 							env.VOTE_RESULTS.getByName(poll.id)
@@ -113,7 +111,7 @@ if (pollId === undefined) {
 					status = 'The poll has changed. Reload the page to see what’s available.';
 				}
 			} else if (!voter && request.method === 'GET') {
-				issueVoter(cookies, poll.day, poll.closes_at);
+				issueVoter(cookies, poll.day);
 			}
 		}
 	} catch (error) {
@@ -227,7 +225,9 @@ const resultsHref =
 							</p>
 						)}
 					</fieldset>
-					<button type="submit">Vote</button>
+					<ActionButton class="vote-action" type="submit">
+						Vote
+					</ActionButton>
 				</form>
 			)}
 		</main>
@@ -441,27 +441,14 @@ const resultsHref =
 		margin: var(--space-md) 0 0;
 	}
 
-	button {
+	.vote-action {
 		align-self: flex-end;
 		flex-shrink: 0;
-		min-height: 3rem;
 		margin-top: var(--space-lg);
-		padding: var(--space-sm) var(--space-lg);
-		border: 0;
-		border-radius: var(--radius-pill);
-		background: var(--color-action);
-		color: var(--color-action-text);
-		font: inherit;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	button:hover {
-		background: var(--color-action-hover);
 	}
 
 	@media (max-width: 40rem) {
-		button {
+		.vote-action {
 			align-self: stretch;
 		}
 	}

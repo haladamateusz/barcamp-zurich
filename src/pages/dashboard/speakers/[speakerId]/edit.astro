@@ -1,0 +1,409 @@
+---
+import ActionButton from '../../../../components/ActionButton.astro';
+import Confirmation from '../../../../components/Confirmation.astro';
+import EventIcon from '../../../../components/EventIcon.astro';
+import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
+import {
+	broadcastSpeakerPhotoChange,
+	loadSpeakerForPhoto,
+	prepareSpeakerPhoto,
+	saveSpeakerPhoto,
+	speakerPhotoAccept,
+} from '../../../../lib/speaker-photo-upload';
+import {
+	readSpeakerPhotoOrigin,
+	speakerPhotoHref,
+	speakerPhotoReturnHref,
+	speakerPhotoUrl,
+	speakerPhotoWidthUrl,
+	speakerPhotoWidths,
+} from '../../../../lib/speaker-photos';
+
+export const prerender = false;
+
+const { speakerId } = Astro.params;
+const origin = readSpeakerPhotoOrigin(Astro.url.searchParams, speakerId);
+const source = origin && 'eventId' in origin ? origin : undefined;
+const returnHref = speakerPhotoReturnHref(origin);
+const returnLabel = source ? 'Back to event' : origin ? 'Back to speaker' : 'Back to speakers';
+const removeHref = speakerPhotoHref(speakerId ?? '', origin, true);
+let speaker: Awaited<ReturnType<typeof loadSpeakerForPhoto>> = null;
+let unavailable = false;
+try {
+	if (speakerId) speaker = await loadSpeakerForPhoto(speakerId, source);
+} catch (error) {
+	console.error('Could not load speaker for photo upload', error);
+	unavailable = true;
+}
+
+let formError = '';
+if (speaker?.photo_allowed && Astro.request.method === 'POST') {
+	if (Astro.request.headers.get('Origin') !== Astro.url.origin) {
+		return new Response(null, { status: 403 });
+	}
+	try {
+		const upload = await prepareSpeakerPhoto(Astro.request);
+		if (upload.error) {
+			Astro.response.status = upload.status;
+			formError = upload.error;
+		} else {
+			const context = Astro.locals.cfContext;
+			if (await saveSpeakerPhoto(speaker, source, upload.image, context)) {
+				context.waitUntil(broadcastSpeakerPhotoChange(speaker.id));
+				return Astro.redirect(speakerPhotoReturnHref(origin, 'saved'), 303);
+			}
+			Astro.response.status = 409;
+			formError =
+				'The speaker photo or its availability changed. Review the current photo and try again.';
+		}
+	} catch (error) {
+		console.error('Could not save speaker photo', error);
+		Astro.response.status = 503;
+		formError = 'The photo could not be saved. Try again.';
+	}
+}
+
+if (!speaker) Astro.response.status = unavailable ? 503 : 404;
+else if (!speaker.photo_allowed) Astro.response.status = 403;
+
+const title = !speaker
+	? unavailable
+		? 'Speaker unavailable'
+		: 'Speaker not found'
+	: speaker.photo_allowed
+		? 'Upload photo'
+		: 'Photo unavailable';
+const breadcrumbs = speaker ? [{ label: speaker.name }, { label: 'Photo' }] : [{ label: title }];
+const photo = speaker?.photo_url && speakerPhotoUrl(speaker.photo_url, speaker.photo_version);
+const currentPhotoSrc = photo && speakerPhotoWidthUrl(photo, speakerPhotoWidths[2]);
+---
+
+<DashboardLayout
+	{title}
+	outcome={!speaker?.photo_allowed}
+	{breadcrumbs}
+	breadcrumbSection="speakers"
+>
+	{speaker?.photo_allowed ? (
+		<form class="photo-form" method="post" enctype="multipart/form-data">
+			<p class="speaker-name">{speaker.name}</p>
+			<div class="photo-field" data-photo-field>
+				<div class="photo-drop-zone" data-photo-drop-zone data-has-photo={photo ? '' : undefined}>
+					<div class="photo-placeholder" data-photo-placeholder hidden={Boolean(photo)}>
+						<span class="photo-icon">
+							<EventIcon name="photo" />
+						</span>
+						<strong class="photo-choose">Choose photo</strong>
+						<p>or drag it here</p>
+						<p class="photo-hint">JPEG, PNG or WebP up to 5 MB.</p>
+					</div>
+					{currentPhotoSrc && (
+						<img class="photo-preview" data-current-photo src={currentPhotoSrc} alt="" />
+					)}
+					<img class="photo-preview" data-selected-photo alt="" hidden />
+					<input
+						type="file"
+						name="photo"
+						accept={speakerPhotoAccept}
+						aria-label="Choose photo"
+						aria-describedby={
+							formError ? 'photo-hint photo-drop-error photo-error' : 'photo-hint photo-drop-error'
+						}
+						required
+					/>
+					<p class="photo-upload-hint" aria-hidden="true">
+						<EventIcon name="upload" />
+						<span>Click on the image to upload new</span>
+					</p>
+				</div>
+				<p class="photo-filename" data-photo-name role="status" hidden></p>
+				<span class="photo-accessible-hint" id="photo-hint">
+					JPEG, PNG or WebP up to 5 MB.
+				</span>
+				<p id="photo-drop-error" class="photo-error" role="alert" hidden></p>
+				{formError && (
+					<p id="photo-error" class="photo-error" role="alert">
+						{formError}
+					</p>
+				)}
+			</div>
+			<div class="form-actions">
+				<ActionButton class="photo-form-action" variant="secondary" href={returnHref}>
+					Cancel
+				</ActionButton>
+				{photo && (
+					<ActionButton class="photo-form-action" variant="delete" href={removeHref}>
+						Remove
+					</ActionButton>
+				)}
+				<ActionButton class="photo-form-action" type="submit">
+					Save
+				</ActionButton>
+			</div>
+		</form>
+	) : speaker ? (
+		<Confirmation
+			heading={title}
+			icon="x"
+			actionHref={speaker.photo_url ? removeHref : returnHref}
+			actionLabel={speaker.photo_url ? 'Remove photo' : returnLabel}
+			actionVariant={speaker.photo_url ? 'delete' : 'primary'}
+		>
+			{speaker.allow_photo_publication
+				? 'For today’s event, photos are available for speakers who gave a talk on a previous day.'
+				: source
+					? 'The speaker did not give photo publication consent for this talk.'
+					: 'No talks for this speaker have photo publication consent.'}
+		</Confirmation>
+	) : (
+		<Confirmation heading={title} icon="x" />
+	)}
+</DashboardLayout>
+
+<script>
+	const field = document.querySelector<HTMLElement>('[data-photo-field]');
+	if (field) {
+		const zone = field.querySelector<HTMLElement>('[data-photo-drop-zone]')!;
+		const input = zone.querySelector<HTMLInputElement>('input')!;
+		const placeholder = zone.querySelector<HTMLElement>('[data-photo-placeholder]')!;
+		const current = zone.querySelector<HTMLImageElement>('[data-current-photo]');
+		const preview = zone.querySelector<HTMLImageElement>('[data-selected-photo]')!;
+		const filename = field.querySelector<HTMLElement>('[data-photo-name]')!;
+		const dropError = field.querySelector<HTMLElement>('#photo-drop-error')!;
+		let previewUrl: string | undefined;
+		let dragDepth = 0;
+		const previewTypes = input.accept.split(',');
+
+		function updateSelection() {
+			if (previewUrl) URL.revokeObjectURL(previewUrl);
+			const file = input.files?.[0];
+			previewUrl = file && previewTypes.includes(file.type) ? URL.createObjectURL(file) : undefined;
+			if (previewUrl) preview.src = previewUrl;
+			else preview.removeAttribute('src');
+			preview.hidden = !previewUrl;
+			if (current) current.hidden = Boolean(previewUrl);
+			const hasPhoto = Boolean(current || previewUrl);
+			zone.toggleAttribute('data-has-photo', hasPhoto);
+			placeholder.hidden = hasPhoto;
+			filename.textContent = file?.name ?? '';
+			filename.hidden = !file;
+			dropError.hidden = true;
+		}
+
+		input.addEventListener('change', updateSelection);
+
+		zone.addEventListener('dragenter', (event) => {
+			if (!event.dataTransfer?.types.includes('Files')) return;
+			event.preventDefault();
+			dragDepth++;
+			zone.setAttribute('data-dragging', '');
+		});
+		zone.addEventListener('dragover', (event) => {
+			if (!event.dataTransfer?.types.includes('Files')) return;
+			event.preventDefault();
+			event.dataTransfer.dropEffect = 'copy';
+		});
+		zone.addEventListener('dragleave', () => {
+			dragDepth = Math.max(0, dragDepth - 1);
+			if (!dragDepth) zone.removeAttribute('data-dragging');
+		});
+		zone.addEventListener('drop', (event) => {
+			const files = event.dataTransfer?.files;
+			if (!files?.length && !event.dataTransfer?.types.includes('Files')) return;
+			event.preventDefault();
+			dragDepth = 0;
+			zone.removeAttribute('data-dragging');
+			if (files?.length !== 1) {
+				dropError.textContent = 'Drop one image at a time.';
+				dropError.hidden = false;
+				return;
+			}
+			input.files = files;
+			updateSelection();
+			input.focus();
+		});
+		updateSelection();
+	}
+</script>
+
+<style>
+	.photo-form {
+		display: grid;
+		gap: var(--space-lg);
+		inline-size: min(100%, 20rem);
+		margin-block-start: var(--space-lg);
+		margin-inline: auto;
+		overflow-wrap: anywhere;
+		text-align: center;
+	}
+
+	p {
+		margin: 0;
+	}
+
+	.speaker-name {
+		font-weight: 600;
+	}
+
+	.photo-field {
+		display: grid;
+		gap: var(--space-sm);
+		min-inline-size: 0;
+	}
+
+	.photo-drop-zone {
+		--photo-border: color-mix(in srgb, var(--color-border), var(--color-brand) 12%);
+
+		position: relative;
+		display: grid;
+		place-items: center;
+		inline-size: 100%;
+		aspect-ratio: 1;
+		overflow: hidden;
+		border: 1px solid var(--photo-border);
+		border-radius: 1.5rem;
+		background: var(--content-tint);
+	}
+
+	.photo-drop-zone[data-has-photo] {
+		border-color: transparent;
+		border-radius: var(--space-sm);
+		background: var(--color-surface);
+	}
+
+	.photo-drop-zone[data-dragging],
+	.photo-drop-zone:not([data-has-photo]):hover {
+		border-color: var(--color-brand);
+		background: color-mix(in srgb, var(--color-brand) 10%, var(--color-surface));
+	}
+
+	.photo-drop-zone[data-dragging] {
+		border-style: dashed;
+	}
+
+	.photo-drop-zone:has(input:focus-visible),
+	.photo-drop-zone[data-dragging] {
+		outline: 2px solid var(--color-brand);
+		outline-offset: var(--space-xs);
+	}
+
+	.photo-drop-zone input {
+		position: absolute;
+		inset: 0;
+		inline-size: 100%;
+		block-size: 100%;
+		margin: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+
+	.photo-placeholder:not([hidden]) {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-xs);
+		padding: var(--space-md);
+	}
+
+	.photo-icon {
+		--event-icon-size: 2rem;
+
+		display: grid;
+		place-items: center;
+		margin-block-end: var(--space-sm);
+		color: var(--color-brand);
+		line-height: 2rem;
+	}
+
+	.photo-choose {
+		padding: var(--space-sm) var(--space-md);
+		border-radius: var(--radius-pill);
+		background: color-mix(in srgb, var(--color-brand) 10%, var(--color-surface));
+		color: var(--color-brand);
+		font-size: 0.875rem;
+		font-weight: 600;
+	}
+
+	.photo-placeholder .photo-hint {
+		margin-block-start: var(--space-xs);
+	}
+
+	.photo-preview {
+		position: absolute;
+		inset: 0;
+		inline-size: 100%;
+		block-size: 100%;
+		object-fit: contain;
+	}
+
+	.photo-upload-hint {
+		position: absolute;
+		inset-inline: var(--space-sm);
+		inset-block-end: var(--space-sm);
+		display: none;
+		align-items: center;
+		gap: var(--space-sm);
+		inline-size: fit-content;
+		max-inline-size: calc(100% - 2 * var(--space-sm));
+		margin-inline: auto;
+		padding: var(--space-sm) var(--space-md);
+		border: 1px solid var(--photo-border);
+		border-radius: var(--radius-pill);
+		background: color-mix(in srgb, var(--color-surface) 40%, transparent);
+		color: var(--color-text);
+		font-size: 0.75rem;
+		pointer-events: none;
+	}
+
+	.photo-drop-zone[data-has-photo] .photo-upload-hint {
+		display: flex;
+	}
+
+	.photo-hint,
+	.photo-placeholder > p,
+	.photo-filename {
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+
+	.photo-accessible-hint {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.photo-error {
+		padding-inline-start: var(--space-sm);
+		border-inline-start: 2px solid var(--color-danger);
+		text-align: start;
+	}
+
+	.form-actions {
+		--photo-action-gap: var(--space-md);
+
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--photo-action-gap);
+	}
+
+	.form-actions .photo-form-action {
+		inline-size: min(6rem, calc((100% - 2 * var(--photo-action-gap)) / 3));
+		padding-inline: var(--space-sm);
+	}
+
+	@media (max-width: 40rem) {
+		.form-actions {
+			justify-content: center;
+		}
+	}
+
+	@media (max-width: 22rem) {
+		.form-actions {
+			--photo-action-gap: var(--space-xs);
+		}
+	}
+</style>

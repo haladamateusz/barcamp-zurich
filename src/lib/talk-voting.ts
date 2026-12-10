@@ -24,8 +24,7 @@ interface Poll {
 	event_id: string;
 	title: string;
 	starts_at: number;
-	opens_at: number;
-	closes_at: number;
+	voting_open: number;
 }
 
 export function loadPoll(pollId: string | null) {
@@ -33,10 +32,10 @@ export function loadPoll(pollId: string | null) {
 	return env.DB.prepare(
 		`
 		SELECT polls.id, polls.day, polls.event_id, events.title, events.starts_at,
-			polls.opens_at, polls.closes_at
+			polls.voting_open
 		FROM polls
 		JOIN events ON events.id = polls.event_id
-		WHERE ${lookup} = ?1 AND events.published = 1
+		WHERE ${lookup} = ?1 AND events.public = 1
 	`,
 	)
 		.bind(pollId ?? dayInZurich.format(new Date()))
@@ -54,14 +53,14 @@ export async function readVoter(cookies: AstroCookies, day: string) {
 	return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export function issueVoter(cookies: AstroCookies, day: string, closesAt: number) {
+export function issueVoter(cookies: AstroCookies, day: string) {
 	const token = crypto.randomUUID().replaceAll('-', '');
 	cookies.set(voterCookie(day), token, {
 		path: '/',
 		httpOnly: true,
 		secure: true,
 		sameSite: 'lax',
-		expires: new Date((closesAt + 86_400) * 1000),
+		maxAge: 365 * 24 * 60 * 60,
 	});
 }
 
@@ -76,7 +75,12 @@ export async function hasVoted(pollId: string, voterHash: string) {
 	return vote !== null;
 }
 
-export async function recordVote(pollId: string, voterHash: string, talkIds: string[]) {
+export async function recordVote(
+	pollId: string,
+	voterHash: string,
+	talkIds: string[],
+	day: string,
+) {
 	// Record every selected talk in one write after verifying that each choice is eligible.
 	const { meta } = await env.DB.prepare(
 		`
@@ -86,8 +90,8 @@ export async function recordVote(pollId: string, voterHash: string, talkIds: str
 			JOIN events ON events.id = polls.event_id
 			JOIN talks ON talks.event_id = polls.event_id
 			JOIN json_each(?3) AS choices ON talks.id = choices.value
-			WHERE polls.id = ?1 AND events.published = 1
-				AND unixepoch() >= polls.opens_at AND unixepoch() < polls.closes_at
+			WHERE polls.id = ?1 AND polls.day = ?4 AND events.public = 1
+				AND polls.voting_open = 1
 		)
 		INSERT INTO votes (poll_id, voter_hash, talk_id, choice_number)
 		SELECT ?1, ?2, id, choice_number FROM eligible_choices
@@ -95,7 +99,7 @@ export async function recordVote(pollId: string, voterHash: string, talkIds: str
 			AND NOT EXISTS (SELECT 1 FROM votes WHERE poll_id = ?1 AND voter_hash = ?2)
 	`,
 	)
-		.bind(pollId, voterHash, JSON.stringify(talkIds))
+		.bind(pollId, voterHash, JSON.stringify(talkIds), day)
 		.run();
 	return meta.changes > 0;
 }

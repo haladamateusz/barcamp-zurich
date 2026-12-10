@@ -1,0 +1,75 @@
+---
+import Confirmation from '../../../../components/Confirmation.astro';
+import RemovalConfirmation from '../../../../components/RemovalConfirmation.astro';
+import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
+import { loadDashboardEvent, removeDashboardEvent } from '../../../../lib/dashboard-events';
+import { readUrlEncodedForm } from '../../../../lib/read-form';
+
+export const prerender = false;
+
+const { eventId } = Astro.params;
+const eventHref = `/dashboard/events/${encodeURIComponent(eventId ?? '')}`;
+let event: Awaited<ReturnType<typeof loadDashboardEvent>> = null;
+let unavailable = false;
+try {
+	if (eventId) event = await loadDashboardEvent(eventId);
+} catch (error) {
+	console.error('Could not load event for removal', error);
+	unavailable = true;
+}
+
+let formError = '';
+if (event && Astro.request.method === 'POST') {
+	const fields = await readUrlEncodedForm(Astro.request, 256);
+	if (fields?.size !== 1 || fields.get('confirm') !== event.id) {
+		Astro.response.status = 400;
+		formError = 'Confirm removal to continue.';
+	} else {
+		try {
+			const removed = await removeDashboardEvent(event.id);
+			if (removed) {
+				const past = removed.starts_at < Math.floor(Date.now() / 1000);
+				return Astro.redirect(past ? '/dashboard/events?events=past' : '/dashboard/events', 303);
+			}
+			event = null;
+		} catch (error) {
+			console.error('Could not remove event', error);
+			Astro.response.status = 503;
+			formError = 'The event could not be removed. Try again.';
+		}
+	}
+}
+
+if (!event) Astro.response.status = unavailable ? 503 : 404;
+const title = event ? 'Remove event' : unavailable ? 'Event unavailable' : 'Event not found';
+---
+
+<DashboardLayout
+	{title}
+	outcome
+	breadcrumbs={
+		event ? [{ label: event.title, href: eventHref }, { label: 'Remove' }] : [{ label: title }]
+	}
+	eventStartsAt={event?.starts_at}
+>
+	{event ? (
+		<RemovalConfirmation
+			{title}
+			action={`${eventHref}/remove`}
+			cancelHref={eventHref}
+			confirmId={event.id}
+			error={formError}
+		>
+			Permanently remove <strong>{event.title}</strong>?<br />
+			This also deletes its talks, voting poll, and votes.
+		</RemovalConfirmation>
+	) : (
+		<Confirmation heading={title} icon="x" />
+	)}
+</DashboardLayout>
+
+<style>
+	strong {
+		overflow-wrap: anywhere;
+	}
+</style>

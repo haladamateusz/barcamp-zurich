@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import type { HTMLAttributes } from 'astro/types';
+import ActionButton from '../components/ActionButton.astro';
 import Confirmation from '../components/Confirmation.astro';
 import Navbar from '../components/Navbar.astro';
 import Notice from '../components/Notice.astro';
@@ -24,7 +25,8 @@ try {
 	Astro.response.status = 503;
 }
 const submissionsClosed = !event || Astro.response.status === 503;
-const pageHeading = submissionsClosed ? 'Talk submissions are closed' : 'Submit a talk';
+const closedHeading = 'Talk submissions are closed';
+const pageHeading = submissionsClosed ? closedHeading : 'Submit a talk';
 
 const fields = [
 	{ name: 'title', label: 'Talk title', type: 'text', max: 200, required: true },
@@ -96,9 +98,8 @@ const fields = [
 				</h1>
 			)}
 
-			{submissionsClosed ? (
-				<Confirmation heading={pageHeading} icon="x" />
-			) : (
+			<Confirmation id="talk-closed" heading={closedHeading} icon="x" hidden={!submissionsClosed} />
+			{!submissionsClosed && (
 				<>
 					<form id="talk-form" class="talk-form" method="post" action="/api/submissions">
 						<input type="hidden" name="event_id" value={event?.id} />
@@ -148,9 +149,9 @@ const fields = [
 								data-sitekey={siteKey}
 								data-action={submissionAction}
 							></div>
-							<button class="primary-action" type="submit" disabled>
+							<ActionButton class="submit-talk-action" type="submit" disabled>
 								Submit talk
-							</button>
+							</ActionButton>
 						</div>
 						<p id="talk-status" class="form-status" role="status"></p>
 						<div role="alert">
@@ -226,7 +227,7 @@ const fields = [
 	.talk-form.is-rate-limited #talk-verification {
 		min-inline-size: 0;
 	}
-	.talk-form.is-rate-limited .primary-action {
+	.talk-form.is-rate-limited .submit-talk-action {
 		margin-inline-start: 0;
 	}
 	.field {
@@ -296,7 +297,7 @@ const fields = [
 		flex: 1 1 300px;
 		min-inline-size: min(100%, 300px);
 	}
-	.talk-actions button {
+	.submit-talk-action {
 		flex: none;
 		margin-inline-start: auto;
 	}
@@ -309,7 +310,7 @@ const fields = [
 			display: flex;
 			justify-content: center;
 		}
-		.talk-actions button {
+		.submit-talk-action {
 			margin-inline-start: 0;
 		}
 	}

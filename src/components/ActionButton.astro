@@ -1,0 +1,108 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+type Props = {
+	variant?: 'primary' | 'secondary' | 'delete';
+	filled?: boolean;
+	iconOnly?: boolean;
+} & (
+	| (Omit<HTMLAttributes<'a'>, 'type'> & { href: string; type?: never })
+	| (HTMLAttributes<'button'> & { href?: never })
+);
+
+const {
+	href,
+	type,
+	variant = 'primary',
+	filled = variant === 'primary',
+	iconOnly = false,
+	class: className,
+	'class:list': classList,
+	...attributes
+} = Astro.props;
+const Tag = href === undefined ? 'button' : 'a';
+---
+
+<Tag
+	{...attributes}
+	{href}
+	type={Tag === 'button' ? (type ?? 'button') : undefined}
+	class:list={[
+		'action-button',
+		`action-button--${variant}`,
+		{ 'action-button--filled': filled, 'action-button--icon': iconOnly },
+		className,
+		classList,
+	]}
+>
+	<slot />
+</Tag>
+
+<style>
+	.action-button {
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-sm);
+		min-block-size: 3rem;
+		padding: var(--space-sm) var(--space-lg);
+		border: 0;
+		border-radius: var(--radius-pill);
+		background: transparent;
+		color: var(--color-text);
+		font: inherit;
+		text-align: center;
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.action-button:not([hidden]) {
+		display: inline-flex;
+	}
+
+	.action-button:not(:disabled):is(:hover, :focus-visible) {
+		color: var(--action-accent, var(--color-brand));
+		background: color-mix(in srgb, currentColor 12%, transparent);
+	}
+
+	.action-button--delete {
+		--action-accent: var(--color-danger);
+
+		color: var(--action-accent);
+	}
+
+	.action-button--filled {
+		background: var(--action-accent, var(--color-action));
+		color: var(--action-label, var(--color-action-text));
+		font-weight: 600;
+	}
+
+	.action-button--delete.action-button--filled {
+		--action-label: var(--color-page);
+		--action-hover: color-mix(in srgb, var(--color-danger) 84%, var(--color-page));
+	}
+
+	.action-button--filled:not(:disabled):is(:hover, :focus-visible) {
+		background: var(--action-hover, var(--color-action-hover));
+		color: var(--action-label, var(--color-action-text));
+	}
+
+	.action-button--icon {
+		min-inline-size: 2.75rem;
+		min-block-size: 2.75rem;
+		padding: 0;
+		border: 1px solid var(--color-border);
+		border-radius: 0.375rem;
+		color: var(--action-accent, var(--color-brand));
+		line-height: 1.5rem;
+	}
+
+	.action-button:disabled {
+		opacity: 0.65;
+		cursor: default;
+	}
+
+	.action-button--icon:disabled {
+		color: var(--color-muted);
+		opacity: 1;
+	}
+</style>

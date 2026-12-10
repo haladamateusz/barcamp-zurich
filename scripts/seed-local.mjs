@@ -1,28 +1,29 @@
 import { faker } from '@faker-js/faker';
 import { randomUUID } from 'node:crypto';
+import { speakerPhotoPath } from '../src/lib/speaker-photos.ts';
 import { dayInZurich, parseZurichDateTime, zurichDayBounds } from '../src/lib/zurich-day.ts';
-import { pollDurationSeconds, d1Local, day, sqlString } from './helpers/local-poll.mjs';
+import { demoVenues, fillDemoVenues, insertDemoVenues } from './helpers/demo-venues.mjs';
+import { d1Local, day, sqlString } from './helpers/local-poll.mjs';
+import { seedSpeakerPhotos } from './helpers/seed-speaker-photos.mjs';
 
 const [todayVenue, upcomingVenue, ...pastVenues] = faker.helpers
-	.arrayElements(
-		[
-			'Atelier am Viadukt',
-			'Glashaus Oerlikon',
-			'Halle am Letten',
-			'Limmat Studio',
-			'Quartierraum Wiedikon',
-			'Werkraum Altstetten',
-			'Zollhaus Studio',
-		],
-		5,
-	)
-	.map(sqlString);
+	.arrayElements(demoVenues, 5)
+	.map(({ title }) => sqlString(title));
 
-function replaceTestVenue(venue, demoEvent) {
-	return `UPDATE events SET venue = ${venue} WHERE venue = 'Test venue' AND ${demoEvent}`;
+const zurichVenues = `SELECT id FROM venues WHERE city = 'Zürich' OR street = 'Zürich'`;
+const isZurichVenue = `events.venue_id IN (${zurichVenues})`;
+
+function demoVenueId(title) {
+	return `(SELECT id FROM venues WHERE title = ${title} AND (city = 'Zürich' OR street = 'Zürich')
+    ORDER BY id LIMIT 1)`;
 }
 
-function sampleTalks(demoPoll, voteCounts) {
+function replaceTestVenue(venue, demoEvent) {
+	return `UPDATE events SET venue_id = ${demoVenueId(venue)}
+    WHERE venue_id IN (SELECT id FROM venues WHERE title = 'Test venue') AND ${demoEvent}`;
+}
+
+function sampleTalks(demoPoll, voteCounts, pastSpeakerCutoff) {
 	const topics = [
 		...faker.helpers.arrayElements(
 			[
@@ -50,6 +51,18 @@ function sampleTalks(demoPoll, voteCounts) {
 		'static site search',
 		'real-time dashboards',
 	];
+	const usesReturningSpeakers = pastSpeakerCutoff !== undefined;
+	const positions = voteCounts.map((_, index) => index);
+	const talkPublicationPositions = new Set(
+		faker.helpers.arrayElements(positions, Math.ceil(voteCounts.length / 2)),
+	);
+	const photoPositions = new Set(
+		faker.helpers.arrayElements(positions, Math.floor(voteCounts.length / 2)),
+	);
+	const consentWithoutPhotoPosition = usesReturningSpeakers
+		? undefined
+		: faker.helpers.arrayElement(positions.filter((index) => !photoPositions.has(index)));
+	let photoSlot = 0;
 	const rows = topics.slice(0, voteCounts.length).map((topic, index) => {
 		const title = faker.helpers.arrayElement([
 			`What I learned building ${topic}`,
@@ -57,14 +70,60 @@ function sampleTalks(demoPoll, voteCounts) {
 			`Common mistakes with ${topic}`,
 		]);
 		const speaker = `${faker.person.firstName()} ${faker.person.lastName()}`;
-		return `(${index + 1}, ${sqlString(title)}, ${sqlString(speaker)}, ${voteCounts[index]})`;
+		const speakerId = randomUUID();
+		// Cycle through both fields, company only, neither, and link only.
+		const profileVariant = index % 4;
+		const company = profileVariant < 2 ? sqlString(faker.company.name()) : 'NULL';
+		const social =
+			profileVariant === 0 || profileVariant === 3
+				? sqlString(`https://example.com/speakers/${speakerId}`)
+				: 'NULL';
+		const slot = photoPositions.has(index) ? ++photoSlot : 0;
+		const allowsTalkPublication = Number(talkPublicationPositions.has(index));
+		const allowsPhoto = Number(slot > 0 || index === consentWithoutPhotoPosition);
+		return `(${index + 1}, ${sqlString(title)}, ${sqlString(speaker)}, ${sqlString(speakerId)},
+			${company}, ${social}, ${voteCounts[index]}, ${slot}, ${allowsTalkPublication}, ${allowsPhoto})`;
 	});
-	const fixtures = `demo_talks(position, title, speaker, votes) AS (VALUES ${rows.join(', ')})`;
+	const generated = `generated_talks(position, title, speaker, speaker_id, company, social, votes,
+		photo_slot, allows_talk_publication, allows_photo)
+		AS (VALUES ${rows.join(', ')})`;
+	const fixtures = usesReturningSpeakers
+		? `${generated}, returning_speakers AS (
+			SELECT speakers.name, row_number() OVER (ORDER BY speakers.id) AS photo_slot
+			FROM speakers WHERE photo_url = ${sqlString(speakerPhotoPath)} || speakers.id
+			AND EXISTS (
+				SELECT 1 FROM talks JOIN events ON events.id = talks.event_id
+				WHERE talks.speaker_id = speakers.id AND talks.allow_photo_publication = 1
+				AND talks.public_submission_key IS NULL AND events.starts_at < ${pastSpeakerCutoff}
+				AND events.title IN ('Local past event #1', 'Local past event #2', 'Local past event #3')
+			)
+		), demo_talks AS (
+			SELECT position, title, coalesce(returning_speakers.name, speaker) AS speaker, speaker_id,
+				company, social, votes, allows_talk_publication, allows_photo
+			FROM generated_talks LEFT JOIN returning_speakers USING (photo_slot)
+		)`
+		: `${generated}, demo_talks AS (
+			SELECT position, title, speaker, speaker_id, company, social, votes, photo_slot,
+				allows_talk_publication, allows_photo
+			FROM generated_talks
+		)`;
+	const photoUrl = usesReturningSpeakers
+		? 'NULL'
+		: `CASE WHEN photo_slot > 0 THEN ${sqlString(speakerPhotoPath)} || speaker_id END`;
 
 	return [
 		`WITH ${fixtures}, ${demoPoll}
-     INSERT INTO talks (event_id, title, speaker_name)
-     SELECT demo_poll.event_id, title, speaker FROM demo_talks CROSS JOIN demo_poll
+     INSERT INTO speakers (id, name, company, social, photo_url)
+     SELECT speaker_id, speaker, company, social, ${photoUrl}
+     FROM demo_talks CROSS JOIN demo_poll
+     WHERE position > (SELECT COUNT(*) FROM talks WHERE event_id = demo_poll.event_id)
+     ON CONFLICT (name) DO NOTHING`,
+		`WITH ${fixtures}, ${demoPoll}
+     INSERT INTO talks (event_id, title, speaker_id, allow_talk_publication, allow_photo_publication)
+     SELECT demo_poll.event_id, demo_talks.title, speakers.id,
+       demo_talks.allows_talk_publication, demo_talks.allows_photo
+     FROM demo_talks CROSS JOIN demo_poll
+     JOIN speakers ON speakers.name = demo_talks.speaker
      WHERE position > (SELECT COUNT(*) FROM talks WHERE event_id = demo_poll.event_id)
      ORDER BY position`,
 		`WITH RECURSIVE ${fixtures}, ${demoPoll},
@@ -76,16 +135,20 @@ function sampleTalks(demoPoll, voteCounts) {
      INSERT INTO votes (poll_id, voter_hash, talk_id)
      SELECT demo_poll.id, printf('%064x', demo.position * 100 + numbers.number), talks.id
      FROM demo_talks AS demo CROSS JOIN demo_poll
-     JOIN talks ON talks.event_id = demo_poll.event_id AND talks.title = demo.title AND talks.speaker_name = demo.speaker
+     JOIN speakers ON speakers.name = demo.speaker
+     JOIN talks ON talks.event_id = demo_poll.event_id AND talks.title = demo.title AND talks.speaker_id = speakers.id
      JOIN vote_numbers AS numbers ON numbers.number <= demo.votes
      ON CONFLICT (poll_id, voter_hash, choice_number) DO NOTHING`,
 	];
 }
 
-function samplePoll(daySql) {
+function samplePoll(daySql, todayStart, todayEnd) {
 	const eventId = sqlString(randomUUID());
 	const titleSql = sqlString('Local voting test');
-	const todayDemo = `events.title = ${titleSql} AND events.address = 'Zürich'
+	const startsAt = Math.min(Math.floor(Date.now() / 1000) + 3 * 60 * 60, todayEnd - 1);
+	const arrivingDemo = `events.starts_at = ${parseZurichDateTime(`${day}T10:00`)}
+    AND ${numberedUpcomingDemo}`;
+	const todayDemo = `events.title = ${titleSql} AND ${isZurichVenue}
     AND EXISTS (SELECT 1 FROM polls WHERE event_id = events.id AND day = ${daySql})`;
 	const demoPoll = `demo_poll(id, event_id) AS (
     SELECT polls.id, events.id FROM polls JOIN events ON events.id = polls.event_id
@@ -93,15 +156,18 @@ function samplePoll(daySql) {
   )`;
 
 	return [
+		`UPDATE events SET title = ${titleSql} WHERE ${arrivingDemo}
+     AND EXISTS (SELECT 1 FROM polls WHERE event_id = events.id AND day = ${daySql})`,
 		replaceTestVenue(todayVenue, todayDemo),
-		`INSERT INTO events (id, title, starts_at, venue, address, published)
-     SELECT ${eventId}, ${titleSql}, unixepoch(), ${todayVenue}, 'Zürich', 1
+		`UPDATE events SET starts_at = ${startsAt} WHERE ${todayDemo}`,
+		`INSERT INTO events (id, title, starts_at, venue_id, public)
+     SELECT ${eventId}, ${titleSql}, ${startsAt}, ${demoVenueId(todayVenue)}, 1
      WHERE NOT EXISTS (SELECT 1 FROM polls WHERE day = ${daySql})`,
-		`INSERT INTO polls (day, event_id, opens_at, closes_at)
-     SELECT ${daySql}, id, unixepoch(), unixepoch() + ${pollDurationSeconds}
+		`INSERT INTO polls (day, event_id)
+     SELECT ${daySql}, id
      FROM events WHERE id = ${eventId} AND title = ${titleSql}
      ON CONFLICT (day) DO NOTHING`,
-		...sampleTalks(demoPoll, [12, 8, 5, 3, 0, 2, 7, 4, 0, 6, 2, 1, 0, 3, 0]),
+		...sampleTalks(demoPoll, [12, 8, 5, 3, 0, 2, 7, 4, 0, 6, 2, 1, 0, 3, 0], todayStart),
 	];
 }
 
@@ -140,7 +206,7 @@ function pastPolls(todayStart) {
 		const eventId = sqlString(randomUUID());
 		const eventDaySql = sqlString(eventDay);
 		const title = sqlString(`Local past event #${index + 1}`);
-		const pastDemo = `starts_at < ${todayStart} AND title = ${title} AND address = 'Zürich'
+		const pastDemo = `starts_at < ${todayStart} AND title = ${title} AND ${isZurichVenue}
       AND EXISTS (SELECT 1 FROM polls WHERE event_id = events.id)`;
 		const demoPoll = `demo_poll(id, event_id) AS (
       SELECT id, event_id FROM polls WHERE event_id = ${eventId}
@@ -148,13 +214,13 @@ function pastPolls(todayStart) {
 
 		return [
 			replaceTestVenue(pastVenues[index], pastDemo),
-			`INSERT INTO events (id, title, starts_at, venue, address, published)
-       SELECT ${eventId}, ${title}, ${eventStart}, ${pastVenues[index]}, 'Zürich', 1
+			`INSERT INTO events (id, title, starts_at, venue_id, public)
+       SELECT ${eventId}, ${title}, ${eventStart}, ${demoVenueId(pastVenues[index])}, 1
        WHERE NOT EXISTS (SELECT 1 FROM events WHERE starts_at >= ${start} AND starts_at < ${end})
          AND NOT EXISTS (SELECT 1 FROM polls WHERE day = ${eventDaySql})
          AND NOT EXISTS (SELECT 1 FROM events WHERE ${pastDemo})`,
-			`INSERT INTO polls (day, event_id, opens_at, closes_at)
-       SELECT ${eventDaySql}, id, starts_at, starts_at + ${pollDurationSeconds}
+			`INSERT INTO polls (day, event_id)
+       SELECT ${eventDaySql}, id
        FROM events WHERE id = ${eventId}`,
 			...sampleTalks(demoPoll, voteCounts),
 		];
@@ -169,16 +235,20 @@ if (upcomingStart === undefined)
 	throw new Error(`Could not schedule the demo event for ${tomorrow}.`);
 
 const daySql = sqlString(day);
+const tomorrowSql = sqlString(tomorrow);
 const upcomingTitle = 'Local upcoming event';
 const numberedTitle = sqlString(`${upcomingTitle} #${faker.number.int({ min: 1, max: 999 })}`);
-const upcomingDemo = `starts_at = ${upcomingStart} AND address = 'Zürich'`;
-const numberedUpcomingDemo = `${upcomingDemo} AND title LIKE ${sqlString(`${upcomingTitle} #%`)}`;
-const [todayStart] = zurichDayBounds(new Date(`${day}T00:00:00Z`));
+const numberedUpcomingDemo = `${isZurichVenue} AND events.title LIKE ${sqlString(`${upcomingTitle} #%`)}`;
+const upcomingDemo = `events.starts_at = ${upcomingStart} AND (${numberedUpcomingDemo}
+  OR (${isZurichVenue} AND events.title = ${sqlString(upcomingTitle)}))`;
+const [todayStart, todayEnd] = zurichDayBounds(new Date(`${day}T00:00:00Z`));
 d1Local(['migrations', 'apply', 'DB']);
 
 const linkedPoll = 'SELECT 1 FROM polls JOIN events ON events.id = polls.event_id';
 const needsCleanup = `NOT EXISTS (${linkedPoll} WHERE polls.day = ${daySql})`;
 const statements = [
+	...fillDemoVenues,
+	...insertDemoVenues,
 	// Remove dependents first so the cleanup works with foreign keys enabled.
 	`DELETE FROM votes WHERE ${needsCleanup} AND (
      NOT EXISTS (${linkedPoll} WHERE polls.id = votes.poll_id)
@@ -190,24 +260,33 @@ const statements = [
      )
    )`,
 	`DELETE FROM talks WHERE ${needsCleanup}
-     AND NOT EXISTS (SELECT 1 FROM events WHERE id = talks.event_id AND starts_at < ${todayStart})
+     AND NOT EXISTS (
+       SELECT 1 FROM events WHERE id = talks.event_id AND (starts_at < ${todayStart} OR (${upcomingDemo}))
+     )
      AND NOT EXISTS (${linkedPoll} WHERE polls.event_id = talks.event_id)`,
 	`DELETE FROM polls WHERE ${needsCleanup}
      AND NOT EXISTS (SELECT 1 FROM events WHERE events.id = polls.event_id)`,
 	`DELETE FROM events WHERE ${needsCleanup} AND starts_at >= ${todayStart}
+     AND NOT (${upcomingDemo})
      AND NOT EXISTS (SELECT 1 FROM polls WHERE polls.event_id = events.id)`,
-	...samplePoll(daySql),
 	...pastPolls(todayStart),
+	...samplePoll(daySql, todayStart, todayEnd),
 	`UPDATE events SET title = ${numberedTitle}
      WHERE ${upcomingDemo} AND title = ${sqlString(upcomingTitle)}`,
-	replaceTestVenue(upcomingVenue, numberedUpcomingDemo),
-	`INSERT INTO events (title, starts_at, venue, address, published)
-     SELECT ${numberedTitle}, ${upcomingStart}, ${upcomingVenue}, 'Zürich', 1
-     WHERE NOT EXISTS (SELECT 1 FROM events WHERE ${numberedUpcomingDemo})`,
+	replaceTestVenue(upcomingVenue, upcomingDemo),
+	`INSERT INTO events (title, starts_at, venue_id, public)
+     SELECT ${numberedTitle}, ${upcomingStart}, ${demoVenueId(upcomingVenue)}, 1
+     WHERE NOT EXISTS (SELECT 1 FROM events WHERE ${upcomingDemo})
+       AND NOT EXISTS (SELECT 1 FROM polls WHERE day = ${tomorrowSql})`,
+	`INSERT INTO polls (day, event_id)
+     SELECT ${tomorrowSql}, events.id FROM events
+     WHERE ${upcomingDemo}
+       AND NOT EXISTS (SELECT 1 FROM polls WHERE event_id = events.id)
+       AND NOT EXISTS (SELECT 1 FROM polls WHERE day = ${tomorrowSql})
+     ORDER BY events.id LIMIT 1`,
 ];
 
 // Wrangler runs the local statements in a single D1 batch.
 d1Local(['execute', 'DB', '--command', statements.join(';\n')]);
-console.log(
-	`Local poll data is ready for ${day}, with three past demo events. The next demo event is ${tomorrow} at 10:00 Zürich time.`,
-);
+await seedSpeakerPhotos(todayStart);
+console.log(`Local poll data is ready for ${day} and ${tomorrow}.`);

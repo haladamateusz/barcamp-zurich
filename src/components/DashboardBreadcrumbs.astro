@@ -1,0 +1,74 @@
+---
+interface Props {
+	items: { label: string; href?: string }[];
+}
+
+const { items } = Astro.props;
+---
+
+<nav aria-label="Breadcrumb">
+	{/* eslint-disable-next-line astro/jsx-a11y/no-redundant-roles -- Safari can omit list semantics when list-style is none. */}
+	<ol role="list">
+		{items.map(({ label, href }, index) => {
+			const current = index === items.length - 1;
+			return (
+				<li>
+					{index > 0 && (
+						<span class="separator" aria-hidden="true">
+							›
+						</span>
+					)}
+					{href && !current ? (
+						<a href={href}>{label}</a>
+					) : (
+						<span aria-current={current ? 'page' : undefined}>{label}</span>
+					)}
+				</li>
+			);
+		})}
+	</ol>
+</nav>
+
+<style>
+	nav {
+		inline-size: 100%;
+		margin-block-end: var(--space-md);
+		color: var(--color-muted);
+		font-size: 0.875rem;
+		text-align: start;
+	}
+
+	ol {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-xs) var(--space-sm);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-sm);
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
+	}
+
+	a {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: 1.5rem;
+		text-decoration: none;
+	}
+
+	a:is(:hover, :focus-visible) {
+		color: var(--color-brand);
+	}
+
+	[aria-current] {
+		color: var(--color-text);
+		font-weight: 600;
+	}
+</style>

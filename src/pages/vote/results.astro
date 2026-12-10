@@ -33,7 +33,7 @@ const dateLabel =
 		dateStyle: 'full',
 		timeZone: 'UTC',
 	}).format(new Date(results.day));
-const live = results && results.closesAt > Date.now() / 1000;
+const live = results?.votingOpen;
 ---
 
 <html lang="en">

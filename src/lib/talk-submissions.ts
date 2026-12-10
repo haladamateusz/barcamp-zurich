@@ -8,7 +8,7 @@ const testSecret = '1x0000000000000000000000000000000AA';
 
 const openEvent = `
 	SELECT id FROM events
-	WHERE published = 1 AND talk_submissions_open = 1
+	WHERE public = 1 AND talk_submissions_open = 1
 		AND starts_at >= ?1 AND starts_at < ?2
 		AND unixepoch() >= ?1 AND unixepoch() < ?2
 	ORDER BY starts_at, rowid LIMIT 1
@@ -145,26 +145,35 @@ export async function saveTalk(submission: z.infer<typeof submissionSchema>) {
 		allow_talk_publication,
 		allow_photo_publication,
 	];
-	// Recheck event availability and claim the submission key in the same statement.
-	const result = await env.DB.prepare(
-		`
-		WITH submission_event AS (${openEvent})
-		INSERT INTO talks (event_id, public_submission_key, title, speaker_name, company_name, social_url,
-			allow_talk_publication, allow_photo_publication)
-		SELECT id, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM submission_event
-		WHERE id = ?3
-		ON CONFLICT (public_submission_key) DO NOTHING
-	`,
-	)
-		.bind(...zurichDayBounds(new Date()), ...parameters)
-		.run();
+	const newSpeakerId = crypto.randomUUID();
+	// The foreign key is checked at commit, so only a successful talk insert can create a speaker.
+	const [result] = await env.DB.batch([
+		env.DB.prepare(
+			`
+			WITH submission_event AS (${openEvent})
+			INSERT INTO talks (event_id, public_submission_key, title, speaker_id, company_name, social_url,
+				allow_talk_publication, allow_photo_publication)
+			SELECT id, ?4, ?5, coalesce((SELECT id FROM speakers WHERE name = ?6), ?11), ?7, ?8, ?9, ?10
+			FROM submission_event WHERE id = ?3
+			ON CONFLICT (public_submission_key) DO NOTHING
+		`,
+		).bind(...zurichDayBounds(new Date()), ...parameters, newSpeakerId),
+		env.DB.prepare(
+			`
+			INSERT INTO speakers (id, name, company, social)
+			SELECT speaker_id, ?3, company_name, social_url FROM talks
+			WHERE public_submission_key = ?1 AND speaker_id = ?2
+		`,
+		).bind(submission_key, newSpeakerId, speaker),
+	]);
 	if (result.meta.changes === 1) return 'created';
 
+	// Compare the company and social link supplied with this talk when handling a retry.
 	const previous = await env.DB.prepare(
 		`
-		SELECT event_id = ?1 AND title = ?3 AND speaker_name = ?4 AND company_name IS ?5 AND social_url IS ?6
+		SELECT event_id = ?1 AND title = ?3 AND speakers.name = ?4 AND company_name IS ?5 AND social_url IS ?6
 			AND allow_talk_publication = ?7 AND allow_photo_publication = ?8 AS same_submission
-		FROM talks WHERE public_submission_key = ?2
+		FROM talks JOIN speakers ON speakers.id = talks.speaker_id WHERE public_submission_key = ?2
 	`,
 	)
 		.bind(...parameters)

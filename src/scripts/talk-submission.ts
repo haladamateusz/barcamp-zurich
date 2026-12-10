@@ -30,6 +30,7 @@ const container = document.querySelector<HTMLElement>('#talk-verification');
 const status = document.querySelector<HTMLElement>('#talk-status');
 const submissionError = document.querySelector<HTMLElement>('#talk-error');
 const success = document.querySelector<HTMLElement>('#talk-success');
+const closed = document.querySelector<HTMLElement>('#talk-closed');
 const retryMessage = document.querySelector<HTMLElement>('#talk-retry');
 const retryCountdown = document.querySelector<HTMLElement>('#talk-retry-countdown');
 const heading = document.querySelector<HTMLHeadingElement>('#talk-heading');
@@ -43,6 +44,7 @@ if (
 	status &&
 	submissionError &&
 	success &&
+	closed &&
 	retryMessage &&
 	retryCountdown &&
 	heading &&
@@ -83,6 +85,14 @@ if (
 		main.classList.toggle('content-container--outcome', active);
 		headingLabel.textContent = active ? 'Too many requests.' : 'Submit a talk';
 		button.textContent = active ? 'Submit talk again' : 'Submit talk';
+	};
+
+	const showOutcome = (outcome: HTMLElement) => {
+		heading.hidden = true;
+		form.hidden = true;
+		outcome.hidden = false;
+		main.classList.add('content-container--outcome');
+		outcome.querySelector('h1')?.focus();
 	};
 
 	const updateCountdown = () => {
@@ -182,16 +192,19 @@ if (
 			if (formFields.hidden) setRetryView(false);
 
 			if (response.status === 201 || response.status === 204) {
-				heading.hidden = true;
-				form.hidden = true;
-				success.hidden = false;
-				main.classList.add('content-container--outcome');
-				success.querySelector('h1')?.focus();
+				showOutcome(success);
 				return;
 			}
 
-			const result: { message: string; fields?: Partial<Record<(typeof fields)[number], string>> } =
-				await response.json();
+			const result: {
+				code?: string;
+				message: string;
+				fields?: Partial<Record<(typeof fields)[number], string>>;
+			} = await response.json();
+			if (response.status === 409 && result.code === 'submissions_closed') {
+				showOutcome(closed);
+				return;
+			}
 			submissionError.textContent = result.message;
 			let firstInvalid: HTMLInputElement | undefined;
 			for (const name of fields) {

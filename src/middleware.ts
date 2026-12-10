@@ -10,9 +10,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	// Also check the matched route to cover URLs Astro normalizes or decodes.
 	if (!isDashboardPath(pathname) && !isDashboardPath(context.routePattern)) return next();
 
-	const identity = await authenticateDashboard(context.request, hostname, {
-		includeProfile: context.routePattern === '/dashboard',
-	});
+	const identity = await authenticateDashboard(context.request, hostname);
 	if (identity) context.locals.dashboardIdentity = identity;
 	const response = identity
 		? await next()

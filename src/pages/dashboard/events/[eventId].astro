@@ -1,30 +1,71 @@
 ---
+import ActionButton from '../../../components/ActionButton.astro';
+import Confirmation from '../../../components/Confirmation.astro';
 import DashboardEventSwitches from '../../../components/DashboardEventSwitches.astro';
 import DashboardTalkCard from '../../../components/DashboardTalkCard.astro';
 import EventIcon from '../../../components/EventIcon.astro';
 import TalkList from '../../../components/TalkList.astro';
 import DashboardLayout from '../../../layouts/DashboardLayout.astro';
-import { loadDashboardEvent, setDashboardEventSwitch } from '../../../lib/dashboard-events';
-import { loadTalks } from '../../../lib/event-talks';
+import {
+	isDashboardEventSwitch,
+	loadDashboardEvent,
+	setDashboardEventSwitch,
+} from '../../../lib/dashboard-events';
+import { eventTalksChannel, loadTalks, setTalkPresented } from '../../../lib/event-talks';
 import { readUrlEncodedForm } from '../../../lib/read-form';
 import { zurichDayBounds } from '../../../lib/zurich-day';
 
 export const prerender = false;
 
 const { eventId } = Astro.params;
+const [todayStart, todayEnd] = zurichDayBounds(new Date());
 let settingsError = '';
+let presentedError = '';
 if (Astro.request.method === 'POST' && eventId) {
 	const form = await readUrlEncodedForm(Astro.request, 256);
-	const setting = form?.has('published') ? 'published' : 'talk_submissions_open';
-	const value = form?.get(setting);
-	if (form?.size !== 1 || (value !== '0' && value !== '1')) {
+	const [[setting, value] = []] = form ?? [];
+	if (form?.has('talk_id') || form?.has('presented')) {
+		const talkId = form.get('talk_id');
+		const presented = form.get('presented');
+		if (form.size !== 2 || !talkId || (presented !== '0' && presented !== '1')) {
+			Astro.response.status = 400;
+			presentedError = 'The presented status could not be saved. Try again.';
+		} else {
+			try {
+				if (await setTalkPresented(eventId, talkId, presented === '1')) {
+					Astro.locals.cfContext.waitUntil(
+						eventTalksChannel(eventId)
+							.broadcastTalks()
+							.catch((error) => console.error('Could not broadcast event talks', error)),
+					);
+					return Astro.redirect(
+						`/dashboard/events/${encodeURIComponent(eventId)}#talk-${encodeURIComponent(talkId)}`,
+						303,
+					);
+				}
+				Astro.response.status = 404;
+				presentedError = 'This talk is no longer available for this event.';
+			} catch (error) {
+				console.error('Could not save talk presented status', error);
+				Astro.response.status = 503;
+				presentedError = 'The presented status could not be saved. Try again.';
+			}
+		}
+	} else if (
+		form?.size !== 1 ||
+		!setting ||
+		!isDashboardEventSwitch(setting) ||
+		(value !== '0' && value !== '1')
+	) {
 		Astro.response.status = 400;
 		settingsError = 'The switch could not be saved. Try again.';
 	} else {
 		try {
-			if (await setDashboardEventSwitch(eventId, setting, value === '1')) {
+			if (await setDashboardEventSwitch(eventId, setting, value === '1', todayStart)) {
 				return Astro.redirect(`/dashboard/events/${encodeURIComponent(eventId)}`, 303);
 			}
+			Astro.response.status = 409;
+			settingsError = 'The switch is unavailable for this event.';
 		} catch (error) {
 			console.error('Could not update dashboard event settings', error);
 			Astro.response.status = 503;
@@ -56,86 +97,143 @@ if (event) {
 }
 
 const title = event?.title ?? (unavailable ? 'Event unavailable' : 'Event not found');
+const eventHref = event ? `/dashboard/events/${encodeURIComponent(event.id)}` : '';
+const photoResult = Astro.url.searchParams.get('photo');
 const start = event ? new Date(event.starts_at * 1000) : null;
-const [todayStart, todayEnd] = zurichDayBounds(new Date());
 const liveTalks = event && event.starts_at >= todayStart && event.starts_at < todayEnd;
 const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
 	timeZone: 'Europe/Zurich',
 	dateStyle: 'long',
 	timeStyle: 'short',
 });
-const eventsHref = start && start.getTime() < Date.now() ? '/dashboard?events=past' : '/dashboard';
 ---
 
-<DashboardLayout {title}>
-	<a class="back-link" href={eventsHref}>
-		<svg
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2.5"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<path d="m12 5-7 7 7 7M5 12h14" />
-		</svg>
-		Back to events
-	</a>
-	<h1 class="page-heading">{title}</h1>
-	{settingsError && <p role="alert">{settingsError}</p>}
-	{event && start ? (
-		<section class="event-overview" aria-labelledby="event-details-heading">
-			<h2 id="event-details-heading">Event details</h2>
-			<dl class="event-facts">
-				<div>
-					<dt>
-						<EventIcon name="calendar" />
-						<span class="visually-hidden">Starts</span>
-					</dt>
-					<dd>
-						<time datetime={start.toISOString()}>{dateTimeFormatter.format(start)}</time>
-					</dd>
-				</div>
-				<div>
-					<dt>
-						<EventIcon name="pin" />
-						<span class="visually-hidden">Location</span>
-					</dt>
-					<dd>
-						{event.venue}
-						<br />
-						{event.address}
-					</dd>
-				</div>
-			</dl>
-			<DashboardEventSwitches {event} />
-		</section>
-	) : unavailable ? (
-		<p>
-			Event details could not be loaded. <a href={Astro.url.pathname}>Try again</a>.
-		</p>
-	) : null}
+<DashboardLayout
+	{title}
+	outcome={unavailable}
+	wide={Boolean(event)}
+	breadcrumbs={[{ label: title }]}
+	eventStartsAt={event?.starts_at}
+>
+	{unavailable ? (
+		<Confirmation heading={title} icon="x">
+			{settingsError && <span role="alert">{settingsError} </span>}
+			Event details could not be loaded.
+		</Confirmation>
+	) : (
+		<>
+			<h1 class="page-heading">{title}</h1>
+			{!event && settingsError && <p role="alert">{settingsError}</p>}
+		</>
+	)}
+	{event && start && (
+		<div class="event-cards">
+			<section class="event-overview" aria-labelledby="event-details-heading">
+				<header class="event-card-header">
+					<h2 id="event-details-heading">Event details</h2>
+					<div class="event-actions">
+						<ActionButton
+							variant="secondary"
+							iconOnly
+							href={`${eventHref}/edit`}
+							aria-label="Edit event"
+							title="Edit event"
+						>
+							<EventIcon name="edit" />
+						</ActionButton>
+						<ActionButton
+							variant="delete"
+							iconOnly
+							href={`${eventHref}/remove`}
+							aria-label="Remove event"
+							title="Remove event"
+						>
+							<EventIcon name="trash" />
+						</ActionButton>
+					</div>
+				</header>
+				<dl class="event-facts">
+					<div>
+						<dt>
+							<EventIcon name="calendar" />
+							<span class="visually-hidden">Starts</span>
+						</dt>
+						<dd>
+							<time datetime={start.toISOString()}>{dateTimeFormatter.format(start)}</time>
+						</dd>
+					</div>
+					<div>
+						<dt>
+							<EventIcon name="pin" />
+							<span class="visually-hidden">Location</span>
+						</dt>
+						<dd>
+							{event.venue}
+							{event.address && (
+								<>
+									<br />
+									{event.address}
+								</>
+							)}
+						</dd>
+					</div>
+					<div>
+						<dt>
+							<EventIcon name="eye" />
+							<span class="visually-hidden">Visibility</span>
+						</dt>
+						<dd>{event.public === 1 ? 'Public' : 'Draft'}</dd>
+					</div>
+				</dl>
+			</section>
+			<section class="participation-controls" aria-labelledby="participation-heading">
+				<header class="event-card-header">
+					<h2 id="participation-heading">Participation controls</h2>
+				</header>
+				{settingsError && (
+					<p class="settings-error" role="alert">
+						{settingsError}
+					</p>
+				)}
+				<DashboardEventSwitches {event} past={event.starts_at < todayStart} />
+			</section>
+		</div>
+	)}
 	{event && (
 		<section
 			class="event-talks"
 			aria-labelledby="talks-heading"
+			data-event-id={event.id}
 			data-live-talks={
 				liveTalks ? `/dashboard/events/${encodeURIComponent(event.id)}/talks` : undefined
 			}
 			data-live-until={liveTalks ? todayEnd * 1000 : undefined}
 		>
-			<h2 id="talks-heading">Talks</h2>
+			<header class="talks-header">
+				<h2 id="talks-heading">Talks</h2>
+				{event.poll_id && (liveTalks || talks.length > 0) && (
+					<ActionButton
+						href={`/vote/results?poll=${encodeURIComponent(event.poll_id)}`}
+						data-voting-results
+						hidden={talks.length === 0}
+					>
+						Voting results
+					</ActionButton>
+				)}
+			</header>
+			{presentedError && <p role="alert">{presentedError}</p>}
+			{photoResult === 'saved' && <p role="status">Speaker photo saved.</p>}
+			{photoResult === 'removed' && <p role="status">Speaker photo removed.</p>}
 			{(talksUnavailable || liveTalks) && (
 				<p data-talk-error hidden={!talksUnavailable}>
-					Talks could not be loaded. <a href={Astro.url.pathname}>Try again</a>.
+					Talks could not be loaded.
 				</p>
 			)}
 			{(liveTalks || talks.length > 0) && (
 				<div data-talk-results hidden={!talks.length}>
 					<TalkList count={talks.length} label="Talks assigned to this event">
 						{talks.map((talk) => (
-							<DashboardTalkCard {talk} />
+							<DashboardTalkCard eventId={event.id} {eventHref} {talk} />
 						))}
 					</TalkList>
 				</div>
@@ -147,7 +245,7 @@ const eventsHref = start && start.getTime() < Date.now() ? '/dashboard?events=pa
 			)}
 			{liveTalks && (
 				<template data-talk-card>
-					<DashboardTalkCard />
+					<DashboardTalkCard eventId={event.id} {eventHref} />
 				</template>
 			)}
 		</section>
@@ -162,75 +260,83 @@ const eventsHref = start && start.getTime() < Date.now() ? '/dashboard?events=pa
 	const viewport = section?.querySelector<HTMLElement>('[data-talk-list]');
 	if (section && viewport) {
 		const list = mountTalkList(viewport);
+		const target = document.getElementById(window.location.hash.slice(1));
+		if (target?.matches('li[data-talk-id]') && viewport.contains(target) && target.parentElement) {
+			list.reveal(Array.from(target.parentElement.children).indexOf(target));
+		}
 		if (section.dataset.liveTalks) refreshEventTalks(section, list, section.dataset.liveTalks);
 	}
 </script>
 
 <style>
-	.back-link {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-sm);
-		min-block-size: 2.75rem;
-		margin-block-end: var(--space-md);
-		text-decoration: none;
-	}
-
-	.back-link svg {
-		flex: none;
-		inline-size: 1rem;
-		block-size: 1rem;
-	}
-
-	.back-link:hover {
-		color: var(--color-brand);
-	}
-
 	.page-heading,
 	.event-overview {
+		--event-icon-size: 1.25rem;
+
 		overflow-wrap: anywhere;
 	}
 
-	.event-overview {
-		--event-heading-size: 1rem;
-
+	.event-cards {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) fit-content(55%);
-		grid-template-rows: auto [details-start] auto auto [details-end];
-		gap: var(--space-sm) var(--space-lg);
+		gap: var(--space-md);
 		margin-block-start: var(--space-xl);
+	}
+
+	.event-overview,
+	.participation-controls {
+		display: grid;
+		align-content: start;
+		gap: var(--space-md);
 		padding: var(--space-lg);
 		border-radius: 0.75rem;
 		background: var(--content-tint);
 	}
 
-	.event-overview h2 {
-		grid-column: 1 / -1;
+	@media (min-width: 52rem) {
+		.event-cards {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	.settings-error {
 		margin: 0;
-		font-size: var(--event-heading-size);
+	}
+
+	.event-card-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
+		min-block-size: 2.75rem;
+	}
+
+	.event-card-header h2 {
+		margin: 0;
+		font-size: 1.25rem;
 		font-weight: 600;
 		line-height: 1.35;
 	}
 
+	.event-actions {
+		display: flex;
+		gap: var(--space-sm);
+	}
+
 	.event-facts {
-		grid-column: 1;
-		grid-row: details-start / details-end;
 		display: grid;
-		grid-template-rows: subgrid;
-		align-items: center;
+		gap: var(--space-sm);
 		margin: 0;
 	}
 
 	.event-facts > div {
 		display: flex;
-		align-items: center;
+		align-items: start;
 		gap: var(--space-sm);
 		line-height: 1.5;
 	}
 
 	.event-facts dt {
-		--event-icon-size: 1.25rem;
-
 		display: flex;
 		flex: none;
 		color: var(--color-muted);
@@ -250,8 +356,8 @@ const eventsHref = start && start.getTime() < Date.now() ? '/dashboard?events=pa
 	}
 
 	@media (max-width: 40rem) {
-		.event-overview {
-			column-gap: var(--space-sm);
+		.event-overview,
+		.participation-controls {
 			padding: var(--space-md);
 		}
 	}
@@ -262,8 +368,16 @@ const eventsHref = start && start.getTime() < Date.now() ? '/dashboard?events=pa
 		overflow-wrap: anywhere;
 	}
 
-	.event-talks h2 {
-		margin: 0 0 var(--space-md);
+	.talks-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-sm);
+		margin-block-end: var(--space-md);
+	}
+
+	.talks-header h2 {
+		margin: 0;
 		font-size: 1.5rem;
 		font-weight: 600;
 		letter-spacing: -0.03em;

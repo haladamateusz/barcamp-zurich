@@ -17,7 +17,7 @@ async function connectEventTalks(request: Request, url: URL, eventId: string) {
 	}
 	if (
 		request.headers.get('Origin') !== url.origin ||
-		!(await authenticateDashboard(request, url.hostname, { includeProfile: false }))
+		!(await authenticateDashboard(request, url.hostname))
 	) {
 		return new Response(null, { status: 403, headers: dashboardHeaders });
 	}

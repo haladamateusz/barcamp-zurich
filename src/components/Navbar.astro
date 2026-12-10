@@ -2,12 +2,39 @@
 import SocialIcons from './SocialIcons.astro';
 import { linkedInUrl, meetupGroupUrl } from '../lib/site-links';
 
-const links = [
+interface Props {
+	variant?: 'public' | 'dashboard';
+	firstName?: string;
+}
+
+const { variant = 'public', firstName } = Astro.props;
+const dashboard = variant === 'dashboard';
+const publicLinks = [
 	{ label: 'How it works', href: '/#how-it-works' },
 	{ label: 'Location', href: '/#location' },
 	{ label: 'About', href: '/#about' },
 	{ label: 'FAQ', href: '/#faq' },
 ];
+const dashboardLinks = [
+	{ label: 'Events', href: '/dashboard/events' },
+	{ label: 'Speakers', href: '/dashboard/speakers' },
+	{ label: 'Venues', href: '/dashboard/venues' },
+];
+const pathname = Astro.url.pathname.replace(/\/$/, '');
+const links = (dashboard ? dashboardLinks : publicLinks).map((link) => {
+	let current: 'page' | 'location' | undefined;
+	if (dashboard) {
+		if (pathname === link.href) {
+			current =
+				link.label === 'Events' && Astro.url.searchParams.get('create') === '1'
+					? 'location'
+					: 'page';
+		} else if (pathname.startsWith(`${link.href}/`)) {
+			current = 'location';
+		}
+	}
+	return { ...link, current };
+});
 ---
 
 <header class="site-header">
@@ -29,18 +56,28 @@ const links = [
 		</svg>
 	</a>
 
-	<nav class="desktop-nav" aria-label="Main navigation">
+	<nav class="desktop-nav" aria-label={dashboard ? 'Dashboard navigation' : 'Main navigation'}>
 		<ul>
-			{links.map(({ label, href }) => (
+			{links.map(({ label, href, current }) => (
 				<li>
-					<a href={href}>{label}</a>
+					<a href={href} aria-current={current}>
+						{label}
+					</a>
 				</li>
 			))}
 		</ul>
 	</nav>
-	<div class="desktop-socials">
-		<SocialIcons />
-	</div>
+	{dashboard ? (
+		firstName && (
+			<p class="desktop-first-name" title={firstName}>
+				{firstName}
+			</p>
+		)
+	) : (
+		<div class="desktop-socials">
+			<SocialIcons />
+		</div>
+	)}
 
 	<details class="mobile-menu">
 		<summary aria-label="Navigation menu">
@@ -59,23 +96,36 @@ const links = [
 				<path class="menu-line-bottom" d="M4 16h16" />
 			</svg>
 		</summary>
-		<nav class="mobile-panel" aria-label="Mobile navigation">
+		<nav class="mobile-panel" aria-label={dashboard ? 'Dashboard navigation' : 'Mobile navigation'}>
 			<ul>
-				{links.map(({ label, href }) => (
+				{links.map(({ label, href, current }) => (
 					<li>
-						<a href={href}>{label}</a>
+						<a href={href} aria-current={current}>
+							{label}
+						</a>
 					</li>
 				))}
 			</ul>
-			<hr class="mobile-separator" />
-			<ul class="mobile-socials" aria-label="Social platforms">
-				<li>
-					<a href={meetupGroupUrl}>Meetup</a>
-				</li>
-				<li>
-					<a href={linkedInUrl}>LinkedIn</a>
-				</li>
-			</ul>
+			{dashboard ? (
+				firstName && (
+					<>
+						<hr class="mobile-separator" />
+						<p class="mobile-first-name">{firstName}</p>
+					</>
+				)
+			) : (
+				<>
+					<hr class="mobile-separator" />
+					<ul class="mobile-socials" aria-label="Social platforms">
+						<li>
+							<a href={meetupGroupUrl}>Meetup</a>
+						</li>
+						<li>
+							<a href={linkedInUrl}>LinkedIn</a>
+						</li>
+					</ul>
+				</>
+			)}
 		</nav>
 	</details>
 </header>
@@ -218,9 +268,30 @@ const links = [
 	nav a:hover {
 		color: var(--color-text);
 	}
+	nav a[aria-current] {
+		color: var(--color-text);
+		text-decoration: underline;
+		text-decoration-color: var(--color-brand);
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.35em;
+	}
 	.desktop-socials {
 		justify-self: end;
 		padding-inline-end: var(--space-sm);
+	}
+	.desktop-first-name,
+	.mobile-first-name {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+	.desktop-first-name {
+		justify-self: end;
+		padding-inline-end: var(--space-md);
+		max-inline-size: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.mobile-menu {
 		display: none;
@@ -238,6 +309,7 @@ const links = [
 			padding: var(--space-md) var(--space-md);
 		}
 		.desktop-nav,
+		.desktop-first-name,
 		.desktop-socials {
 			display: none;
 		}
@@ -331,6 +403,10 @@ const links = [
 			margin: var(--space-sm) var(--space-md);
 			border: 0;
 			border-top: 1px solid var(--color-border);
+		}
+		.mobile-first-name {
+			padding: var(--space-sm) var(--space-md);
+			overflow-wrap: anywhere;
 		}
 		.mobile-socials a {
 			display: flex;

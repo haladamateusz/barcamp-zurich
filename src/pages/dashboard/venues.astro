@@ -1,0 +1,17 @@
+---
+import DashboardDirectory from '../../components/DashboardDirectory.astro';
+import { loadVenues } from '../../lib/venues';
+
+export const prerender = false;
+
+let entries: { name: string; detail: string }[] | null = null;
+try {
+	const venues = await loadVenues();
+	entries = venues.map(({ title, address }) => ({ name: title, detail: address }));
+} catch (error) {
+	console.error('Could not load dashboard venues', error);
+	Astro.response.status = 503;
+}
+---
+
+<DashboardDirectory section="venues" {entries} />
