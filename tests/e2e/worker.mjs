@@ -4,18 +4,19 @@ import { createTestHarness } from 'wrangler';
 
 const turnstile = 'https://challenges.cloudflare.com/turnstile/v0';
 
-export async function withVotingWorker(use, testInfo) {
+export async function withVotingWorker(use, testInfo, { vars = {}, handlers = [] } = {}) {
 	const worker = createTestHarness({
 		workers: [
 			{
 				configPath: './dist/server/wrangler.json',
 				prebuiltWorkerDir: './dist/server',
-				vars: { TURNSTILE_SITE_KEY: 'test-site-key', TURNSTILE_HOSTNAME: '127.0.0.1' },
+				vars: { TURNSTILE_SITE_KEY: 'test-site-key', TURNSTILE_HOSTNAME: '127.0.0.1', ...vars },
 				secrets: { TURNSTILE_SECRET_KEY: 'test-secret-key' },
 			},
 		],
 	});
 	const network = setupServer(
+		...handlers,
 		http.post(`${turnstile}/siteverify`, async ({ request }) => {
 			const body = new URLSearchParams(await request.text());
 			const token = body.get('response');
@@ -50,37 +51,58 @@ export async function stubTurnstile(page) {
 			contentType: 'application/javascript',
 			body: `window.turnstile = {
 			render(element, options) {
-				options.callback('test-' + options.cData);
+				this.verify = () => options.callback('test-' + options.cData);
+				this.verify();
 				return 'test-widget';
 			},
-			reset() {},
+			reset() { this.verify(); },
 		};`,
 		}),
 	);
 }
 
-export async function openPoll(db) {
-	const now = Math.floor(Date.now() / 1000);
+export async function addPollTalks(db, pollId, ...titles) {
+	const speaker = await db
+		.prepare("INSERT INTO speakers (name) VALUES ('Test Speaker') RETURNING id")
+		.first();
+	const inserts = await db.batch(
+		titles.map((title) =>
+			db
+				.prepare(
+					'INSERT INTO talks (event_id, title, speaker_id) SELECT event_id, ?, ? FROM polls WHERE id = ? RETURNING id',
+				)
+				.bind(title, speaker.id, pollId),
+		),
+	);
+	return inserts.map(({ results: [talk] }) => talk.id);
+}
+
+export async function openPoll(db, startsAt = new Date()) {
 	const day = new Intl.DateTimeFormat('en-CA', {
 		timeZone: 'Europe/Zurich',
 		dateStyle: 'short',
-	}).format(new Date());
+	}).format(startsAt);
+	const venue = await db
+		.prepare(
+			"INSERT INTO venues (title, street) VALUES ('Test venue', 'Test address') RETURNING id",
+		)
+		.first();
 	const event = await db
 		.prepare(
 			`
-		INSERT INTO events (title, starts_at, venue, address, published, talk_submissions_open)
-		VALUES ('Test Barcamp', ?, 'Test venue', 'Test address', 1, 1)
+		INSERT INTO events (title, starts_at, venue_id, public, talk_submissions_open)
+		VALUES ('Test Barcamp', ?, ?, 1, 1)
 		RETURNING id
 	`,
 		)
-		.bind(now)
+		.bind(Math.floor(startsAt.getTime() / 1000), venue.id)
 		.first();
 	return db
 		.prepare(
 			`
-		INSERT INTO polls (day, event_id, opens_at, closes_at) VALUES (?, ?, ?, ?) RETURNING id
+		INSERT INTO polls (day, event_id, voting_open) VALUES (?, ?, 1) RETURNING id
 	`,
 		)
-		.bind(day, event.id, now - 60, now + 3600)
+		.bind(day, event.id)
 		.first();
 }

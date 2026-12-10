@@ -1,0 +1,245 @@
+import { expect, test as base } from '@playwright/test';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { http, HttpResponse } from 'msw';
+import { addPollTalks, openPoll, stubTurnstile, withVotingWorker } from './worker.mjs';
+
+const test = base.extend({
+	// eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for fixture dependencies.
+	worker: async ({}, use, testInfo) => {
+		const team = 'event-day-test.cloudflareaccess.com';
+		const issuer = `https://${team}`;
+		const audience = 'event-day-dashboard';
+		const email = 'organizer@example.test';
+		const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
+		const key = { ...(await exportJWK(publicKey)), kid: 'event-day-key' };
+		const token = await new SignJWT({ email })
+			.setProtectedHeader({ alg: 'RS256', kid: key.kid })
+			.setIssuer(issuer)
+			.setAudience(audience)
+			.setSubject('event-day-organizer')
+			.setExpirationTime('5m')
+			.sign(privateKey);
+
+		await withVotingWorker((worker) => use({ ...worker, token }), testInfo, {
+			vars: { DASHBOARD_ACCESS_TEAM_DOMAIN: team, DASHBOARD_ACCESS_AUD: audience },
+			handlers: [
+				http.get(`${issuer}/cdn-cgi/access/certs`, () => HttpResponse.json({ keys: [key] })),
+				http.get(`${issuer}/cdn-cgi/access/get-identity`, () => HttpResponse.json({ email })),
+			],
+		});
+	},
+	organizer: async ({ browser, worker }, use) => {
+		const organizer = await browser.newPage({
+			extraHTTPHeaders: { 'Cf-Access-Jwt-Assertion': worker.token },
+		});
+		try {
+			await organizer.route('**/*', (route) =>
+				new URL(route.request().url()).origin === worker.url.origin
+					? route.continue()
+					: route.abort(),
+			);
+			await use(organizer);
+		} finally {
+			await organizer.close();
+		}
+	},
+});
+
+async function addUpcomingEvent(db, title, startsAt) {
+	const venue = await db
+		.prepare(
+			"INSERT INTO venues (title, street, city) VALUES ('Event Hall', 'Teststrasse 10', 'Zürich') RETURNING id",
+		)
+		.first();
+	await db
+		.prepare('INSERT INTO events (title, starts_at, venue_id, public) VALUES (?, ?, ?, 1)')
+		.bind(title, Date.parse(startsAt) / 1000, venue.id)
+		.run();
+}
+
+async function setVisibility(organizer, visibility) {
+	await organizer.getByRole('link', { name: 'Edit event' }).click();
+	await organizer.getByLabel('Visibility').selectOption({ label: visibility });
+	await organizer.getByRole('button', { name: 'Save changes' }).click();
+	await expect(organizer.getByText(visibility, { exact: true })).toBeVisible();
+}
+
+function skipFonts(page) {
+	return page.route('https://fonts.googleapis.com/**', (route) => route.abort());
+}
+
+test('runs an event from dashboard creation through attendee voting and final results', async ({
+	page,
+	organizer,
+	worker,
+}) => {
+	const { url } = worker;
+	const eventTitle = 'Event-day Barcamp';
+	const talkTitle = 'How to build offline apps';
+	const today = new Intl.DateTimeFormat('en-CA', {
+		timeZone: 'Europe/Zurich',
+		dateStyle: 'short',
+	}).format(new Date());
+
+	await organizer.goto(new URL('/dashboard/events', url).href);
+	await organizer.getByRole('link', { name: 'Create event' }).click();
+	await organizer.getByLabel('Event title').fill(eventTitle);
+	await organizer
+		.getByLabel('Venue')
+		.selectOption({ label: 'LivingDocs · Tellstrasse 31, 8004 Zürich' });
+	await organizer.getByLabel('Start date and time').fill(`${today}T12:00`);
+	await organizer.getByRole('button', { name: 'Create event' }).click();
+	await organizer.getByRole('link', { name: new RegExp(eventTitle) }).click();
+	await setVisibility(organizer, 'Public');
+	const submissions = organizer.getByRole('switch', { name: 'Talk submissions' });
+	await submissions.click();
+	await expect(submissions).toBeChecked();
+
+	await skipFonts(page);
+	await stubTurnstile(page);
+	await page.goto(new URL('/submit-talk', url).href);
+	await page.getByRole('textbox', { name: 'Talk title' }).fill(talkTitle);
+	await page.getByRole('textbox', { name: 'Speaker name' }).fill('Attendee Speaker');
+	await page.getByRole('button', { name: 'Submit talk', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Talk Submitted' })).toBeVisible();
+	await expect(organizer.getByRole('heading', { name: talkTitle })).toBeVisible();
+
+	const voting = organizer.getByRole('switch', { name: 'Voting', exact: true });
+	await voting.click();
+	await expect(voting).toBeChecked();
+
+	await page.goto(new URL('/vote', url).href);
+	await page.getByRole('checkbox', { name: new RegExp(talkTitle) }).check();
+	await page.getByRole('button', { name: 'Vote', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Vote Recorded' })).toBeVisible();
+
+	const resultsLink = organizer.getByRole('link', { name: 'Voting results' });
+	const eventPath = organizer.url();
+	await resultsLink.click();
+	await expect(organizer.getByRole('heading', { name: 'Live voting results' })).toBeVisible();
+	await expect(organizer.getByText('1 vote cast', { exact: true })).toBeVisible();
+	await expect(organizer.getByText(eventTitle, { exact: true })).toBeVisible();
+	await expect(organizer.getByRole('region', { name: 'Talk rankings' })).toContainText(talkTitle);
+
+	await organizer.goto(eventPath);
+	await voting.click();
+	await expect(voting).not.toBeChecked();
+	await resultsLink.click();
+	await expect(
+		organizer.getByRole('heading', { name: 'Voting results', exact: true }),
+	).toBeVisible();
+	await expect(organizer.getByText('1 vote cast', { exact: true })).toBeVisible();
+	await expect(organizer.getByRole('region', { name: 'Talk rankings' })).toContainText(talkTitle);
+});
+
+test('removing a talk updates live rankings and leaves other votes intact', async ({
+	page,
+	browser,
+	organizer,
+	worker,
+}) => {
+	const { url, db } = worker;
+	const { id: pollId } = await openPoll(db);
+	const [removedId, remainingId] = await addPollTalks(db, pollId, 'Removed talk', 'Remaining talk');
+	const { event_id: eventId } = await db
+		.prepare('SELECT event_id FROM polls WHERE id = ?')
+		.bind(pollId)
+		.first();
+	const poll = new URL(`/vote?poll=${pollId}`, url).href;
+
+	await skipFonts(page);
+	await page.goto(poll);
+	for (const title of ['Removed talk', 'Remaining talk']) {
+		await page.getByRole('checkbox', { name: new RegExp(title) }).check();
+	}
+	await page.getByRole('button', { name: 'Vote', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Vote Recorded' })).toBeVisible();
+	const [socket] = await Promise.all([
+		page.waitForEvent(
+			'websocket',
+			(socket) => new URL(socket.url()).pathname === '/vote/results/live',
+		),
+		page.getByRole('link', { name: 'View voting results' }).click(),
+	]);
+	const rankings = page.getByRole('region', { name: 'Talk rankings' });
+	await expect(rankings).toContainText('Removed talk');
+	await expect(page.getByText('2 votes cast', { exact: true })).toBeVisible();
+
+	const staleVoter = await browser.newPage();
+	try {
+		await skipFonts(staleVoter);
+		await staleVoter.goto(poll);
+		for (const title of ['Removed talk', 'Remaining talk']) {
+			await staleVoter.getByRole('checkbox', { name: new RegExp(title) }).check();
+		}
+
+		await organizer.goto(new URL(`/dashboard/events/${eventId}`, url).href);
+		const card = organizer.getByRole('article').filter({ hasText: 'Removed talk' });
+		await card.hover();
+		await card.getByRole('link', { name: 'Remove talk' }).click();
+		await Promise.all([
+			socket.waitForEvent('framereceived', {
+				predicate: ({ payload }) => JSON.parse(String(payload)).totalVotes === 1,
+			}),
+			organizer.getByRole('button', { name: 'Remove talk' }).click(),
+		]);
+
+		await expect(rankings).not.toContainText('Removed talk');
+		await expect(rankings).toContainText('Remaining talk');
+		await expect(page.getByText('1 vote cast', { exact: true })).toBeVisible();
+		const [response] = await Promise.all([
+			staleVoter.waitForResponse(
+				(response) => response.url() === poll && response.request().method() === 'POST',
+			),
+			staleVoter.getByRole('button', { name: 'Vote', exact: true }).click(),
+		]);
+		expect(response.status()).toBe(400);
+		const { results } = await db
+			.prepare('SELECT talk_id FROM votes WHERE poll_id = ? AND talk_id IN (?, ?)')
+			.bind(pollId, removedId, remainingId)
+			.all();
+		expect(results).toEqual([{ talk_id: remainingId }]);
+	} finally {
+		await staleVoter.close();
+	}
+});
+
+test('unpublishing an open event hides its saved vote and results links', async ({
+	page,
+	organizer,
+	worker,
+}) => {
+	const { url, db } = worker;
+	const { id: pollId } = await openPoll(db, new Date(Date.now() + 86_400_000));
+	await addPollTalks(db, pollId, 'A talk in the open poll');
+	await addUpcomingEvent(db, 'Following Barcamp', '2099-03-01T17:00:00Z');
+	const { event_id: eventId } = await db
+		.prepare('SELECT event_id FROM polls WHERE id = ?')
+		.bind(pollId)
+		.first();
+	const vote = new URL(`/vote?poll=${pollId}`, url).href;
+	const results = new URL(`/vote/results?poll=${pollId}`, url).href;
+	const live = new URL(`/vote/results/live?poll=${pollId}`, url).href;
+
+	await skipFonts(page);
+	await page.goto(url.href);
+	await expect(page.getByRole('heading', { name: 'Test Barcamp' })).toBeVisible();
+	await page.goto(vote);
+	await expect(page.getByRole('checkbox', { name: /A talk in the open poll/ })).toBeVisible();
+	await page.goto(results);
+	await expect(page.getByRole('heading', { name: 'Live voting results' })).toBeVisible();
+	expect((await page.request.get(live)).status()).toBe(200);
+
+	await organizer.goto(new URL(`/dashboard/events/${eventId}`, url).href);
+	await setVisibility(organizer, 'Draft');
+	await expect(organizer.getByRole('switch', { name: 'Voting', exact: true })).toBeChecked();
+
+	expect((await page.goto(vote)).status()).toBe(404);
+	await expect(page.getByRole('heading', { name: 'Voting has closed' })).toBeVisible();
+	expect((await page.goto(results)).status()).toBe(404);
+	await expect(page.getByRole('heading', { name: 'No poll to display' })).toBeVisible();
+	expect((await page.request.get(live)).status()).toBe(404);
+	await page.goto(url.href);
+	await expect(page.getByRole('heading', { name: 'Following Barcamp' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Test Barcamp' })).toHaveCount(0);
+});

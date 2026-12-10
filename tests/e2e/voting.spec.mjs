@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import { openPoll, stubTurnstile, withVotingWorker } from './worker.mjs';
+import { addPollTalks, openPoll, stubTurnstile, withVotingWorker } from './worker.mjs';
 
 const test = base.extend({
 	// eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for fixture dependencies.
@@ -47,9 +47,10 @@ async function expectCenteredOutcome(page, heading, action) {
 		const headingLabel = heading.locator(':scope > span');
 		const headingBox = await ((await headingLabel.count()) ? headingLabel : heading).boundingBox();
 		const iconBox = await icon.boundingBox();
+		const pageWidth = await page.locator('body').evaluate((body) => body.clientWidth);
 		expect(iconBox.y + iconBox.height).toBeLessThan(headingBox.y);
 		for (const box of [iconBox, headingBox, ...(action ? [await action.boundingBox()] : [])]) {
-			expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
+			expect(box.x + box.width / 2).toBeCloseTo(pageWidth / 2, 0);
 		}
 	}
 	await page.setViewportSize(originalViewport);
@@ -156,18 +157,21 @@ test('accepts talks only for an existing open event on the Zürich calendar day'
 	await expectCenteredOutcome(page, closedHeading);
 	expect(await db.prepare('SELECT COUNT(*) AS count FROM events').first()).toEqual({ count: 0 });
 
+	const venue = await db
+		.prepare("INSERT INTO venues (title, street) VALUES ('Venue', 'Address') RETURNING id")
+		.first();
 	const { results: events } = await db
 		.prepare(
 			`
-			INSERT INTO events (title, starts_at, venue, address, published, talk_submissions_open)
-			VALUES ('Past', ?1, 'Venue', 'Address', 1, 1),
-			       ('Future', ?2, 'Venue', 'Address', 1, 1),
-			       ('Unpublished', ?3, 'Venue', 'Address', 0, 1),
-			       ('Today', ?3, 'Venue', 'Address', 1, 0)
+			INSERT INTO events (title, starts_at, venue_id, public, talk_submissions_open)
+			VALUES ('Past', ?1, ?4, 1, 1),
+			       ('Future', ?2, ?4, 1, 1),
+			       ('Unpublished', ?3, ?4, 0, 1),
+			       ('Today', ?3, ?4, 1, 0)
 			RETURNING id, title
 		`,
 		)
-		.bind(now - 172_800, now + 172_800, now)
+		.bind(now - 172_800, now + 172_800, now, venue.id)
 		.all();
 	const today = events.find(({ title }) => title === 'Today').id;
 	const setOpen = (open) =>
@@ -198,7 +202,10 @@ test('accepts talks only for an existing open event on the Zürich calendar day'
 		expect((await submit(id)).status()).toBe(409);
 	}
 	await setOpen(0);
-	expect((await submit(today)).status()).toBe(409);
+	expect((await submitTalk(page, 'A talk for today')).status()).toBe(409);
+	await expect(closedHeading).toBeFocused();
+	await expect(form).toBeHidden();
+	await expectCenteredOutcome(page, closedHeading);
 	expect(await db.prepare('SELECT COUNT(*) AS count FROM talks').first()).toEqual({ count: 0 });
 	await setOpen(1);
 	expect((await submit(today)).status()).toBe(201);
@@ -230,6 +237,97 @@ test('centers empty and unavailable poll and submission pages', async ({ page, w
 	await expectOutcome('/vote', 503, 'Voting has closed', 'M12 6.5V12l3.5 2');
 	await expectOutcome('/submit-talk', 503, 'Talk submissions are closed', 'm8 8 8 8m0-8-8 8');
 	await expectOutcome('/vote/results', 503, 'No poll to display', 'm8 8 8 8m0-8-8 8');
+});
+
+test('reuses the speaker ID for concurrent talk submissions and preserves retries', async ({
+	request,
+	worker,
+}) => {
+	const { url, db } = worker;
+	await openPoll(db);
+	const { event_id } = await db.prepare('SELECT event_id FROM polls').first();
+	const endpoint = new URL('/api/submissions', url);
+	const firstKey = crypto.randomUUID();
+	const secondKey = crypto.randomUUID();
+	const submit = (key, title, speaker, company, social) =>
+		request.post(endpoint.href, {
+			headers: { Origin: endpoint.origin },
+			form: {
+				event_id,
+				submission_key: key,
+				title,
+				speaker,
+				company,
+				social,
+				'cf-turnstile-response': `test-${key}`,
+			},
+		});
+	const firstTalk = [
+		firstKey,
+		'First talk',
+		'Test Speaker',
+		'First company',
+		'https://example.com/first',
+	];
+	const secondTalk = [
+		secondKey,
+		'Another talk',
+		' Test Speaker ',
+		'Second company',
+		'https://example.com/second',
+	];
+	const responses = await Promise.all([submit(...firstTalk), submit(...secondTalk)]);
+	expect(responses.map((response) => response.status())).toEqual([201, 201]);
+	expect((await submit(...secondTalk)).status()).toBe(204);
+	expect((await submit(secondKey, 'Another talk', 'Other Speaker', '', '')).status()).toBe(409);
+
+	const { results: speakers } = await db.prepare('SELECT * FROM speakers').all();
+	expect(speakers).toEqual([
+		{
+			id: expect.any(String),
+			name: 'Test Speaker',
+			company: expect.stringMatching(/^(First|Second) company$/),
+			social: expect.stringMatching(/^https:\/\/example\.com\/(first|second)$/),
+			photo_url: null,
+			photo_version: null,
+		},
+	]);
+	const { results: talks } = await db.prepare('SELECT speaker_id FROM talks').all();
+	expect(talks).toEqual([{ speaker_id: speakers[0].id }, { speaker_id: speakers[0].id }]);
+});
+
+test('saves both publication choices independently in D1', async ({ page, worker }) => {
+	const { url, db } = worker;
+	await openPoll(db);
+	await skipExternalFonts(page);
+	await stubTurnstile(page);
+	const submission = new URL('/submit-talk', url).href;
+	const titlePermission = page.getByRole('checkbox', { name: /feature my talk title and name/ });
+	const photoPermission = page.getByRole('checkbox', { name: /post a photo of me/ });
+
+	for (const [allowTitle, allowPhoto] of [
+		[true, true],
+		[true, false],
+		[false, true],
+		[false, false],
+	]) {
+		await page.goto(submission);
+		await titlePermission.setChecked(allowTitle);
+		await photoPermission.setChecked(allowPhoto);
+		const title = `Publication choices ${allowTitle}/${allowPhoto}`;
+		expect((await submitTalk(page, title)).status()).toBe(201);
+		expect(
+			await db
+				.prepare(
+					'SELECT allow_talk_publication, allow_photo_publication FROM talks WHERE title = ?',
+				)
+				.bind(title)
+				.first(),
+		).toEqual({
+			allow_talk_publication: Number(allowTitle),
+			allow_photo_publication: Number(allowPhoto),
+		});
+	}
 });
 
 test('submits talks, rate-limits the sixth submission, and animates live votes', async ({
@@ -326,9 +424,16 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 
 	await test.step('Center the closed poll and its results link', async () => {
 		const pollId = new URL(poll).searchParams.get('poll');
-		await db.prepare('UPDATE polls SET closes_at = unixepoch() WHERE id = ?').bind(pollId).run();
 		await page.context().clearCookies();
 		await page.goto(poll);
+		const talk = await page.getByRole('checkbox').first().getAttribute('value');
+		await db.prepare('UPDATE polls SET voting_open = 0 WHERE id = ?').bind(pollId).run();
+		const staleVote = await page.request.post(poll, {
+			headers: { origin: new URL(poll).origin },
+			form: { talk },
+		});
+		expect(staleVote.status()).toBe(409);
+		await page.reload();
 		await expect(page.getByRole('main').getByRole('paragraph')).toHaveCount(0);
 		await expectCenteredOutcome(
 			page,
@@ -358,18 +463,21 @@ test('fits the poll and rankings to the screen and keeps the last talk reachable
 	const { url, db } = worker;
 	await skipExternalFonts(page);
 	const { id } = await openPoll(db);
+	const speaker = await db
+		.prepare("INSERT INTO speakers (name) VALUES ('Test Speaker') RETURNING id")
+		.first();
 	await db
 		.prepare(
 			`
 		WITH RECURSIVE ranks(number) AS (
 			SELECT 1 UNION ALL SELECT number + 1 FROM ranks WHERE number < 20
 		)
-		INSERT INTO talks (event_id, title, speaker_name, published)
-		SELECT event_id, printf('Talk %02d', number), 'Test Speaker', 1
+		INSERT INTO talks (event_id, title, speaker_id, published)
+		SELECT event_id, printf('Talk %02d', number), ?, 1
 		FROM polls CROSS JOIN ranks WHERE polls.id = ?
 	`,
 		)
-		.bind(id)
+		.bind(speaker.id, id)
 		.run();
 
 	const viewports = [
@@ -381,6 +489,7 @@ test('fits the poll and rankings to the screen and keeps the last talk reachable
 	const choices = page.getByRole('region', { name: 'Talks on this poll' });
 	const voteButton = page.getByRole('button', { name: 'Vote', exact: true });
 	await expect(choices).toHaveAttribute('data-virtual');
+	await expect(choices).toHaveCSS('scroll-snap-type', 'none');
 	await expect(
 		choices.getByRole('checkbox', { name: 'Talk 06 Test Speaker', exact: true }),
 	).toBeInViewport();
@@ -411,6 +520,7 @@ test('fits the poll and rankings to the screen and keeps the last talk reachable
 	await page.goto(new URL(`/vote/results?poll=${id}`, url).href);
 	const rankings = page.getByRole('region', { name: 'Talk rankings' });
 	await expect(rankings).toHaveAttribute('data-virtual');
+	await expect(rankings).toHaveCSS('scroll-snap-type', 'none');
 	await expect(rankings.getByText('Talk 06', { exact: true })).toBeInViewport();
 	const heading = page.getByRole('heading', { name: 'Live voting results' });
 	const voteCount = page.getByText('0 votes cast', { exact: true });
@@ -432,4 +542,176 @@ test('fits the poll and rankings to the screen and keeps the last talk reachable
 	await rankings.focus();
 	await page.keyboard.press('End');
 	await expect(rankings.getByText('Talk 20', { exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+test('records one ballot per browser and rejects a mixed-event ballot atomically', async ({
+	page,
+	worker,
+}) => {
+	const { url, db } = worker;
+	const { id: pollId } = await openPoll(db);
+	const [firstTalk, secondTalk, thirdTalk] = await addPollTalks(
+		db,
+		pollId,
+		'First choice',
+		'Second choice',
+		'Third choice',
+	);
+	const otherEvent = await db
+		.prepare(
+			"INSERT INTO events (title, starts_at, venue_id, public) SELECT 'Another Barcamp', starts_at + 86400, venue_id, 1 FROM events WHERE id = (SELECT event_id FROM polls WHERE id = ?) RETURNING id",
+		)
+		.bind(pollId)
+		.first();
+	const foreignTalk = await db
+		.prepare(
+			"INSERT INTO talks (event_id, title, speaker_id) SELECT ?, 'Another event talk', speaker_id FROM talks WHERE id = ? RETURNING id",
+		)
+		.bind(otherEvent.id, firstTalk)
+		.first();
+	const poll = new URL('/vote', url).href;
+	const votes = async () =>
+		(
+			await db
+				.prepare('SELECT talk_id FROM votes WHERE poll_id = ? ORDER BY choice_number')
+				.bind(pollId)
+				.all()
+		).results;
+	const submit = (tab, ...talks) =>
+		tab.request.post(poll, {
+			headers: { origin: url.origin, 'content-type': 'application/x-www-form-urlencoded' },
+			data: new URLSearchParams(talks.map((talk) => ['talk', talk])).toString(),
+			maxRedirects: 0,
+		});
+
+	await skipExternalFonts(page);
+	await page.goto(poll);
+	const secondTab = await page.context().newPage();
+	await skipExternalFonts(secondTab);
+	await secondTab.goto(poll);
+
+	const invalid = await submit(page, firstTalk, foreignTalk.id);
+	expect(invalid.status()).toBe(400);
+	expect(await votes()).toEqual([]);
+
+	// Both tabs have the same voter cookie and submit before either sees confirmation.
+	const duplicate = await Promise.all([
+		submit(page, firstTalk, secondTalk),
+		submit(secondTab, firstTalk, secondTalk),
+	]);
+	expect(duplicate.map((response) => response.status())).toEqual([303, 303]);
+	expect(await votes()).toEqual([{ talk_id: firstTalk }, { talk_id: secondTalk }]);
+	expect((await submit(secondTab, thirdTalk)).status()).toBe(303);
+	expect(await votes()).toEqual([{ talk_id: firstTalk }, { talk_id: secondTalk }]);
+	await secondTab.reload();
+	await expect(secondTab.getByRole('heading', { name: 'Vote Recorded' })).toBeVisible();
+});
+
+test('confirms a talk on retry when its successful response was lost', async ({ page, worker }) => {
+	const { url, db } = worker;
+	await openPoll(db);
+	await skipExternalFonts(page);
+	await stubTurnstile(page);
+	const submission = new URL('/api/submissions', url).href;
+	const title = 'A talk with a lost response';
+	const savedTalks = async () =>
+		(await db.prepare('SELECT title FROM talks WHERE title = ?').bind(title).all()).results;
+	let initialStatus;
+	await page.route(
+		submission,
+		async (route) => {
+			initialStatus = (await route.fetch()).status();
+			await route.abort('connectionreset');
+		},
+		{ times: 1 },
+	);
+
+	await page.goto(new URL('/submit-talk', url).href);
+	await page.getByRole('textbox', { name: 'Talk title' }).fill(title);
+	await page.getByRole('textbox', { name: 'Speaker name' }).fill('Test Speaker');
+	const submit = page.getByRole('button', { name: 'Submit talk', exact: true });
+	await submit.click();
+	await expect(
+		page.getByText('We couldn’t confirm your submission. Please try again.'),
+	).toBeVisible();
+	expect(initialStatus).toBe(201);
+	expect(await savedTalks()).toEqual([{ title }]);
+	await expect(page.getByRole('textbox', { name: 'Talk title' })).toHaveValue(title);
+
+	const [retry] = await Promise.all([page.waitForResponse(submission), submit.click()]);
+	expect(retry.status()).toBe(204);
+	await expect(page.getByRole('heading', { name: 'Talk Submitted' })).toBeVisible();
+	expect(await savedTalks()).toEqual([{ title }]);
+});
+
+test('catches up over HTTP after a results socket drops and resumes live updates', async ({
+	page,
+	browser,
+	worker,
+}) => {
+	const { url, db } = worker;
+	const { id } = await openPoll(db);
+	await addPollTalks(db, id, 'A live talk');
+	const poll = new URL(`/vote?poll=${id}`, url).href;
+	const results = new URL(`/vote/results?poll=${id}`, url).href;
+	const isLive = (address) => address.pathname === '/vote/results/live';
+	let connection;
+	let disconnected;
+	let offline = false;
+	let snapshot;
+	await skipExternalFonts(page);
+	await page.routeWebSocket(isLive, async (client) => {
+		if (offline) {
+			await client.close({ code: 1011 });
+			return;
+		}
+		const server = client.connectToServer();
+		const active = { client, server };
+		server.onMessage((message) => {
+			if (active === disconnected) return;
+			connection = active;
+			snapshot = JSON.parse(String(message));
+			client.send(message);
+		});
+	});
+
+	await page.goto(results);
+	const total = page.locator('[data-total]');
+	await expect.poll(() => snapshot?.totalVotes).toBe(0);
+	disconnected = connection;
+	offline = true;
+	await Promise.all([
+		disconnected.client.close({ code: 1011 }),
+		disconnected.server.close({ code: 1011 }),
+	]);
+	await expect(page.getByRole('status')).toHaveText('Reconnecting to live results…');
+
+	const voter = await browser.newPage();
+	try {
+		await skipExternalFonts(voter);
+		await voter.goto(poll);
+		await Promise.all([
+			page.waitForResponse(
+				async (response) =>
+					isLive(new URL(response.url())) &&
+					response.ok() &&
+					(await response.json()).totalVotes === 1,
+			),
+			castVote(voter, 'A live talk'),
+		]);
+		await expect(total).toHaveText('1');
+		expect(snapshot.totalVotes).toBe(0);
+
+		await page.route(isLive, (route) => route.abort());
+		offline = false;
+		await expect.poll(() => connection !== disconnected).toBe(true);
+		await voter.context().clearCookies();
+		await voter.reload();
+		await castVote(voter, 'A live talk');
+		await expect.poll(() => snapshot.totalVotes).toBe(2);
+		await expect(total).toHaveText('2');
+		await expect(page.getByRole('status')).toBeEmpty();
+	} finally {
+		await voter.close();
+	}
 });
