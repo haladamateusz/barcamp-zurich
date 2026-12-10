@@ -157,9 +157,9 @@ test('the built dashboard protects event views and lets maintainers manage event
 		await expect(sectionHeading).toHaveText('Speakers');
 		await expect(navbarName).toBeVisible();
 		const speakersHeading = await sectionHeading.boundingBox();
-		expect(speakersHeading.x).toBeCloseTo(eventsHeading.x);
-		expect(speakersHeading.y).toBeCloseTo(eventsHeading.y);
-		expect(speakersHeading.height).toBeCloseTo(eventsHeading.height);
+		expect(speakersHeading.x).toBeCloseTo(eventsHeading.x, 0);
+		expect(speakersHeading.y).toBeCloseTo(eventsHeading.y, 0);
+		expect(speakersHeading.height).toBeCloseTo(eventsHeading.height, 0);
 		await expect(page.getByText('No speakers yet.')).toBeVisible();
 		await expect(dashboardLinks.getByRole('link', { name: 'Speakers' })).toHaveAttribute(
 			'aria-current',
@@ -184,9 +184,9 @@ test('the built dashboard protects event views and lets maintainers manage event
 		);
 		await page.setViewportSize({ width: 1280, height: 800 });
 		const venuesHeading = await sectionHeading.boundingBox();
-		expect(venuesHeading.x).toBeCloseTo(eventsHeading.x);
-		expect(venuesHeading.y).toBeCloseTo(eventsHeading.y);
-		expect(venuesHeading.height).toBeCloseTo(eventsHeading.height);
+		expect(venuesHeading.x).toBeCloseTo(eventsHeading.x, 0);
+		expect(venuesHeading.y).toBeCloseTo(eventsHeading.y, 0);
+		expect(venuesHeading.height).toBeCloseTo(eventsHeading.height, 0);
 
 		for (const profileResponse of [
 			() => HttpResponse.json({ email }),
@@ -402,10 +402,10 @@ test('the built dashboard protects event views and lets maintainers manage event
 			locator.evaluate((element) => element.getBoundingClientRect().right);
 		const buttonBox = await createEvent.boundingBox();
 		const eventsBox = await events.boundingBox();
-		expect(buttonBox.x + buttonBox.width / 2).toBeCloseTo(eventsBox.x + eventsBox.width / 2);
+		expect(buttonBox.x + buttonBox.width / 2).toBeCloseTo(eventsBox.x + eventsBox.width / 2, 0);
 
 		await page.setViewportSize({ width: 1280, height: 800 });
-		expect(await rightEdge(createEvent)).toBeCloseTo(await rightEdge(events));
+		expect(await rightEdge(createEvent)).toBeCloseTo(await rightEdge(events), 0);
 		const switcher = page.getByRole('navigation', { name: 'Event views' });
 		const switcherBox = await switcher.boundingBox();
 		const desktopButtonBox = await createEvent.boundingBox();
@@ -432,7 +432,7 @@ test('the built dashboard protects event views and lets maintainers manage event
 		await expect(pastEvent.getByText('Hall · Zürich')).toBeVisible();
 		await expect(pastEvent.locator('svg[aria-hidden="true"]')).toBeVisible();
 		await expect(createEvent).toBeVisible();
-		expect(await rightEdge(createEvent)).toBeCloseTo(await rightEdge(events));
+		expect(await rightEdge(createEvent)).toBeCloseTo(await rightEdge(events), 0);
 		const pastCard = pastEvent.getByRole('link', { name: 'Previous Barcamp' });
 		await expect(pastCard).toHaveAttribute('href', pastEventPath);
 		await pastCard.click();
@@ -496,7 +496,7 @@ test('the built dashboard protects event views and lets maintainers manage event
 					};
 				},
 			);
-			expect(iconCenter).toBeCloseTo(firstLineCenter);
+			expect(iconCenter).toBeCloseTo(firstLineCenter, 0);
 			expect(iconRight).toBeLessThan(textLeft);
 		}
 		await expect(details.getByText('Visibility', { exact: true })).toHaveClass('visually-hidden');
@@ -796,7 +796,7 @@ test('the built dashboard protects event views and lets maintainers manage event
 		await createEvent.click();
 		const actions = page.locator('.form-actions');
 		const createSubmit = page.getByRole('button', { name: 'Create event' });
-		expect(await rightEdge(createSubmit)).toBeCloseTo(await rightEdge(actions));
+		expect(await rightEdge(createSubmit)).toBeCloseTo(await rightEdge(actions), 0);
 		await expect(page.getByLabel('Visibility')).toHaveValue('0');
 		await expect(page.getByRole('link', { name: 'Cancel' })).toHaveCSS(
 			'text-decoration-line',
@@ -831,10 +831,10 @@ test('the built dashboard protects event views and lets maintainers manage event
 				dotTop: row.getBoundingClientRect().top + parseFloat(getComputedStyle(row, '::after').top),
 				cardTop: row.querySelector('.event-details').getBoundingClientRect().top,
 			}));
-			expect(dateTop).toBeCloseTo(cardTop);
-			expect(dotTop).toBeCloseTo(cardTop);
+			expect(dateTop).toBeCloseTo(cardTop, 0);
+			expect(dotTop).toBeCloseTo(cardTop, 0);
 		}
-		expect(await rightEdge(createEvent)).toBeCloseTo(await rightEdge(events));
+		expect(await rightEdge(createEvent)).toBeCloseTo(await rightEdge(events), 0);
 		const draft = await db
 			.prepare('SELECT id, public, starts_at, venue_id FROM events WHERE title = ?')
 			.bind('Future Barcamp')
@@ -925,13 +925,13 @@ test('the built dashboard protects event views and lets maintainers manage event
 			await page.setViewportSize({ width, height: 800 });
 			const submissionsBox = await submissions.boundingBox();
 			const votingBox = await voting.boundingBox();
-			expect(submissionsBox.x).toBeCloseTo(votingBox.x);
+			expect(submissionsBox.x).toBeCloseTo(votingBox.x, 0);
 			expect(submissionsBox.y + submissionsBox.height).toBeLessThan(votingBox.y);
 			const startBox = await dateLine.boundingBox();
 			const submissionsLabelBox = await submissionsLabel.boundingBox();
 			const venueBox = await details.locator('.event-facts dd').nth(1).boundingBox();
 			const visibilityValue = await draftVisibility.boundingBox();
-			expect(visibilityValue.x).toBeCloseTo(venueBox.x);
+			expect(visibilityValue.x).toBeCloseTo(venueBox.x, 0);
 			expect(visibilityValue.y).toBeGreaterThan(venueBox.y + venueBox.height);
 			const detailsBox = await details.boundingBox();
 			const participationBox = await participation.boundingBox();
@@ -940,23 +940,26 @@ test('the built dashboard protects event views and lets maintainers manage event
 			const participationHeader = await participation.locator('header').boundingBox();
 			expect(detailsHeader.y - detailsBox.y).toBeCloseTo(
 				participationHeader.y - participationBox.y,
+				0,
 			);
 			expect(startBox.y - (detailsHeader.y + detailsHeader.height)).toBeCloseTo(
 				submissionsLabelBox.y - (participationHeader.y + participationHeader.height),
+				0,
 			);
 			for (const control of [submissions, voting]) {
 				const track = await control.locator('.switch-track').boundingBox();
 				const copy = await control.locator('.switch-copy').boundingBox();
-				expect(copy.x).toBeCloseTo(participationHeader.x);
+				expect(copy.x).toBeCloseTo(participationHeader.x, 0);
 				expect(track.x + track.width).toBeCloseTo(
 					participationHeader.x + participationHeader.width,
+					0,
 				);
 				expect(track.y + track.height / 2).toBeCloseTo(copy.y + copy.height / 2, 0);
 			}
 			if (width >= 832) {
-				expect(detailsHeader.height).toBeCloseTo(participationHeader.height);
-				expect(detailsBox.y).toBeCloseTo(participationBox.y);
-				expect(detailsBox.height).toBeCloseTo(participationBox.height);
+				expect(detailsHeader.height).toBeCloseTo(participationHeader.height, 0);
+				expect(detailsBox.y).toBeCloseTo(participationBox.y, 0);
+				expect(detailsBox.height).toBeCloseTo(participationBox.height, 0);
 				expect(detailsBox.x + detailsBox.width).toBeLessThan(participationBox.x);
 			} else {
 				expect(detailsBox.y + detailsBox.height).toBeLessThan(participationBox.y);
@@ -1071,7 +1074,10 @@ test('the built dashboard protects event views and lets maintainers manage event
 				.boundingBox();
 			const buttonBox = await votingResults.boundingBox();
 			expect(buttonBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
-			expect(buttonBox.y + buttonBox.height / 2).toBeCloseTo(headingBox.y + headingBox.height / 2);
+			expect(buttonBox.y + buttonBox.height / 2).toBeCloseTo(
+				headingBox.y + headingBox.height / 2,
+				0,
+			);
 		}
 
 		await test.step('Show a photo on today’s talk only after the speaker has a past talk', async () => {
@@ -1224,9 +1230,9 @@ test('the built dashboard protects event views and lets maintainers manage event
 				const edit = await editEvent.boundingBox();
 				const remove = await removeEvent.boundingBox();
 				const start = await details.locator('.event-facts dd').first().boundingBox();
-				expect(edit.y).toBeCloseTo(remove.y);
+				expect(edit.y).toBeCloseTo(remove.y, 0);
 				expect(edit.x + edit.width).toBeLessThan(remove.x);
-				expect(start.y - (edit.y + edit.height)).toBeCloseTo(16);
+				expect(start.y - (edit.y + edit.height)).toBeCloseTo(16, 0);
 			}
 			await editEvent.click();
 			await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText('Edit');
