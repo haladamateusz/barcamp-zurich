@@ -1,43 +1,5 @@
+---
+import '../dashboard/switch-track.css';
+---
+
 <span class="switch-track" aria-hidden="true"></span>
-
-<style>
-	.switch-track {
-		display: flex;
-		align-items: center;
-		inline-size: 2.75rem;
-		block-size: 1.5rem;
-		padding-inline: 3px;
-		border: 1px solid var(--color-muted);
-		border-radius: var(--radius-pill);
-		background: var(--color-muted);
-	}
-
-	.switch-track::before {
-		inline-size: 1rem;
-		block-size: 1rem;
-		border: 1px solid transparent;
-		border-radius: 50%;
-		background: var(--color-surface);
-		content: '';
-	}
-
-	:global(button[aria-checked='true']) .switch-track {
-		justify-content: end;
-		border-color: var(--color-brand);
-		background: var(--color-brand);
-	}
-
-	:global(button[aria-disabled='true']) .switch-track {
-		opacity: 0.5;
-	}
-
-	:global(button:not([aria-disabled='true']):hover) .switch-track {
-		border-color: var(--color-text);
-	}
-
-	@media (forced-colors: active) {
-		.switch-track::before {
-			border-color: ButtonText;
-		}
-	}
-</style>

@@ -1,0 +1,250 @@
+.site-header {
+	position: fixed;
+	top: var(--site-header-top);
+	inset-inline: 0;
+	z-index: 10;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	align-items: center;
+	gap: var(--space-md);
+	width: min(calc((100% - var(--space-xl) * 2) * 0.66), 52.8rem);
+	min-height: var(--site-header-min-height);
+	margin: 0 auto;
+	padding: var(--space-md);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-pill);
+	background: var(--color-surface);
+	box-shadow:
+		0 2px 4px rgb(0 0 0 / 8%),
+		0 12px 32px rgb(0 0 0 / 8%);
+}
+
+:where(.site-header) .brand {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+	min-width: 0;
+	min-height: 44px;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+:where(.site-header) .brand-logo {
+	display: block;
+	width: 182px;
+	max-width: 100%;
+	height: auto;
+	flex-shrink: 0;
+}
+:where(.site-header) .logo-dark {
+	display: none;
+}
+@media (prefers-color-scheme: dark) {
+	:where(.site-header) .logo-light {
+		display: none;
+	}
+	:where(.site-header) .logo-dark {
+		display: block;
+	}
+}
+
+:where(.site-header) nav ul {
+	display: flex;
+	gap: var(--space-lg);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+:where(.site-header) nav a {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	color: var(--color-muted);
+	font-size: 0.9375rem;
+	text-decoration: none;
+	transition: color 140ms ease;
+}
+:where(.site-header) nav a:hover {
+	color: var(--color-text);
+}
+:where(.site-header) nav a[aria-current] {
+	color: var(--color-text);
+	text-decoration: underline;
+	text-decoration-color: var(--color-brand);
+	text-decoration-thickness: 2px;
+	text-underline-offset: 0.35em;
+}
+:where(.site-header) .desktop-socials {
+	justify-self: end;
+	padding-inline-end: var(--space-sm);
+}
+:where(.site-header) .desktop-first-name,
+:where(.site-header) .mobile-first-name {
+	margin: 0;
+	color: var(--color-muted);
+	font-size: 0.875rem;
+}
+:where(.site-header) .desktop-first-name {
+	justify-self: end;
+	padding-inline-end: var(--space-md);
+	max-inline-size: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+:where(.site-header) .mobile-menu {
+	display: none;
+}
+.mobile-menu-backdrop {
+	display: none;
+}
+
+@media (max-width: 63.999rem) {
+	.site-header {
+		display: flex;
+		justify-content: space-between;
+		width: calc(100% - var(--space-md) * 2);
+		gap: var(--space-sm);
+		padding: var(--space-md) var(--space-md);
+	}
+	:where(.site-header) .desktop-nav,
+	:where(.site-header) .desktop-first-name,
+	:where(.site-header) .desktop-socials {
+		display: none;
+	}
+	:where(.site-header) .mobile-menu {
+		display: block;
+	}
+	/* Prevent closed details content from contributing overflow in Firefox. */
+	:where(.site-header) .mobile-menu:not([open]) .mobile-panel {
+		display: none;
+	}
+	:where(.site-header) summary {
+		display: flex;
+		padding-inline-end: var(--space-md);
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-sm);
+		min-height: 44px;
+		min-width: 44px;
+		border-radius: var(--radius-pill);
+		cursor: pointer;
+		list-style: none;
+		font-size: 0.875rem;
+	}
+	:where(.site-header) summary::-webkit-details-marker {
+		display: none;
+	}
+	:where(.site-header) summary:hover {
+		color: var(--color-brand);
+	}
+	:where(.site-header) .menu-line-top,
+	:where(.site-header) .menu-line-bottom {
+		transform-box: fill-box;
+		transform-origin: center;
+		transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	:where(.site-header)
+		:is(.mobile-menu[data-expanded], .mobile-menu:not(.is-enhanced)[open])
+		.menu-line-top {
+		transform: translateY(4px) rotate(45deg);
+	}
+	:where(.site-header)
+		:is(.mobile-menu[data-expanded], .mobile-menu:not(.is-enhanced)[open])
+		.menu-line-bottom {
+		transform: translateY(-4px) rotate(-45deg);
+	}
+	:where(.site-header) .is-enhanced .mobile-panel {
+		opacity: 0;
+		transform: translateY(-8px) scale(0.98);
+		transform-origin: top right;
+		transition:
+			opacity 180ms ease-out,
+			transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	:where(.site-header) .is-enhanced[data-expanded] .mobile-panel {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+		transition-duration: 240ms;
+	}
+	.mobile-menu-backdrop {
+		display: block;
+		position: fixed;
+		inset: 0;
+		z-index: 9;
+		background: rgb(0 0 0 / 8%);
+		-webkit-backdrop-filter: blur(6px);
+		backdrop-filter: blur(6px);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 180ms ease-out;
+	}
+	.site-header:has(.mobile-menu[data-expanded]) + .mobile-menu-backdrop {
+		opacity: 1;
+		pointer-events: auto;
+		transition-duration: 240ms;
+	}
+	:where(.site-header) .mobile-panel {
+		position: absolute;
+		top: calc(100% + var(--space-sm));
+		left: 0;
+		right: 0;
+		padding: var(--space-md);
+		border: 1px solid var(--color-border);
+		border-radius: var(--space-lg);
+		background: var(--color-surface);
+		box-shadow: 0 12px 32px rgb(0 0 0 / 12%);
+	}
+	:where(.site-header) .mobile-panel ul {
+		flex-direction: column;
+		gap: var(--space-xs);
+	}
+	:where(.site-header) .mobile-panel ul a {
+		padding-inline: var(--space-md);
+	}
+	:where(.site-header) .mobile-separator {
+		margin: var(--space-sm) var(--space-md);
+		border: 0;
+		border-top: 1px solid var(--color-border);
+	}
+	:where(.site-header) .mobile-first-name {
+		padding: var(--space-sm) var(--space-md);
+		overflow-wrap: anywhere;
+	}
+	:where(.site-header) .mobile-socials a {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		padding-inline: var(--space-md);
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:where(.site-header) .menu-line-top,
+	:where(.site-header) .menu-line-bottom,
+	:where(.site-header) .is-enhanced .mobile-panel,
+	.mobile-menu-backdrop {
+		transition: none;
+	}
+}
+
+@media (max-width: 30rem) {
+	:where(.site-header) .menu-label {
+		display: none;
+	}
+}
+
+@supports ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
+	.site-header,
+	:where(.site-header) .mobile-panel {
+		background: color-mix(in srgb, var(--color-surface) 76%, transparent);
+		border-color: color-mix(in srgb, var(--color-text) 14%, transparent);
+		-webkit-backdrop-filter: blur(20px) saturate(1.12);
+		backdrop-filter: blur(20px) saturate(1.12);
+	}
+	:where(.site-header) .mobile-panel {
+		background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+	}
+}

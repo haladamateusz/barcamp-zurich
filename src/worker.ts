@@ -9,7 +9,7 @@ const dashboardTalksPath = /^\/dashboard\/events\/([0-9a-f-]{36})\/talks$/;
 export default {
 	async fetch(request, env, ctx) {
 		const url = new URL(request.url);
-		if (url.hostname === env.DASHBOARD_HOST) return handleSolidDashboard(request, url, env);
+		if (url.hostname === env.DASHBOARD_HOST) return handleSolidDashboard(request, url, env, ctx);
 		if (isDashboardAsset(url.pathname)) return new Response(null, { status: 404 });
 		const upgrade = request.headers.get('Upgrade')?.toLowerCase() === 'websocket';
 		const eventId = upgrade ? dashboardTalksPath.exec(url.pathname)?.[1] : undefined;

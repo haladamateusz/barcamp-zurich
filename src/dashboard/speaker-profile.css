@@ -1,0 +1,94 @@
+.speaker-profile {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--space-md);
+}
+
+.speaker-avatar {
+	border-radius: 0.75rem;
+	background: var(--content-tint);
+	object-fit: cover;
+}
+
+.speaker-avatar--placeholder {
+	object-fit: contain;
+	object-position: center bottom;
+	filter: saturate(0.3);
+}
+
+.speaker-details {
+	display: grid;
+	gap: var(--space-xs);
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.speaker-details h1 {
+	min-block-size: 0;
+	text-wrap: wrap;
+}
+
+.speaker-details p,
+.speaker-talk p {
+	margin: 0;
+	color: var(--color-muted);
+}
+
+.speaker-details a {
+	justify-self: start;
+	font-size: 0.875rem;
+}
+
+.speaker-talks {
+	margin-block-start: var(--space-xl);
+}
+
+.speaker-talks h2 {
+	margin: 0 0 var(--space-md);
+	font-size: 1.25rem;
+}
+
+.speaker-talk {
+	display: grid;
+	align-content: center;
+	gap: var(--space-xs);
+	padding: var(--space-md);
+	border-radius: 0.75rem;
+	background: var(--content-tint);
+	overflow-wrap: anywhere;
+}
+
+.speaker-talk h3 {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 600;
+}
+
+.speaker-talk p {
+	font-size: 0.875rem;
+}
+
+@media (max-width: 40rem) {
+	.speaker-profile {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+
+	.speaker-photo-action {
+		grid-column: 1 / -1;
+		justify-self: center;
+	}
+}
+
+.speaker-talk-list {
+	max-block-size: min(28rem, 60dvh);
+	overflow-y: auto;
+}
+
+.speaker-talk-list ol {
+	display: grid;
+	gap: var(--space-sm);
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}

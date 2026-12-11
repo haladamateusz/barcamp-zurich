@@ -1,4 +1,5 @@
 ---
+import '../dashboard/event-form.css';
 import { eventTitleMaxLength } from '../lib/dashboard-event-form';
 import type { VenueOption } from '../lib/venues';
 import ActionButton from './ActionButton.astro';
@@ -83,48 +84,3 @@ const venuesMessage = !venues
 		</ActionButton>
 	</div>
 </form>
-
-<style>
-	.event-form,
-	.event-form label {
-		display: grid;
-		gap: var(--space-sm);
-	}
-
-	.event-form {
-		gap: var(--space-md);
-		margin-block-start: var(--space-md);
-	}
-
-	.event-form :is(input, select) {
-		min-inline-size: 0;
-		max-inline-size: 100%;
-		min-block-size: 2.75rem;
-		padding: var(--space-sm);
-		border: 1px solid var(--color-border);
-		border-radius: 0.375rem;
-		background: var(--color-surface);
-		color: var(--color-text);
-		font: inherit;
-	}
-
-	.form-error {
-		margin: 0;
-		padding-inline-start: var(--space-sm);
-		border-inline-start: 2px solid currentColor;
-	}
-
-	.form-actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: flex-end;
-		gap: var(--space-md);
-	}
-
-	@media (max-width: 40rem) {
-		.form-actions {
-			justify-content: center;
-		}
-	}
-</style>

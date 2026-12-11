@@ -1,0 +1,20 @@
+.confirmation:not([hidden]) {
+	display: grid;
+	justify-items: center;
+	gap: var(--space-md);
+	text-align: center;
+}
+.confirmation > svg {
+	inline-size: 4.5rem;
+	block-size: 4.5rem;
+	color: var(--color-brand);
+}
+.confirmation > .destructive-icon {
+	color: var(--color-danger);
+}
+.confirmation > p {
+	margin: 0;
+}
+.confirmation .confirmation-action {
+	margin-block-start: var(--space-sm);
+}

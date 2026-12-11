@@ -1,9 +1,10 @@
 ---
+import '../../../dashboard/event-directory.css';
 import ActionButton from '../../../components/ActionButton.astro';
 import DashboardEventForm from '../../../components/DashboardEventForm.astro';
 import EventIcon from '../../../components/EventIcon.astro';
 import DashboardLayout from '../../../layouts/DashboardLayout.astro';
-import { validateEventForm } from '../../../lib/dashboard-event-form';
+import { isEventRequestId, validateEventForm } from '../../../lib/dashboard-event-form';
 import { createDashboardEvent, loadDashboardEvents } from '../../../lib/dashboard-events';
 import { readUrlEncodedForm } from '../../../lib/read-form';
 import { loadVenues } from '../../../lib/venues';
@@ -29,11 +30,9 @@ if (Astro.request.method === 'POST') {
 	if (!creating) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
 	form = await readUrlEncodedForm(Astro.request, 8192);
 	const submittedId = form?.get('request_id');
-	const validId =
-		submittedId &&
-		/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(submittedId);
+	const validId = isEventRequestId(submittedId ?? null);
 	const details = validateEventForm(form, venues ?? []);
-	if (validId) requestId = submittedId;
+	if (validId && submittedId) requestId = submittedId;
 
 	if (!venues?.length) {
 		if (venues) Astro.response.status = 400;
@@ -166,187 +165,3 @@ const timeFormatter = new Intl.DateTimeFormat('en-GB', {
 		</section>
 	)}
 </DashboardLayout>
-
-<style>
-	.page-heading {
-		overflow-wrap: anywhere;
-	}
-
-	.events {
-		--event-card-radius: 0.75rem;
-	}
-
-	.events-header {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-		align-items: center;
-		gap: var(--space-md);
-	}
-
-	.create-event {
-		justify-self: end;
-	}
-
-	.event-switcher {
-		display: inline-flex;
-		gap: var(--space-xs);
-		padding: var(--space-xs);
-		border-radius: var(--event-card-radius);
-		background: var(--color-surface);
-		box-shadow: inset 0 0 0 1px var(--color-border);
-	}
-
-	.event-switcher a {
-		display: grid;
-		min-block-size: 2.75rem;
-		min-inline-size: 3.5rem;
-		place-items: center;
-		padding-inline: var(--space-sm);
-		border-radius: calc(var(--event-card-radius) - var(--space-xs));
-		color: var(--color-muted);
-		font-size: 0.875rem;
-		font-weight: 500;
-		text-decoration: none;
-	}
-
-	.event-switcher a:is(:hover, [aria-current='page']) {
-		background: color-mix(in srgb, var(--color-text) 10%, var(--color-surface));
-		color: var(--color-text);
-	}
-
-	.event-switcher a[aria-current='page'] {
-		font-weight: 600;
-	}
-
-	.events-empty {
-		display: grid;
-		justify-items: center;
-		gap: var(--space-md);
-		padding-block: clamp(var(--space-2xl), 9vw, var(--space-4xl));
-		text-align: center;
-	}
-
-	.events-empty p {
-		margin: 0;
-		font-size: 1.125rem;
-		font-weight: 500;
-	}
-
-	.event-timeline {
-		margin: var(--space-xl) 0 var(--space-md);
-		padding: 0;
-		list-style: none;
-	}
-
-	.event-timeline li {
-		--card-padding: var(--space-md);
-		--rail-color: color-mix(in srgb, var(--color-muted) 55%, var(--color-page));
-
-		position: relative;
-		display: grid;
-		grid-template-columns: clamp(3.75rem, 12vw, 6rem) var(--space-sm) minmax(0, 1fr);
-		column-gap: clamp(var(--space-sm), 3vw, var(--space-lg));
-		overflow-wrap: anywhere;
-	}
-
-	.event-timeline li::before,
-	.event-timeline li::after {
-		position: absolute;
-		grid-area: 1 / 2 / 2 / 3;
-		justify-self: center;
-		content: '';
-	}
-
-	.event-timeline li::before {
-		inset-block: 0;
-		inline-size: 1px;
-		background: repeating-linear-gradient(
-			to bottom,
-			var(--rail-color) 0 var(--space-xs),
-			transparent var(--space-xs) var(--space-sm)
-		);
-	}
-
-	.event-timeline li:last-child::before {
-		mask-image: linear-gradient(to bottom, black, transparent calc(100% - var(--card-padding)));
-	}
-
-	.event-timeline li::after {
-		inset-block-start: 0;
-		inline-size: var(--space-sm);
-		block-size: var(--space-sm);
-		border-radius: 50%;
-		background: var(--color-muted);
-		box-shadow: 0 0 0 3px var(--color-page);
-	}
-
-	.event-date {
-		grid-column: 1;
-		align-self: start;
-		color: var(--color-muted);
-		font-size: 0.8125rem;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.event-date span {
-		display: block;
-		color: var(--color-text);
-		font-size: 0.875rem;
-		font-weight: 600;
-		line-height: 1.25;
-	}
-
-	.event-details {
-		grid-column: 3;
-		display: grid;
-		gap: var(--space-xs);
-		padding: var(--card-padding);
-		border-radius: var(--event-card-radius);
-		background: var(--content-tint);
-		text-decoration: none;
-	}
-
-	.event-details:is(:hover, :focus-visible) h3 {
-		color: var(--color-brand);
-	}
-
-	.event-details:is(:hover, :focus-visible) {
-		background: color-mix(in srgb, var(--color-surface), var(--color-brand) 9%);
-	}
-
-	.event-timeline li:not(:last-child) .event-details {
-		margin-block-end: var(--space-xl);
-	}
-
-	.event-details :is(h3, p) {
-		margin: 0;
-	}
-
-	.event-details h3 {
-		font-size: 1rem;
-		font-weight: 600;
-		line-height: 1.5;
-	}
-
-	.event-details p {
-		color: var(--color-muted);
-		font-size: 0.875rem;
-	}
-
-	.event-location {
-		display: flex;
-		align-items: flex-start;
-		gap: var(--space-xs);
-	}
-
-	@media (max-width: 40rem) {
-		.events-header {
-			grid-template-columns: 1fr;
-		}
-
-		.event-switcher,
-		.create-event {
-			justify-self: center;
-		}
-	}
-</style>

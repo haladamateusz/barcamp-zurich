@@ -1,0 +1,41 @@
+.dashboard-breadcrumbs {
+	inline-size: 100%;
+	margin-block-end: var(--space-md);
+	color: var(--color-muted);
+	font-size: 0.875rem;
+	text-align: start;
+}
+
+:where(.dashboard-breadcrumbs) ol {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-xs) var(--space-sm);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+:where(.dashboard-breadcrumbs) li {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-sm);
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+:where(.dashboard-breadcrumbs) a {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: 1.5rem;
+	text-decoration: none;
+}
+
+:where(.dashboard-breadcrumbs) a:is(:hover, :focus-visible) {
+	color: var(--color-brand);
+}
+
+:where(.dashboard-breadcrumbs) [aria-current] {
+	color: var(--color-text);
+	font-weight: 600;
+}

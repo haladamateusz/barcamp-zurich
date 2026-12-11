@@ -1,4 +1,5 @@
 ---
+import '../dashboard/directory.css';
 import DashboardLayout from '../layouts/DashboardLayout.astro';
 import Confirmation from './Confirmation.astro';
 
@@ -37,25 +38,3 @@ const title = section === 'speakers' ? 'Speakers' : 'Venues';
 		</>
 	)}
 </DashboardLayout>
-
-<style>
-	.directory {
-		margin-block: var(--space-xl) 0;
-	}
-
-	ul.directory {
-		padding-inline-start: var(--space-lg);
-	}
-
-	li {
-		padding: var(--space-sm) var(--space-xs);
-		border-block-end: 1px solid var(--color-border);
-		overflow-wrap: anywhere;
-	}
-
-	li span {
-		display: block;
-		color: var(--color-muted);
-		font-size: 0.875rem;
-	}
-</style>

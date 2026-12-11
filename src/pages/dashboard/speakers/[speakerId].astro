@@ -1,68 +1,30 @@
 ---
-import { env } from 'cloudflare:workers';
+import '../../../dashboard/speaker-profile.css';
+import type { SpeakerProfile, SpeakerTalk } from '../../../dashboard/contracts';
+import { loadDashboardSpeaker } from '../../../lib/dashboard-speakers';
 import ActionButton from '../../../components/ActionButton.astro';
 import Confirmation from '../../../components/Confirmation.astro';
 import TalkList from '../../../components/TalkList.astro';
 import DashboardLayout from '../../../layouts/DashboardLayout.astro';
-import { speakerPhotoEligibility } from '../../../lib/event-talks';
 import {
 	speakerPhotoHref,
-	speakerPhotoPath,
 	speakerPhotoPlaceholder,
 	speakerPhotoUrl,
 	speakerPhotoWidths,
 	speakerPhotoWidthUrl,
 } from '../../../lib/speaker-photos';
-import { zurichDayBounds } from '../../../lib/zurich-day';
 
 export const prerender = false;
 
-interface Speaker {
-	id: string;
-	name: string;
-	company: string | null;
-	social: string | null;
-	photo_url: string | null;
-	photo_version: string | null;
-	photo_allowed: 0 | 1;
-}
-
-interface Talk {
-	title: string;
-	event_title: string;
-}
-
 const { speakerId } = Astro.params;
 const photoResult = Astro.url.searchParams.get('photo');
-let speaker: Speaker | null = null;
-let talks: Talk[] = [];
+let speaker: SpeakerProfile | null = null;
+let talks: SpeakerTalk[] = [];
 let unavailable = false;
-
 try {
-	if (speakerId) {
-		speaker = await env.DB.prepare(
-			`SELECT id, name, company, social, photo_version,
-				CASE WHEN photo_url = ?2 || speakers.id THEN photo_url END AS photo_url,
-				EXISTS (
-					SELECT 1 FROM talks JOIN events ON events.id = talks.event_id
-					WHERE talks.speaker_id = speakers.id AND ${speakerPhotoEligibility}
-				) AS photo_allowed
-			 FROM speakers WHERE id = ?1`,
-		)
-			.bind(speakerId, speakerPhotoPath, ...zurichDayBounds(new Date()))
-			.first<Speaker>();
-	}
-	if (speaker) {
-		const { results } = await env.DB.prepare(
-			`SELECT talks.title, events.title AS event_title
-			 FROM talks JOIN events ON events.id = talks.event_id
-			 WHERE talks.speaker_id = ?
-			 ORDER BY events.starts_at DESC, talks.title COLLATE NOCASE, talks.id`,
-		)
-			.bind(speakerId)
-			.all<Talk>();
-		talks = results;
-	}
+	const profile = speakerId ? await loadDashboardSpeaker(speakerId) : null;
+	speaker = profile?.speaker ?? null;
+	talks = profile?.talks ?? [];
 } catch (error) {
 	console.error('Could not load dashboard speaker', error);
 	unavailable = true;
@@ -154,87 +116,3 @@ const socialHref =
 	const viewport = document.querySelector<HTMLElement>('.speaker-talks [data-talk-list]');
 	if (viewport) mountTalkList(viewport);
 </script>
-
-<style>
-	.speaker-profile {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		align-items: center;
-		gap: var(--space-md);
-	}
-
-	.speaker-avatar {
-		border-radius: 0.75rem;
-		background: var(--content-tint);
-		object-fit: cover;
-	}
-
-	.speaker-avatar--placeholder {
-		object-fit: contain;
-		object-position: center bottom;
-		filter: saturate(0.3);
-	}
-
-	.speaker-details {
-		display: grid;
-		gap: var(--space-xs);
-		min-inline-size: 0;
-		overflow-wrap: anywhere;
-	}
-
-	.speaker-details h1 {
-		min-block-size: 0;
-		text-wrap: wrap;
-	}
-
-	.speaker-details p,
-	.speaker-talk p {
-		margin: 0;
-		color: var(--color-muted);
-	}
-
-	.speaker-details a {
-		justify-self: start;
-		font-size: 0.875rem;
-	}
-
-	.speaker-talks {
-		margin-block-start: var(--space-xl);
-	}
-
-	.speaker-talks h2 {
-		margin: 0 0 var(--space-md);
-		font-size: 1.25rem;
-	}
-
-	.speaker-talk {
-		display: grid;
-		align-content: center;
-		gap: var(--space-xs);
-		padding: var(--space-md);
-		border-radius: 0.75rem;
-		background: var(--content-tint);
-		overflow-wrap: anywhere;
-	}
-
-	.speaker-talk h3 {
-		margin: 0;
-		font-size: 1rem;
-		font-weight: 600;
-	}
-
-	.speaker-talk p {
-		font-size: 0.875rem;
-	}
-
-	@media (max-width: 40rem) {
-		.speaker-profile {
-			grid-template-columns: auto minmax(0, 1fr);
-		}
-
-		.speaker-photo-action {
-			grid-column: 1 / -1;
-			justify-self: center;
-		}
-	}
-</style>

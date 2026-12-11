@@ -1,7 +1,14 @@
 import { parseZurichDateTime } from './zurich-day';
-import type { VenueOption } from './venues';
+import type { VenueOption } from '../dashboard/contracts';
 
 export const eventTitleMaxLength = 200;
+
+export function isEventRequestId(value: string | null): value is string {
+	return (
+		value !== null &&
+		/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
+	);
+}
 
 export interface EventFormValues {
 	title: string;

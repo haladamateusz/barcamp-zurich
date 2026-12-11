@@ -1,0 +1,140 @@
+.talk-card {
+	--talk-card-radius: 1rem;
+	--talk-avatar-inset: var(--space-sm);
+
+	display: grid;
+	grid-template-columns: var(--space-4xl) minmax(0, 1fr) auto;
+	min-block-size: var(--space-4xl);
+	overflow: hidden;
+	border-radius: var(--talk-card-radius);
+	background: color-mix(in srgb, var(--color-surface), var(--color-brand) 9%);
+}
+
+.talk-card:has(.talk-presented [aria-checked='true']) {
+	background: color-mix(in srgb, var(--color-surface), var(--color-brand) 20%);
+}
+
+.talk-avatar {
+	position: relative;
+	margin: var(--talk-avatar-inset);
+	overflow: hidden;
+	border-radius: calc(var(--talk-card-radius) - var(--talk-avatar-inset));
+	background: color-mix(in srgb, var(--color-surface), var(--color-brand) 24%);
+}
+
+.talk-avatar:has(> img[src='/avatar.svg']) {
+	--talk-placeholder-tint: 38%;
+
+	background: color-mix(
+		in srgb,
+		var(--color-surface),
+		var(--color-brand) var(--talk-placeholder-tint)
+	);
+}
+
+.talk-avatar img {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+}
+
+.talk-avatar img[src='/avatar.svg'] {
+	object-fit: contain;
+	object-position: center bottom;
+}
+
+@media (prefers-color-scheme: dark) {
+	.talk-avatar:has(> img[src='/avatar.svg']) {
+		--talk-placeholder-tint: 42%;
+	}
+
+	.talk-avatar img[src='/avatar.svg'] {
+		filter: brightness(1.45);
+	}
+}
+
+.talk-copy {
+	align-self: center;
+	padding-block: var(--space-md);
+	padding-inline: var(--space-md) var(--space-lg);
+	overflow-wrap: anywhere;
+}
+
+.talk-actions {
+	--event-icon-size: 1.25rem;
+
+	display: flex;
+	gap: var(--space-sm);
+}
+
+.talk-controls {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: var(--space-sm) var(--space-md);
+	align-self: center;
+	margin-inline-end: var(--space-md);
+}
+
+.talk-presented button {
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	min-block-size: 2.75rem;
+	padding: 0;
+	border: 0;
+	border-radius: var(--space-xs);
+	background: transparent;
+	color: var(--color-text);
+	font: inherit;
+	font-size: 0.875rem;
+	cursor: pointer;
+}
+
+.talk-consent:not([hidden]) {
+	display: inline-flex;
+	margin-inline-start: var(--space-xs);
+	vertical-align: middle;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.talk-card:not(:hover, :focus-within) :is(.talk-presented, .talk-actions) {
+		opacity: 0;
+		pointer-events: none;
+	}
+}
+
+@media (max-width: 30rem) {
+	.talk-card {
+		grid-template-columns: var(--space-4xl) minmax(0, 1fr);
+	}
+
+	.talk-avatar {
+		grid-row: span 2;
+	}
+
+	.talk-copy {
+		padding-block-end: var(--space-sm);
+	}
+
+	.talk-controls {
+		grid-column: 2;
+		justify-content: center;
+		margin-block-end: var(--space-sm);
+	}
+}
+
+.talk-copy h3 {
+	margin: 0 0 var(--space-xs);
+	font-size: 1rem;
+	font-weight: 600;
+}
+
+.talk-copy p {
+	margin: 0;
+	color: color-mix(in srgb, var(--color-muted), var(--color-text) 25%);
+	font-size: 0.875rem;
+}

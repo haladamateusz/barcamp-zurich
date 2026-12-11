@@ -88,8 +88,11 @@ as separate Access applications so each Worker accepts only its own audience.
 
 ### Solid dashboard preview
 
-The `apps/dashboard` npm workspace contains the Solid event directory and event
-detail preview, including live talk updates on the event day. Its create and manage links open the existing Astro dashboard.
+The `apps/dashboard` npm workspace contains event management and event detail
+pages, including live talk updates on the event day. It can create, edit, remove
+and publish events, change their participation settings, and mark or remove talks.
+The shared navigation, speaker directory, speaker profiles, and venue directory run
+in Solid. Photo upload and removal still open the existing Astro dashboard.
 The root build places the Solid bundle under `dist/client/__dash/` and packages
 both frontends for the same Worker.
 

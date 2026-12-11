@@ -1,10 +1,8 @@
 import { env } from 'cloudflare:workers';
 
-export interface VenueOption {
-	id: string;
-	title: string;
-	address: string;
-}
+import type { VenueOption } from '../dashboard/contracts';
+
+export type { VenueOption } from '../dashboard/contracts';
 
 export const venueAddress = `concat_ws(', ', nullif(venues.street, ''),
 	nullif(trim(concat_ws(' ', venues.zip, venues.city)), ''))`;

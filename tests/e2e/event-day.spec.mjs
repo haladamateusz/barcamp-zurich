@@ -28,7 +28,9 @@ const test = base.extend({
 			},
 			handlers: [
 				http.get(`${issuer}/cdn-cgi/access/certs`, () => HttpResponse.json({ keys: [key] })),
-				http.get(`${issuer}/cdn-cgi/access/get-identity`, () => HttpResponse.json({ email })),
+				http.get(`${issuer}/cdn-cgi/access/get-identity`, () =>
+					HttpResponse.json({ email, name: 'Event Organizer' }),
+				),
 			],
 		});
 	},
@@ -318,9 +320,9 @@ test('serves the authenticated Solid event directory and deep links on the dashb
 	await expect(page).toHaveURL(new URL(`/events/${eventId}`, dash).href);
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'Solid event' })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Manage event' })).toHaveAttribute(
+	await expect(page.getByRole('link', { name: 'Edit event' })).toHaveAttribute(
 		'href',
-		`https://barcamp.zuerich/dashboard/events/${eventId}`,
+		`/events/${eventId}/edit`,
 	);
 
 	const dashboardBundle = await page.locator('script[type="module"][src]').getAttribute('src');
@@ -344,7 +346,8 @@ test('serves the authenticated Solid event directory and deep links on the dashb
 	]);
 	const liveTalk = page.getByRole('listitem').filter({ hasText: 'Live preview talk' });
 	await expect(liveTalk).toBeVisible();
-	await expect(liveTalk.getByText('Presented', { exact: true })).toHaveCount(0);
+	const presented = liveTalk.getByRole('switch', { name: 'Presented' });
+	await expect(presented).not.toBeChecked();
 	const [, changed] = await Promise.all([
 		socket.waitForEvent('framereceived', { predicate: ({ payload }) => payload === 'refresh' }),
 		page.request.post(new URL(`/dashboard${liveEventPath}`, url).href, {
@@ -354,5 +357,205 @@ test('serves the authenticated Solid event directory and deep links on the dashb
 		}),
 	]);
 	expect(changed.status()).toBe(303);
-	await expect(liveTalk.getByText('Presented', { exact: true })).toBeVisible();
+	await expect(presented).toBeChecked();
+
+	await liveTalk.hover();
+	await presented.click();
+	await expect(presented).not.toBeChecked();
+	expect(
+		await db.prepare('SELECT presented FROM talks WHERE id = ?').bind(talkId).first('presented'),
+	).toBe(0);
+
+	for (const voter of ['a', 'b']) {
+		await db
+			.prepare('INSERT INTO votes (poll_id, voter_hash, talk_id) VALUES (?, ?, ?)')
+			.bind(pollId, voter.repeat(64), talkId)
+			.run();
+	}
+	await liveTalk.hover();
+	await liveTalk.getByRole('button', { name: 'Remove talk' }).click();
+	const confirm = page.getByRole('dialog', { name: 'Remove talk' });
+	await expect(confirm).toBeVisible();
+	await confirm.getByRole('button', { name: 'Remove talk' }).click();
+	await expect(liveTalk).toHaveCount(0);
+	expect(
+		await db
+			.prepare('SELECT COUNT(*) AS count FROM votes WHERE talk_id = ?')
+			.bind(talkId)
+			.first('count'),
+	).toBe(0);
+});
+
+test('creates, edits, controls and removes an event from Solid', async ({ page, worker }) => {
+	const { url, db, token } = worker;
+	const dash = new URL(url);
+	dash.hostname = 'localhost';
+	await page.context().setExtraHTTPHeaders({ 'Cf-Access-Jwt-Assertion': token });
+	await skipFonts(page);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto(new URL('/events', dash).href);
+	await page.getByRole('link', { name: 'Create event' }).click();
+	await expect(page.getByRole('heading', { name: 'Create event' })).toBeVisible();
+	await page.getByLabel('Event title').fill('   ');
+	await page
+		.getByLabel('Venue')
+		.selectOption({ label: 'LivingDocs · Tellstrasse 31, 8004 Zürich' });
+	await page.getByLabel('Start date and time').fill('2099-03-01T16:00');
+	await page.getByRole('button', { name: 'Create event' }).click();
+	await expect(page.getByRole('alert')).toHaveText('Enter an event title within the field limit.');
+
+	const created = 'Solid management event';
+	await page.getByLabel('Event title').fill(created);
+	await page.getByRole('button', { name: 'Create event' }).click();
+	await expect(page.getByRole('heading', { name: created })).toBeVisible();
+	const {
+		id,
+		public: visibility,
+		pollId,
+	} = await db
+		.prepare(
+			'SELECT events.id, events.public, polls.id AS pollId FROM events JOIN polls ON polls.event_id = events.id WHERE events.title = ?',
+		)
+		.bind(created)
+		.first();
+	expect(visibility).toBe(0);
+
+	const voting = page.getByRole('switch', { name: 'Voting', exact: true });
+	const wrongOrigin = await page.request.patch(new URL(`/api/events/${id}/settings`, dash).href, {
+		headers: { Origin: url.origin },
+		form: { voting_open: '1' },
+	});
+	expect(wrongOrigin.status()).toBe(403);
+	await expect(voting).not.toBeChecked();
+
+	await page.getByRole('link', { name: 'Edit event' }).click();
+	await expect(page.getByRole('heading', { name: 'Edit event' })).toBeVisible();
+	await expect(page.getByLabel('Venue')).toHaveValue(
+		await db.prepare('SELECT venue_id FROM events WHERE id = ?').bind(id).first('venue_id'),
+	);
+	await expect(page.getByLabel('Start date and time')).toHaveValue('2099-03-01T16:00');
+	await page.getByLabel('Event title').fill('Edited Solid event');
+	await page.getByLabel('Visibility').selectOption({ label: 'Public' });
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByRole('heading', { name: 'Edited Solid event' })).toBeVisible();
+	await voting.click();
+	await expect(voting).toBeChecked();
+	await expect(page.getByRole('link', { name: 'Open voting page' })).toHaveAttribute(
+		'href',
+		`https://barcamp.zuerich/vote/${pollId}`,
+	);
+	const submissions = page.getByRole('switch', { name: 'Talk submissions' });
+	await submissions.click();
+	await expect(submissions).toBeChecked();
+	await page.reload();
+	await expect(voting).toBeChecked();
+	await expect(submissions).toBeChecked();
+
+	await page.getByRole('link', { name: 'Remove event' }).click();
+	await expect(
+		page.locator('strong').getByText('Edited Solid event', { exact: true }),
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Remove event' }).click();
+	await expect(page).toHaveURL(new URL('/events', dash).href);
+	await expect(page.getByRole('link', { name: 'Edited Solid event' })).toHaveCount(0);
+	expect(await db.prepare('SELECT id FROM events WHERE id = ?').bind(id).first()).toBeNull();
+	expect(await db.prepare('SELECT id FROM polls WHERE id = ?').bind(pollId).first()).toBeNull();
+});
+
+test('shares dashboard navigation and breadcrumbs across desktop and mobile', async ({
+	page,
+	worker,
+}) => {
+	const { url, token } = worker;
+	const dash = new URL(url);
+	dash.hostname = 'localhost';
+	const venues = new URL('/venues', dash);
+	await page.context().setExtraHTTPHeaders({ 'Cf-Access-Jwt-Assertion': token });
+	await skipFonts(page);
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto(new URL('/events', dash).href);
+	const nav = page.getByRole('navigation', { name: 'Dashboard navigation' });
+	const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
+	await expect(nav.getByRole('link', { name: 'Events', exact: true })).toHaveAttribute(
+		'aria-current',
+		'page',
+	);
+	await expect(page.getByTitle('Event', { exact: true })).toBeVisible();
+	await expect(nav.getByRole('link', { name: 'Speakers' })).toHaveAttribute('href', '/speakers');
+	await nav.getByRole('link', { name: 'Venues', exact: true }).click();
+	await expect(page).toHaveURL(venues.href);
+	await expect(nav.getByRole('link', { name: 'Venues' })).toHaveAttribute('aria-current', 'page');
+	await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText('Venues');
+	await expect(page.getByText('LivingDocs', { exact: true })).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'Venues' })).toBeVisible();
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	const menu = page.getByLabel('Navigation menu', { exact: true });
+	await expect(nav).toHaveCount(0);
+	await menu.click();
+	await expect(menu).toHaveAttribute('aria-expanded', 'true');
+	await expect(nav.getByRole('link', { name: 'Venues' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(menu).toBeFocused();
+	await expect(menu).toHaveAttribute('aria-expanded', 'false');
+
+	await menu.click();
+	await nav.getByRole('link', { name: 'Events', exact: true }).click();
+	await expect(page).toHaveURL(new URL('/events', dash).href);
+	await expect(menu).toHaveAttribute('aria-expanded', 'false');
+	await page.getByRole('link', { name: 'Create event' }).click();
+	await expect(breadcrumb.getByRole('link', { name: 'Events' })).toHaveAttribute('href', '/events');
+	await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText('Create');
+});
+
+test('loads additional speakers in Solid and opens a profile with its assigned talks', async ({
+	page,
+	worker,
+}) => {
+	const { url, db, token } = worker;
+	const dash = new URL(url);
+	dash.hostname = 'localhost';
+	const eventId = await addUpcomingEvent(db, 'Speaker archive event', '2020-03-01T17:00:00Z');
+	await db.batch(
+		Array.from({ length: 31 }, (_, index) =>
+			db
+				.prepare('INSERT INTO speakers (name) VALUES (?)')
+				.bind(`Speaker ${String(index).padStart(2, '0')}`),
+		),
+	);
+	const speaker = await db
+		.prepare(
+			"INSERT INTO speakers (name, company, social) VALUES ('Zoe Speaker', 'Example Studio', 'https://example.test/zoe') RETURNING id",
+		)
+		.first();
+	await db
+		.prepare(
+			"INSERT INTO talks (event_id, speaker_id, title, allow_photo_publication) VALUES (?, ?, 'A past talk', 1)",
+		)
+		.bind(eventId, speaker.id)
+		.run();
+	await page.context().setExtraHTTPHeaders({ 'Cf-Access-Jwt-Assertion': token });
+	await skipFonts(page);
+	await page.setViewportSize({ width: 390, height: 700 });
+	await page.goto(new URL('/speakers', dash).href);
+	await expect(page.getByRole('heading', { name: 'Speakers', exact: true })).toBeVisible();
+	await expect(page.locator('.speaker-grid li')).toHaveCount(30);
+	await page.getByRole('button', { name: 'Load more speakers' }).scrollIntoViewIfNeeded();
+	await expect(page.locator('.speaker-grid li')).toHaveCount(32);
+	await page.getByRole('link', { name: /Zoe Speaker/ }).click();
+	await expect(page).toHaveURL(new URL(`/speakers/${speaker.id}`, dash).href);
+	await expect(page.getByRole('heading', { name: 'Zoe Speaker' })).toBeVisible();
+	await expect(page.getByText('Example Studio')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'https://example.test/zoe' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Talks assigned to this speaker' })).toContainText(
+		'A past talk',
+	);
+	await expect(page.getByRole('link', { name: 'Change photo' })).toHaveAttribute(
+		'href',
+		`https://barcamp.zuerich/dashboard/speakers/${speaker.id}/edit?from=profile`,
+	);
+	await expect(
+		page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Speakers' }),
+	).toHaveAttribute('href', '/speakers');
 });

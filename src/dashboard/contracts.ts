@@ -23,6 +23,7 @@ export interface EventResponse {
 	event: DashboardEvent;
 	talks: EventTalk[];
 	liveUntil: number | null;
+	canChangeParticipation: boolean;
 	websiteOrigin: string;
 }
 
@@ -37,4 +38,57 @@ export interface EventTalk {
 	speaker_photo_url: string | null;
 	speaker_photo_exists: boolean;
 	speaker_photo_upload_allowed: 0 | 1;
+}
+
+export interface VenueOption {
+	id: string;
+	title: string;
+	address: string;
+}
+
+export interface EventSaved {
+	id: string;
+}
+
+export interface EventRemoved {
+	past: boolean;
+}
+
+export interface DashboardSession {
+	firstName?: string;
+	websiteOrigin: string;
+}
+
+export interface SpeakerSummary {
+	id: string;
+	name: string;
+	talk_count: number;
+	photo_url: string | null;
+	photo_version: string | null;
+}
+
+export interface SpeakerProfile {
+	id: string;
+	name: string;
+	company: string | null;
+	social: string | null;
+	photo_url: string | null;
+	photo_version: string | null;
+	photo_allowed: 0 | 1;
+}
+
+export interface SpeakerTalk {
+	title: string;
+	event_title: string;
+}
+
+export interface SpeakerPage {
+	speakers: SpeakerSummary[];
+	next: { name: string; id: string } | null;
+}
+
+export interface SpeakerProfileResponse {
+	speaker: SpeakerProfile;
+	talks: SpeakerTalk[];
+	websiteOrigin: string;
 }

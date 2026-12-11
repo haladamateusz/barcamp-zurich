@@ -1,0 +1,181 @@
+:where(.events) .page-heading {
+	overflow-wrap: anywhere;
+}
+
+.events {
+	--event-card-radius: 0.75rem;
+}
+
+:where(.events) .events-header {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	align-items: center;
+	gap: var(--space-md);
+}
+
+:where(.events) .create-event {
+	justify-self: end;
+}
+
+:where(.events) .event-switcher {
+	display: inline-flex;
+	gap: var(--space-xs);
+	padding: var(--space-xs);
+	border-radius: var(--event-card-radius);
+	background: var(--color-surface);
+	box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+:where(.events) .event-switcher a {
+	display: grid;
+	min-block-size: 2.75rem;
+	min-inline-size: 3.5rem;
+	place-items: center;
+	padding-inline: var(--space-sm);
+	border-radius: calc(var(--event-card-radius) - var(--space-xs));
+	color: var(--color-muted);
+	font-size: 0.875rem;
+	font-weight: 500;
+	text-decoration: none;
+}
+
+:where(.events) .event-switcher a:is(:hover, [aria-current='page']) {
+	background: color-mix(in srgb, var(--color-text) 10%, var(--color-surface));
+	color: var(--color-text);
+}
+
+:where(.events) .event-switcher a[aria-current='page'] {
+	font-weight: 600;
+}
+
+:where(.events) .events-empty {
+	display: grid;
+	justify-items: center;
+	gap: var(--space-md);
+	padding-block: clamp(var(--space-2xl), 9vw, var(--space-4xl));
+	text-align: center;
+}
+
+:where(.events) .events-empty p {
+	margin: 0;
+	font-size: 1.125rem;
+	font-weight: 500;
+}
+
+:where(.events) .event-timeline {
+	margin: var(--space-xl) 0 var(--space-md);
+	padding: 0;
+	list-style: none;
+}
+
+:where(.events) .event-timeline li {
+	--card-padding: var(--space-md);
+	--rail-color: color-mix(in srgb, var(--color-muted) 55%, var(--color-page));
+
+	position: relative;
+	display: grid;
+	grid-template-columns: clamp(3.75rem, 12vw, 6rem) var(--space-sm) minmax(0, 1fr);
+	column-gap: clamp(var(--space-sm), 3vw, var(--space-lg));
+	overflow-wrap: anywhere;
+}
+
+:where(.events) .event-timeline li::before,
+:where(.events) .event-timeline li::after {
+	position: absolute;
+	grid-area: 1 / 2 / 2 / 3;
+	justify-self: center;
+	content: '';
+}
+
+:where(.events) .event-timeline li::before {
+	inset-block: 0;
+	inline-size: 1px;
+	background: repeating-linear-gradient(
+		to bottom,
+		var(--rail-color) 0 var(--space-xs),
+		transparent var(--space-xs) var(--space-sm)
+	);
+}
+
+:where(.events) .event-timeline li:last-child::before {
+	mask-image: linear-gradient(to bottom, black, transparent calc(100% - var(--card-padding)));
+}
+
+:where(.events) .event-timeline li::after {
+	inset-block-start: 0;
+	inline-size: var(--space-sm);
+	block-size: var(--space-sm);
+	border-radius: 50%;
+	background: var(--color-muted);
+	box-shadow: 0 0 0 3px var(--color-page);
+}
+
+:where(.events) .event-date {
+	grid-column: 1;
+	align-self: start;
+	color: var(--color-muted);
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+
+:where(.events) .event-date span {
+	display: block;
+	color: var(--color-text);
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.25;
+}
+
+:where(.events) .event-details {
+	grid-column: 3;
+	display: grid;
+	gap: var(--space-xs);
+	padding: var(--card-padding);
+	border-radius: var(--event-card-radius);
+	background: var(--content-tint);
+	text-decoration: none;
+}
+
+:where(.events) .event-details:is(:hover, :focus-visible) h3 {
+	color: var(--color-brand);
+}
+
+:where(.events) .event-details:is(:hover, :focus-visible) {
+	background: color-mix(in srgb, var(--color-surface), var(--color-brand) 9%);
+}
+
+:where(.events) .event-timeline li:not(:last-child) .event-details {
+	margin-block-end: var(--space-xl);
+}
+
+:where(.events) .event-details :is(h3, p) {
+	margin: 0;
+}
+
+:where(.events) .event-details h3 {
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.5;
+}
+
+:where(.events) .event-details p {
+	color: var(--color-muted);
+	font-size: 0.875rem;
+}
+
+:where(.events) .event-location {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-xs);
+}
+
+@media (max-width: 40rem) {
+	:where(.events) .events-header {
+		grid-template-columns: 1fr;
+	}
+
+	:where(.events) .event-switcher,
+	:where(.events) .create-event {
+		justify-self: center;
+	}
+}

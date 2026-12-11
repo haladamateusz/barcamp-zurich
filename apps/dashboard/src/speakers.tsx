@@ -1,0 +1,275 @@
+import { A, useParams } from '@solidjs/router';
+import {
+	createEffect,
+	createResource,
+	createSignal,
+	For,
+	Match,
+	onCleanup,
+	Show,
+	Switch,
+} from 'solid-js';
+import type { SpeakerPage, SpeakerProfileResponse } from '../../../src/dashboard/contracts';
+import {
+	speakerPhotoHref,
+	speakerPhotoPlaceholder,
+	speakerPhotoUrl,
+	speakerPhotoWidths,
+	speakerPhotoWidthUrl,
+} from '../../../src/lib/speaker-photos';
+import { errorMessage, request } from './api';
+import { Breadcrumbs } from './layout';
+import '../../../src/dashboard/speaker-directory.css';
+import '../../../src/dashboard/speaker-profile.css';
+
+function SpeakerImage(props: { photo: string | null; avatar?: boolean }) {
+	const size = () => (props.avatar ? 96 : 128);
+	const srcset = () => {
+		const photo = props.photo;
+		return photo
+			? speakerPhotoWidths
+					.map((width) => `${speakerPhotoWidthUrl(photo, width)} ${width}w`)
+					.join(', ')
+			: undefined;
+	};
+	return (
+		<img
+			class={props.avatar ? 'speaker-avatar' : 'speaker-photo'}
+			classList={{
+				'speaker-photo--placeholder': !props.avatar && !props.photo,
+				'speaker-avatar--placeholder': props.avatar && !props.photo,
+			}}
+			src={props.photo ? speakerPhotoWidthUrl(props.photo, 128) : speakerPhotoPlaceholder}
+			srcset={srcset()}
+			sizes={srcset() ? (props.avatar ? '6rem' : 'auto, 9.5rem') : undefined}
+			width={size()}
+			height={size()}
+			alt=""
+			loading={props.avatar ? 'eager' : 'lazy'}
+			decoding="async"
+		/>
+	);
+}
+
+export function Speakers() {
+	const [initial] = createResource(() => request<SpeakerPage>('/api/speakers'));
+	const [appended, setAppended] = createSignal<SpeakerPage['speakers']>([]);
+	const [nextPage, setNextPage] = createSignal<SpeakerPage['next'] | undefined>();
+	const [loading, setLoading] = createSignal(false);
+	const [status, setStatus] = createSignal('');
+	const next = () => {
+		const cursor = nextPage();
+		return cursor === undefined && !initial.error ? initial()?.next : cursor;
+	};
+	const speakers = () => [...(initial()?.speakers ?? []), ...appended()];
+	let more!: HTMLButtonElement;
+	let grid!: HTMLUListElement;
+
+	async function loadMore() {
+		const cursor = next();
+		if (!cursor || loading()) return;
+		const moveFocus = document.activeElement === more;
+		setLoading(true);
+		setStatus('Loading speakers…');
+		try {
+			const params = new URLSearchParams({ afterName: cursor.name, afterId: cursor.id });
+			const page = await request<SpeakerPage>(`/api/speakers?${params}`);
+			const firstNew = speakers().length;
+			setAppended((rows) => [...rows, ...page.speakers]);
+			if (moveFocus && page.speakers.length) {
+				grid.children[firstNew]?.querySelector('a')?.focus();
+			}
+			setNextPage(page.next);
+			setStatus(
+				page.speakers.length
+					? `${page.speakers.length} more ${page.speakers.length === 1 ? 'speaker' : 'speakers'} loaded.`
+					: 'No more speakers.',
+			);
+		} catch (cause) {
+			setStatus(errorMessage(cause, 'Could not load more speakers. Try again.'));
+		} finally {
+			setLoading(false);
+		}
+	}
+
+	createEffect(() => {
+		// Re-observe after appending, but leave a failed request for the maintainer to retry.
+		if (!next() || !more || typeof IntersectionObserver === 'undefined') return;
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				if (entry.isIntersecting && document.activeElement !== more && !loading()) {
+					observer.unobserve(more);
+					void loadMore();
+				}
+			},
+			{ rootMargin: '0px 0px 160px' },
+		);
+		observer.observe(more);
+		onCleanup(() => observer.disconnect());
+	});
+
+	return (
+		<>
+			<Breadcrumbs items={[{ label: 'Speakers' }]} />
+			<section class="speaker-directory" aria-labelledby="speakers-heading">
+				<h1 class="page-heading page-heading--dashboard-section" id="speakers-heading">
+					Speakers
+				</h1>
+				<Switch>
+					<Match when={initial.loading}>
+						<p class="speaker-empty" role="status">
+							Loading speakers…
+						</p>
+					</Match>
+					<Match when={initial.error}>
+						<p class="speaker-empty" role="alert">
+							{errorMessage(initial.error, 'Speakers could not be loaded.')}
+						</p>
+					</Match>
+					<Match when={initial()?.speakers.length === 0}>
+						<p class="speaker-empty">No speakers yet.</p>
+					</Match>
+					<Match when={initial()}>
+						<ul
+							class="speaker-grid"
+							role="list"
+							ref={(element) => {
+								grid = element;
+							}}
+						>
+							<For each={speakers()}>
+								{(speaker) => (
+									<li class="speaker-card">
+										<A class="speaker-card-link" href={`/speakers/${speaker.id}`}>
+											<SpeakerImage
+												photo={
+													speaker.photo_url
+														? speakerPhotoUrl(speaker.photo_url, speaker.photo_version)
+														: null
+												}
+											/>
+											<div class="speaker-info">
+												<h2>{speaker.name}</h2>
+												<p>
+													{speaker.talk_count} {speaker.talk_count === 1 ? 'talk' : 'talks'}
+												</p>
+											</div>
+										</A>
+									</li>
+								)}
+							</For>
+						</ul>
+						<div class="speaker-pagination">
+							<p role="status">{status()}</p>
+							<Show when={next()}>
+								<button
+									type="button"
+									class="dashboard-action dashboard-action--secondary"
+									aria-disabled={loading()}
+									ref={(element) => {
+										more = element;
+									}}
+									onClick={loadMore}
+								>
+									Load more speakers
+								</button>
+							</Show>
+						</div>
+					</Match>
+				</Switch>
+			</section>
+		</>
+	);
+}
+
+export function SpeakerDetails() {
+	const params = useParams();
+	const [profile] = createResource(
+		() => params.speakerId,
+		(id) => request<SpeakerProfileResponse>(`/api/speakers/${encodeURIComponent(id)}`),
+	);
+	return (
+		<Switch>
+			<Match when={profile.loading}>
+				<p role="status">Loading speaker…</p>
+			</Match>
+			<Match when={profile.error}>
+				<p role="alert">{errorMessage(profile.error, 'The speaker could not be loaded.')}</p>
+			</Match>
+			<Match when={profile()}>
+				{(result) => {
+					const speaker = () => result().speaker;
+					const photo = () => {
+						const { photo_allowed, photo_url, photo_version } = speaker();
+						return photo_allowed === 1 && photo_url
+							? speakerPhotoUrl(photo_url, photo_version)
+							: null;
+					};
+					const social = () => {
+						const value = speaker().social;
+						const url = value && URL.parse(value);
+						return url &&
+							['http:', 'https:'].includes(url.protocol) &&
+							!url.username &&
+							!url.password
+							? url.href
+							: null;
+					};
+					return (
+						<>
+							<Breadcrumbs
+								items={[{ label: 'Speakers', href: '/speakers' }, { label: speaker().name }]}
+							/>
+							<header class="speaker-profile">
+								<SpeakerImage photo={photo()} avatar />
+								<div class="speaker-details">
+									<h1 class="page-heading page-heading--dashboard-section">{speaker().name}</h1>
+									<Show when={speaker().company}>{(company) => <p>{company()}</p>}</Show>
+									<Show when={social()}>{(href) => <a href={href()}>{speaker().social}</a>}</Show>
+								</div>
+								<Show when={speaker().photo_allowed === 1}>
+									<a
+										class="dashboard-action speaker-photo-action"
+										href={
+											new URL(
+												speakerPhotoHref(speaker().id, { speakerId: speaker().id }),
+												result().websiteOrigin,
+											).href
+										}
+									>
+										Change photo
+									</a>
+								</Show>
+							</header>
+							<section class="speaker-talks" aria-labelledby="speaker-talks-heading">
+								<h2 id="speaker-talks-heading">Assigned talks</h2>
+								<Show
+									when={result().talks.length}
+									fallback={<p>No talks have been assigned to this speaker yet.</p>}
+								>
+									<div
+										class="speaker-talk-list"
+										role="region"
+										aria-label="Talks assigned to this speaker"
+										tabIndex={0}
+									>
+										<ol role="list">
+											<For each={result().talks}>
+												{(talk) => (
+													<li class="speaker-talk">
+														<h3>{talk.title}</h3>
+														<p>{talk.event_title}</p>
+													</li>
+												)}
+											</For>
+										</ol>
+									</div>
+								</Show>
+							</section>
+						</>
+					);
+				}}
+			</Match>
+		</Switch>
+	);
+}
