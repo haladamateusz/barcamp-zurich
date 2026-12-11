@@ -7,7 +7,11 @@ class DashboardError extends Error {
 	}
 }
 
-export async function request<T>(path: string, method = 'GET', body?: URLSearchParams): Promise<T> {
+export async function request<T>(
+	path: string,
+	method = 'GET',
+	body?: URLSearchParams | FormData,
+): Promise<T> {
 	const response = await fetch(path, { method, body, headers: { Accept: 'application/json' } });
 	if (!response.ok) {
 		const problem = await response.json().catch(() => undefined);

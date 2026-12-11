@@ -1,12 +1,17 @@
 import { env } from 'cloudflare:workers';
+import type { SpeakerForPhoto } from '../dashboard/contracts';
 import { eventTalksChannel, speakerPhotoEligibility } from './event-talks';
 import { readMultipartForm } from './read-form';
-import { speakerPhotoKey, speakerPhotoPath, type SpeakerPhotoSource } from './speaker-photos';
+import {
+	speakerPhotoKey,
+	speakerPhotoPath,
+	speakerPhotoTypes,
+	type SpeakerPhotoSource,
+} from './speaker-photos';
 import { zurichDayBounds } from './zurich-day';
 
 const maxPhotoBytes = 5 * 1024 * 1024;
-const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
-export const speakerPhotoAccept = photoTypes.join(',');
+export { speakerPhotoAccept } from './speaker-photos';
 
 const photoSourceFilter = '(?1 IS NULL OR (talks.event_id = ?1 AND talks.id = ?2))';
 
@@ -30,17 +35,8 @@ export function loadSpeakerForPhoto(speakerId: string, source?: SpeakerPhotoSour
 			speakerId,
 			speakerPhotoPath,
 		)
-		.first<{
-			allow_photo_publication: 0 | 1;
-			id: string;
-			name: string;
-			photo_url: string | null;
-			photo_version: string | null;
-			photo_allowed: 0 | 1;
-		}>();
+		.first<SpeakerForPhoto>();
 }
-
-type SpeakerForPhoto = NonNullable<Awaited<ReturnType<typeof loadSpeakerForPhoto>>>;
 
 export async function broadcastSpeakerPhotoChange(speakerId: string) {
 	try {
@@ -68,7 +64,7 @@ export async function prepareSpeakerPhoto(request: Request) {
 
 	try {
 		const info = await env.IMAGES.info(photo.stream());
-		if (!photoTypes.includes(info.format) || !('width' in info)) {
+		if (!speakerPhotoTypes.includes(info.format) || !('width' in info)) {
 			return { error: 'Choose a JPEG, PNG or WebP image.', status: 422 } as const;
 		}
 		if (info.width * info.height > 24_000_000) {

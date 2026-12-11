@@ -36,8 +36,8 @@ export async function withVotingWorker(use, testInfo, { vars = {}, handlers = []
 		const { url } = await worker.listen();
 		const app = worker.getWorker();
 		await app.applyD1Migrations('DB');
-		const { DB: db } = await app.getEnv();
-		await use({ url, db });
+		const { DB: db, SPEAKER_PHOTOS: speakerPhotos } = await app.getEnv();
+		await use({ url, db, speakerPhotos });
 	} finally {
 		if (testInfo.status !== testInfo.expectedStatus) worker.debug();
 		network.close();

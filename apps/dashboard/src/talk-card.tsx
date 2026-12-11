@@ -1,12 +1,10 @@
+import { A } from '@solidjs/router';
 import { createSignal, Show } from 'solid-js';
 import type { EventTalk } from '../../../src/dashboard/contracts';
 import { eventIconPaths } from '../../../src/lib/event-icons';
-import {
-	speakerPhotoAction,
-	speakerPhotoHref,
-	speakerPhotoSources,
-} from '../../../src/lib/speaker-photos';
+import { speakerPhotoAction, speakerPhotoSources } from '../../../src/lib/speaker-photos';
 import { errorMessage, request } from './api';
+import { photoEditorHref } from './photo-routes';
 import '../../../src/dashboard/switch-track.css';
 import '../../../src/dashboard/talk-card.css';
 
@@ -32,7 +30,6 @@ export function EventIcon(props: { name: keyof typeof eventIconPaths }) {
 export function TalkCard(props: {
 	talk: EventTalk;
 	eventId: string;
-	websiteOrigin: string;
 	onPresented: (presented: 0 | 1) => void;
 	onRemove: () => void;
 }) {
@@ -44,10 +41,7 @@ export function TalkCard(props: {
 	const sources = () => speakerPhotoSources(props.talk.speaker_photo_url);
 	const photoAction = () => speakerPhotoAction(props.talk);
 	const uploadLink = () =>
-		new URL(
-			speakerPhotoHref(props.talk.speaker_id, { eventId: props.eventId, talkId: props.talk.id }),
-			props.websiteOrigin,
-		).href;
+		photoEditorHref(props.talk.speaker_id, { eventId: props.eventId, talkId: props.talk.id });
 
 	async function save(method: 'PATCH' | 'DELETE') {
 		if (busy()) return;
@@ -138,14 +132,14 @@ export function TalkCard(props: {
 								</button>
 							}
 						>
-							<a
+							<A
 								class="talk-icon-button"
 								href={uploadLink()}
 								aria-label={photoAction().label}
 								title={photoAction().label}
 							>
 								<EventIcon name="photo" />
-							</a>
+							</A>
 						</Show>
 						<button
 							class="talk-icon-button talk-icon-button--danger"

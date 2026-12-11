@@ -11,7 +11,6 @@ import {
 } from 'solid-js';
 import type { SpeakerPage, SpeakerProfileResponse } from '../../../src/dashboard/contracts';
 import {
-	speakerPhotoHref,
 	speakerPhotoPlaceholder,
 	speakerPhotoUrl,
 	speakerPhotoWidths,
@@ -19,6 +18,8 @@ import {
 } from '../../../src/lib/speaker-photos';
 import { errorMessage, request } from './api';
 import { Breadcrumbs } from './layout';
+import { photoEditorHref } from './photo-routes';
+import { PhotoResult } from './speaker-photo';
 import '../../../src/dashboard/speaker-directory.css';
 import '../../../src/dashboard/speaker-profile.css';
 
@@ -115,6 +116,7 @@ export function Speakers() {
 				<h1 class="page-heading page-heading--dashboard-section" id="speakers-heading">
 					Speakers
 				</h1>
+				<PhotoResult />
 				<Switch>
 					<Match when={initial.loading}>
 						<p class="speaker-empty" role="status">
@@ -228,19 +230,15 @@ export function SpeakerDetails() {
 									<Show when={social()}>{(href) => <a href={href()}>{speaker().social}</a>}</Show>
 								</div>
 								<Show when={speaker().photo_allowed === 1}>
-									<a
+									<A
 										class="dashboard-action speaker-photo-action"
-										href={
-											new URL(
-												speakerPhotoHref(speaker().id, { speakerId: speaker().id }),
-												result().websiteOrigin,
-											).href
-										}
+										href={photoEditorHref(speaker().id, { speakerId: speaker().id })}
 									>
 										Change photo
-									</a>
+									</A>
 								</Show>
 							</header>
+							<PhotoResult />
 							<section class="speaker-talks" aria-labelledby="speaker-talks-heading">
 								<h2 id="speaker-talks-heading">Assigned talks</h2>
 								<Show

@@ -91,14 +91,17 @@ as separate Access applications so each Worker accepts only its own audience.
 The `apps/dashboard` npm workspace contains event management and event detail
 pages, including live talk updates on the event day. It can create, edit, remove
 and publish events, change their participation settings, and mark or remove talks.
-The shared navigation, speaker directory, speaker profiles, and venue directory run
-in Solid. Photo upload and removal still open the existing Astro dashboard.
+The shared navigation, speaker directory, speaker profiles, venue directory, and
+speaker photo upload and removal run in Solid.
 The root build places the Solid bundle under `dist/client/__dash/` and packages
 both frontends for the same Worker.
 
 For local development, start the Worker with `npm run dev:local -- --background`.
+This applies pending migrations to the local D1 database before Astro starts.
 Then run `npm run dev:dashboard` and open `http://localhost:5173`. Vite forwards
 dashboard API requests to the local Worker, which uses the same local D1 data as Astro.
+If Astro is already running when new migrations arrive, apply them with
+`npm run db:migrate:local`.
 
 For a deployed preview, attach the dashboard hostname to the Worker and protect
 the entire hostname with Cloudflare Access. Set `DASHBOARD_HOST` to that hostname

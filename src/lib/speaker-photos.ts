@@ -1,5 +1,7 @@
 export const speakerPhotoPath = '/dashboard/speaker-photos/';
 export const speakerPhotoPlaceholder = '/avatar.svg';
+export const speakerPhotoTypes = ['image/jpeg', 'image/png', 'image/webp'];
+export const speakerPhotoAccept = speakerPhotoTypes.join(',');
 export const speakerPhotoWidths = [64, 128, 192] as const;
 export const speakerPhotoPermissionDeniedLabel = 'Speaker refused permission to post their photo';
 

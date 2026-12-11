@@ -11,6 +11,7 @@ import { createStore, reconcile } from 'solid-js/store';
 import { EventIcon, TalkCard } from './talk-card';
 import { errorMessage, request } from './api';
 import { EventBreadcrumbs } from './layout';
+import { PhotoResult } from './speaker-photo';
 import { Participation } from './participation';
 import '../../../src/dashboard/event-directory.css';
 
@@ -186,13 +187,13 @@ function Talks(props: { details: EventResponse }) {
 			>
 				Talks
 			</h2>
+			<PhotoResult />
 			<ol class="event-list" role="list">
 				<For each={state.talks} fallback={<li>No talks yet</li>}>
 					{(talk) => (
 						<TalkCard
 							talk={talk}
 							eventId={props.details.event.id}
-							websiteOrigin={props.details.websiteOrigin}
 							onPresented={(presented) =>
 								setState('talks', (item) => item.id === talk.id, 'presented', presented)
 							}

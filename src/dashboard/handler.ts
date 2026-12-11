@@ -18,6 +18,13 @@ import {
 } from '../lib/event-talks';
 import { readUrlEncodedForm } from '../lib/read-form';
 import { serveSpeakerPhoto } from '../lib/serve-speaker-photo';
+import {
+	broadcastSpeakerPhotoChange,
+	loadSpeakerForPhoto,
+	prepareSpeakerPhoto,
+	removeSpeakerPhoto,
+	saveSpeakerPhoto,
+} from '../lib/speaker-photo-upload';
 import { loadVenues } from '../lib/venues';
 import { refreshVoteResults } from '../lib/vote-results';
 import { isTodayInZurich, zurichDayBounds } from '../lib/zurich-day';
@@ -64,6 +71,9 @@ const eventApi = new RegExp(`^/api/events/(${eventIdPattern})(?:/(talks|settings
 
 const talkApi = new RegExp(`^/api/events/(${eventIdPattern})/talks/(${eventIdPattern})$`, 'i');
 const speakerPage = new RegExp(`^/speakers(?:/(${eventIdPattern}))?/?$`, 'i');
+const speakerEditPage = new RegExp(`^/speakers/${eventIdPattern}/edit(?:/remove)?/?$`, 'i');
+const speakerPhotoApi = new RegExp(`^/api/speakers/(${eventIdPattern})/photo$`, 'i');
+const resourceId = new RegExp(`^${eventIdPattern}$`, 'i');
 const photoPage = new RegExp(`^/dashboard/speaker-photos/(${eventIdPattern})$`, 'i');
 
 function jsonError(message: string, status: number) {
@@ -162,6 +172,62 @@ async function removeEvent(request: Request, id: string, context: ExecutionConte
 	return Response.json({ past } satisfies EventRemoved, { headers: dashboardHeaders });
 }
 
+async function handleSpeakerPhoto(
+	request: Request,
+	url: URL,
+	id: string,
+	context: ExecutionContext,
+) {
+	const { method } = request;
+	if (!['GET', 'HEAD', 'PUT', 'DELETE'].includes(method)) {
+		return methodNotAllowed('GET, HEAD, PUT, DELETE');
+	}
+	const eventId = url.searchParams.get('eventId');
+	const talkId = url.searchParams.get('talkId');
+	const source =
+		eventId && talkId && resourceId.test(eventId) && resourceId.test(talkId)
+			? { eventId: eventId.toLowerCase(), talkId: talkId.toLowerCase() }
+			: undefined;
+	if (!source && (eventId !== null || talkId !== null)) {
+		return jsonError('Open the photo from a valid talk link.', 400);
+	}
+
+	const speaker = await loadSpeakerForPhoto(id, source);
+	if (!speaker) return jsonError('Speaker not found.', 404);
+	if (method === 'GET' || method === 'HEAD') {
+		return Response.json(speaker, { headers: dashboardHeaders });
+	}
+
+	if (method === 'PUT') {
+		if (!speaker.photo_allowed)
+			return jsonError('Photo publication is unavailable for this speaker or talk.', 403);
+		const upload = await prepareSpeakerPhoto(request);
+		if (upload.error) return jsonError(upload.error, upload.status);
+		if (!(await saveSpeakerPhoto(speaker, source, upload.image, context))) {
+			return jsonError(
+				'The speaker photo or its availability changed. Review the current photo and try again.',
+				409,
+			);
+		}
+	} else {
+		const fields = await readUrlEncodedForm(request, 256);
+		if (fields?.size !== 1 || !fields.has('confirm'))
+			return jsonError('Confirm removal to continue.', 400);
+		if (
+			!speaker.photo_url ||
+			fields.get('confirm') !== (speaker.photo_version ?? speaker.id) ||
+			!(await removeSpeakerPhoto(speaker))
+		) {
+			return jsonError(
+				'The speaker photo changed. Review the current photo before removing it.',
+				409,
+			);
+		}
+	}
+	context.waitUntil(broadcastSpeakerPhotoChange(speaker.id));
+	return new Response(null, { status: 204, headers: dashboardHeaders });
+}
+
 export function isDashboardAsset(path: string) {
 	return path === dashboardAssetRoot || path.startsWith(dashboardAssetRoot + '/');
 }
@@ -219,6 +285,9 @@ export async function handleSolidDashboard(
 				headers: dashboardHeaders,
 			});
 		}
+		const editPhotoId = speakerPhotoApi.exec(pathname)?.[1];
+		if (editPhotoId)
+			return await handleSpeakerPhoto(request, url, editPhotoId.toLowerCase(), context);
 		const speakerPath = pathname.startsWith('/api/') && speakerPage.exec(pathname.slice(4));
 		if (speakerPath) {
 			if (!readOnly) return methodNotAllowed('GET, HEAD');
@@ -281,7 +350,8 @@ export async function handleSolidDashboard(
 			pathname === '/venues' ||
 			pathname === '/venues/' ||
 			eventPage.test(pathname) ||
-			speakerPage.test(pathname);
+			speakerPage.test(pathname) ||
+			speakerEditPage.test(pathname);
 		if (page || pathname.startsWith(dashboardAssetRoot + '/assets/')) {
 			const assetUrl = new URL(page ? dashboardAssetRoot + '/' : pathname, url);
 			const asset = await env.ASSETS.fetch(new Request(assetUrl, request));

@@ -92,3 +92,12 @@ export interface SpeakerProfileResponse {
 	talks: SpeakerTalk[];
 	websiteOrigin: string;
 }
+
+export interface SpeakerForPhoto {
+	id: string;
+	name: string;
+	photo_url: string | null;
+	photo_version: string | null;
+	allow_photo_publication: 0 | 1;
+	photo_allowed: 0 | 1;
+}

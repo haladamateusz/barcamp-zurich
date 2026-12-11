@@ -553,9 +553,98 @@ test('loads additional speakers in Solid and opens a profile with its assigned t
 	);
 	await expect(page.getByRole('link', { name: 'Change photo' })).toHaveAttribute(
 		'href',
-		`https://barcamp.zuerich/dashboard/speakers/${speaker.id}/edit?from=profile`,
+		`/speakers/${speaker.id}/edit?from=profile`,
 	);
 	await expect(
 		page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Speakers' }),
 	).toHaveAttribute('href', '/speakers');
+});
+
+test('uploads, replaces, and removes a speaker photo in Solid', async ({ page, worker }) => {
+	const { url, db, token, speakerPhotos } = worker;
+	const dash = new URL(url);
+	dash.hostname = 'localhost';
+	const pastEvent = await addUpcomingEvent(db, 'Earlier photo event', '2020-03-01T17:00:00Z');
+	const speaker = await db
+		.prepare("INSERT INTO speakers (name) VALUES ('Solid Photo Speaker') RETURNING id")
+		.first();
+	const talk = await db
+		.prepare(
+			"INSERT INTO talks (event_id, speaker_id, title, allow_photo_publication) VALUES (?, ?, 'Photo talk', 1) RETURNING id",
+		)
+		.bind(pastEvent, speaker.id)
+		.first();
+	const profilePath = `/speakers/${speaker.id}`;
+	const eventPath = `/events/${pastEvent}`;
+	const api = new URL(`/api${profilePath}/photo`, dash);
+	const headers = { 'Cf-Access-Jwt-Assertion': token, Origin: dash.origin };
+	const readPhoto = () =>
+		db
+			.prepare('SELECT photo_url, photo_version FROM speakers WHERE id = ?')
+			.bind(speaker.id)
+			.first();
+	const fixture = new URL('../../public/android-chrome-192x192.png', import.meta.url).pathname;
+
+	expect((await page.request.get(api.href)).status()).toBe(403);
+	await page.context().setExtraHTTPHeaders({ 'Cf-Access-Jwt-Assertion': token });
+	await skipFonts(page);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto(new URL(profilePath, dash).href);
+	await page.getByRole('link', { name: 'Change photo' }).click();
+	await expect(page).toHaveURL(new URL(`${profilePath}/edit?from=profile`, dash).href);
+	const upload = page.getByLabel('Choose photo');
+	await upload.setInputFiles(fixture);
+	await expect(page.getByRole('status')).toHaveText('android-chrome-192x192.png');
+	await expect(page.locator('[data-selected-photo]')).toBeVisible();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page).toHaveURL(new URL(`${profilePath}?photo=saved`, dash).href);
+	await expect(page.getByRole('status')).toHaveText('Speaker photo saved.');
+	const first = await readPhoto();
+	const oldKey = `speakers/${speaker.id}/${first.photo_version}`;
+	expect(await speakerPhotos.head(oldKey)).not.toBeNull();
+	const image = new URL(`${first.photo_url}?v=${first.photo_version}&w=128`, dash);
+	expect((await page.request.get(image.href)).headers()['content-type']).toContain('image/webp');
+
+	await page.getByRole('link', { name: 'Change photo' }).click();
+	await expect(page.locator('[data-current-photo]')).toBeVisible();
+	await upload.setInputFiles(fixture);
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page).toHaveURL(new URL(`${profilePath}?photo=saved`, dash).href);
+	const replacement = await readPhoto();
+	expect(replacement.photo_version).not.toBe(first.photo_version);
+	await expect.poll(() => speakerPhotos.head(oldKey)).toBeNull();
+	const newKey = `speakers/${speaker.id}/${replacement.photo_version}`;
+
+	// A stale confirmation and a cross-origin request must not remove the current version.
+	expect(
+		(
+			await page.request.delete(api.href, { headers, form: { confirm: first.photo_version } })
+		).status(),
+	).toBe(409);
+	expect(
+		(
+			await page.request.delete(api.href, {
+				headers: { ...headers, Origin: url.origin },
+				form: { confirm: replacement.photo_version },
+			})
+		).status(),
+	).toBe(403);
+	expect(await speakerPhotos.head(newKey)).not.toBeNull();
+
+	await db.prepare('UPDATE talks SET allow_photo_publication = 0 WHERE id = ?').bind(talk.id).run();
+	await page.goto(new URL(eventPath, dash).href);
+	const card = page.getByRole('article').filter({ hasText: 'Photo talk' });
+	await card.hover();
+	await card.getByRole('link', { name: 'Manage photo' }).click();
+	await expect(page.getByRole('heading', { name: 'Photo unavailable' })).toBeVisible();
+	await expect(
+		page.getByText('The speaker did not give photo publication consent for this talk.'),
+	).toBeVisible();
+	await page.getByRole('link', { name: 'Remove photo' }).click();
+	await expect(page.getByRole('heading', { name: 'Remove photo' })).toBeVisible();
+	await page.getByRole('button', { name: 'Remove photo' }).click();
+	await expect(page).toHaveURL(new URL(`${eventPath}?photo=removed#talks-heading`, dash).href);
+	await expect(page.getByRole('status')).toHaveText('Speaker photo removed.');
+	expect(await readPhoto()).toEqual({ photo_url: null, photo_version: null });
+	expect(await speakerPhotos.head(newKey)).toBeNull();
 });

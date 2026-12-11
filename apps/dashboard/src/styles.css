@@ -294,3 +294,42 @@ main section > p {
 .dashboard-removal .event-form {
 	margin-block-start: 0;
 }
+
+main:has(> .photo-outcome) {
+	display: grid;
+	grid-template-rows: auto 1fr;
+	min-block-size: 100dvh;
+}
+
+.photo-outcome {
+	align-self: center;
+	margin-block: var(--space-lg);
+}
+
+.photo-outcome strong {
+	overflow-wrap: anywhere;
+}
+
+.photo-confirm-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-md);
+	margin-block-start: var(--space-sm);
+}
+
+.dashboard-action--danger-outline {
+	background: transparent;
+	color: var(--color-danger);
+}
+
+.dashboard-action--danger-outline:is(:hover, :focus-visible) {
+	background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+	color: var(--color-danger);
+}
+
+.photo-form .photo-icon .event-icon {
+	inline-size: var(--event-icon-size);
+	block-size: var(--event-icon-size);
+}
