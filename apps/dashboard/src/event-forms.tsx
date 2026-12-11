@@ -1,5 +1,14 @@
 import { A, useNavigate, useParams } from '@solidjs/router';
-import { createResource, createSignal, For, Match, Show, Switch } from 'solid-js';
+import {
+	createEffect,
+	createResource,
+	createSignal,
+	For,
+	Match,
+	onCleanup,
+	Show,
+	Switch,
+} from 'solid-js';
 import type {
 	DashboardEvent,
 	EventRemoved,
@@ -17,9 +26,16 @@ import '../../../src/styles/confirmation.css';
 function EventForm(props: { event?: DashboardEvent }) {
 	const navigate = useNavigate();
 	const [venues] = createResource(() => request<VenueOption[]>('/api/venues'));
+	const [loadingDots, setLoadingDots] = createSignal(0);
 	const [pending, setPending] = createSignal(false);
 	const [error, setError] = createSignal('');
 	const requestId = crypto.randomUUID();
+
+	createEffect(() => {
+		if (!venues.loading || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const timer = window.setInterval(() => setLoadingDots((dots) => (dots + 1) % 4), 350);
+		onCleanup(() => window.clearInterval(timer));
+	});
 
 	async function save(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		event.preventDefault();
@@ -69,10 +85,11 @@ function EventForm(props: { event?: DashboardEvent }) {
 					<select
 						name="venue_id"
 						required
+						aria-busy={venues.loading}
 						disabled={venues.loading || !!venues.error || !venues()?.length}
 					>
-						<option value="" disabled selected={!props.event?.venue_id}>
-							Select a venue
+						<option value="" disabled selected={venues.loading || !props.event?.venue_id}>
+							{venues.loading ? `Loading venues${'.'.repeat(loadingDots())}` : 'Select a venue'}
 						</option>
 						<For each={venues.error ? [] : venues()}>
 							{(venue) => (
@@ -84,15 +101,12 @@ function EventForm(props: { event?: DashboardEvent }) {
 					</select>
 				</label>
 				<Switch>
-					<Match when={venues.loading}>
-						<p role="status">Loading venues…</p>
-					</Match>
 					<Match when={venues.error}>
 						<p class="form-error" role="alert">
 							Venues could not be loaded.
 						</p>
 					</Match>
-					<Match when={!venues()?.length}>
+					<Match when={!venues.loading && !venues()?.length}>
 						<p role="status">Add a venue before saving an event.</p>
 					</Match>
 				</Switch>

@@ -403,12 +403,31 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 	await skipFonts(page);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto(new URL('/events', dash).href);
+	const venuesReady = Promise.withResolvers();
+	await page.route(
+		'**/api/venues',
+		async (route) => {
+			await venuesReady.promise;
+			await route.continue();
+		},
+		{ times: 1 },
+	);
 	await page.getByRole('link', { name: 'Create event' }).click();
 	await expect(page.getByRole('heading', { name: 'Create event' })).toBeVisible();
+	const venue = page.getByRole('combobox', { name: 'Venue', exact: true });
+	const placeholder = venue.locator('option[value=""]');
+	try {
+		await expect(venue).toBeDisabled();
+		for (const dots of ['', '.', '..', '...', '']) {
+			await expect(placeholder).toHaveText(`Loading venues${dots}`);
+		}
+	} finally {
+		venuesReady.resolve();
+	}
+	await expect(venue).toBeEnabled();
+	await expect(placeholder).toHaveText('Select a venue');
 	await page.getByLabel('Event title').fill('   ');
-	await page
-		.getByLabel('Venue')
-		.selectOption({ label: 'LivingDocs · Tellstrasse 31, 8004 Zürich' });
+	await venue.selectOption({ label: 'LivingDocs · Tellstrasse 31, 8004 Zürich' });
 	await page.getByLabel('Start date and time').fill('2099-03-01T16:00');
 	await page.getByRole('button', { name: 'Create event' }).click();
 	await expect(page.getByRole('alert')).toHaveText('Enter an event title within the field limit.');
