@@ -1,44 +1,16 @@
 import astro from '@astrojs/cloudflare/entrypoints/server';
-import { authenticateDashboard } from './lib/dashboard-auth';
-import { loadDashboardEvent } from './lib/dashboard-events';
-import { eventTalksChannel } from './lib/event-talks';
+import { connectEventTalks, handleSolidDashboard, isDashboardAsset } from './dashboard/handler';
 import { readPollId } from './lib/talk-voting';
 import { loadVoteResults } from './lib/vote-results';
-import { isTodayInZurich } from './lib/zurich-day';
 
 export { VoteResults } from './lib/vote-results-object';
 
 const dashboardTalksPath = /^\/dashboard\/events\/([0-9a-f-]{36})\/talks$/;
-const dashboardHeaders = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' };
-
-async function connectEventTalks(request: Request, url: URL, eventId: string) {
-	if (request.method !== 'GET') {
-		return new Response(null, { status: 405, headers: { ...dashboardHeaders, Allow: 'GET' } });
-	}
-	if (
-		request.headers.get('Origin') !== url.origin ||
-		!(await authenticateDashboard(request, url.hostname))
-	) {
-		return new Response(null, { status: 403, headers: dashboardHeaders });
-	}
-
-	try {
-		const event = await loadDashboardEvent(eventId);
-		if (!event || !isTodayInZurich(event.starts_at)) {
-			return new Response(null, { status: 404, headers: dashboardHeaders });
-		}
-		return await eventTalksChannel(event.id).fetch(
-			new Request(new URL('/event-talks', url), request),
-		);
-	} catch (error) {
-		console.error('Could not connect to live event talks', error);
-		return new Response(null, { status: 503, headers: dashboardHeaders });
-	}
-}
-
 export default {
 	async fetch(request, env, ctx) {
 		const url = new URL(request.url);
+		if (url.hostname === env.DASHBOARD_HOST) return handleSolidDashboard(request, url, env);
+		if (isDashboardAsset(url.pathname)) return new Response(null, { status: 404 });
 		const upgrade = request.headers.get('Upgrade')?.toLowerCase() === 'websocket';
 		const eventId = upgrade ? dashboardTalksPath.exec(url.pathname)?.[1] : undefined;
 		if (eventId) return connectEventTalks(request, url, eventId);

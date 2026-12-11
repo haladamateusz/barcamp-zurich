@@ -8,17 +8,18 @@
   "scripts": {
     "dev": "astro dev",
     "dev:local": "CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=wrangler.local.jsonc astro dev",
-    "build": "astro build",
-    "check": "npm run generate-types && astro check",
+    "build": "astro build && npm run build --workspace apps/dashboard",
+    "check": "npm run generate-types && astro check && npm run check --workspace apps/dashboard",
     "lint": "eslint . --max-warnings 0",
-    "format": "prettier --write src scripts tests '*.mjs'",
-    "format:check": "prettier --check src scripts tests '*.mjs'",
+    "format": "prettier --write src apps/dashboard scripts tests '*.mjs'",
+    "format:check": "prettier --check src apps/dashboard scripts tests '*.mjs'",
     "test:e2e": "npm run build && playwright test",
     "preview": "astro preview",
     "astro": "astro",
     "seed-local": "node scripts/seed-local.mjs",
     "purge-local": "node scripts/purge-local.mjs",
-    "generate-types": "wrangler types"
+    "generate-types": "wrangler types",
+    "dev:dashboard": "npm run dev --workspace apps/dashboard"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.9",
@@ -42,5 +43,9 @@
     "prettier-plugin-astro": "^1.1.2",
     "typescript": "~6.0.0",
     "typescript-eslint": "^8.75.0"
-  }
+  },
+  "private": true,
+  "workspaces": [
+    "apps/dashboard"
+  ]
 }

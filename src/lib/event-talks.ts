@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import type { EventTalk } from '../dashboard/contracts';
 import { speakerPhotoPath, speakerPhotoUrl } from './speaker-photos';
 import { zurichDayBounds } from './zurich-day';
 
@@ -7,19 +8,6 @@ export function eventTalksChannel(eventId: string) {
 }
 
 const talkTitleOrder = new Intl.Collator('en', { sensitivity: 'base' });
-
-export interface EventTalk {
-	id: string;
-	title: string;
-	speaker_id: string;
-	speaker_name: string;
-	presented: 0 | 1;
-	allow_talk_publication: 0 | 1;
-	allow_photo_publication: 0 | 1;
-	speaker_photo_url: string | null;
-	speaker_photo_exists: boolean;
-	speaker_photo_upload_allowed: 0 | 1;
-}
 
 // Parameters 3 and 4 are the start and end of today's Zürich calendar day.
 export const speakerPhotoEligibility = `talks.allow_photo_publication = 1 AND (

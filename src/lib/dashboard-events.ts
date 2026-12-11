@@ -1,22 +1,7 @@
 import { env } from 'cloudflare:workers';
+import type { DashboardEvent, EventSummary } from '../dashboard/contracts';
 import type { EventFormValues } from './dashboard-event-form';
 import { venueAddress } from './venues';
-
-interface EventSummary {
-	id: string;
-	title: string;
-	starts_at: number;
-	venue: string;
-	address: string;
-	public: number;
-}
-
-export interface DashboardEvent extends EventSummary {
-	venue_id: string;
-	talk_submissions_open: number;
-	poll_id: string | null;
-	voting_open: number | null;
-}
 
 const switchUpdates = {
 	talk_submissions_open:

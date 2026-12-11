@@ -21,7 +21,11 @@ const test = base.extend({
 			.sign(privateKey);
 
 		await withVotingWorker((worker) => use({ ...worker, token }), testInfo, {
-			vars: { DASHBOARD_ACCESS_TEAM_DOMAIN: team, DASHBOARD_ACCESS_AUD: audience },
+			vars: {
+				DASHBOARD_ACCESS_TEAM_DOMAIN: team,
+				DASHBOARD_ACCESS_AUD: audience,
+				DASHBOARD_HOST: 'localhost',
+			},
 			handlers: [
 				http.get(`${issuer}/cdn-cgi/access/certs`, () => HttpResponse.json({ keys: [key] })),
 				http.get(`${issuer}/cdn-cgi/access/get-identity`, () => HttpResponse.json({ email })),
@@ -51,10 +55,12 @@ async function addUpcomingEvent(db, title, startsAt) {
 			"INSERT INTO venues (title, street, city) VALUES ('Event Hall', 'Teststrasse 10', 'Zürich') RETURNING id",
 		)
 		.first();
-	await db
-		.prepare('INSERT INTO events (title, starts_at, venue_id, public) VALUES (?, ?, ?, 1)')
+	return db
+		.prepare(
+			'INSERT INTO events (title, starts_at, venue_id, public) VALUES (?, ?, ?, 1) RETURNING id',
+		)
 		.bind(title, Date.parse(startsAt) / 1000, venue.id)
-		.run();
+		.first('id');
 }
 
 async function setVisibility(organizer, visibility) {
@@ -282,4 +288,71 @@ test('unpublishing an open event hides its saved vote and results links', async 
 	await page.goto(url.href);
 	await expect(page.getByRole('heading', { name: 'Following Barcamp' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Test Barcamp' })).toHaveCount(0);
+});
+
+test('serves the authenticated Solid event directory and deep links on the dashboard host', async ({
+	page,
+	worker,
+}) => {
+	const { url, db, token } = worker;
+	const eventId = await addUpcomingEvent(db, 'Solid event', '2099-03-01T17:00:00Z');
+	await addUpcomingEvent(db, 'Past Solid event', '2020-03-01T17:00:00Z');
+	const dash = new URL(url);
+	dash.hostname = 'localhost';
+	const events = new URL('/events', dash);
+	const api = new URL('/api/events', dash);
+	const denied = await page.request.get(events.href);
+	expect(denied.status()).toBe(403);
+	expect((await page.request.get(api.href)).status()).toBe(403);
+
+	await page.context().setExtraHTTPHeaders({ 'Cf-Access-Jwt-Assertion': token });
+	await skipFonts(page);
+	const response = await page.goto(events.href);
+	expect(response.status()).toBe(200);
+	expect(response.headers()['cache-control']).toBe('private, no-store');
+	await expect(page.getByRole('link', { name: 'Solid event', exact: true })).toBeVisible();
+	await page.getByRole('link', { name: 'Past', exact: true }).click();
+	await expect(page.getByRole('link', { name: 'Past Solid event' })).toBeVisible();
+	await page.getByRole('link', { name: 'Upcoming', exact: true }).click();
+	await page.getByRole('link', { name: 'Solid event', exact: true }).click();
+	await expect(page).toHaveURL(new URL(`/events/${eventId}`, dash).href);
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'Solid event' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Manage event' })).toHaveAttribute(
+		'href',
+		`https://barcamp.zuerich/dashboard/events/${eventId}`,
+	);
+
+	const dashboardBundle = await page.locator('script[type="module"][src]').getAttribute('src');
+	expect((await page.request.get(new URL(dashboardBundle, url).href)).status()).toBe(404);
+	expect((await page.request.get(new URL('/api/events', url).href)).status()).toBe(404);
+	expect((await page.request.get(url.href)).status()).toBe(200);
+
+	const { id: pollId } = await openPoll(db);
+	const [talkId] = await addPollTalks(db, pollId, 'Live preview talk');
+	const liveEventId = await db
+		.prepare('SELECT event_id FROM polls WHERE id = ?')
+		.bind(pollId)
+		.first('event_id');
+	const liveEventPath = `/events/${liveEventId}`;
+	const [socket] = await Promise.all([
+		page.waitForEvent(
+			'websocket',
+			(connection) => new URL(connection.url()).pathname === `/api${liveEventPath}/talks`,
+		),
+		page.goto(new URL(liveEventPath, dash).href),
+	]);
+	const liveTalk = page.getByRole('listitem').filter({ hasText: 'Live preview talk' });
+	await expect(liveTalk).toBeVisible();
+	await expect(liveTalk.getByText('Presented', { exact: true })).toHaveCount(0);
+	const [, changed] = await Promise.all([
+		socket.waitForEvent('framereceived', { predicate: ({ payload }) => payload === 'refresh' }),
+		page.request.post(new URL(`/dashboard${liveEventPath}`, url).href, {
+			headers: { Origin: url.origin, 'Cf-Access-Jwt-Assertion': token },
+			form: { talk_id: talkId, presented: '1' },
+			maxRedirects: 0,
+		}),
+	]);
+	expect(changed.status()).toBe(303);
+	await expect(liveTalk.getByText('Presented', { exact: true })).toBeVisible();
 });

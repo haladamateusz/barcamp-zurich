@@ -6,7 +6,8 @@
 	"main": "./src/worker.ts",
 	"assets": {
 		"directory": "./dist/client",
-		"binding": "ASSETS"
+		"binding": "ASSETS",
+		"run_worker_first": ["/__dash", "/__dash/*"]
 	},
 	"observability": {
 		"enabled": true
@@ -34,6 +35,8 @@
 		{ "tag": "v1", "new_sqlite_classes": ["VoteResults"] }
 	],
 	"vars": {
+		"DASHBOARD_HOST": "dash.localhost",
+		"DASHBOARD_WEBSITE_ORIGIN": "http://localhost:4321",
 		"DASHBOARD_LOCAL_AUTH": "true",
 		"TURNSTILE_SITE_KEY": "0x4AAAAAAGY5eNGucpesTWng",
 		"TURNSTILE_HOSTNAME": "barcamp-zurich.haladamateusz.workers.dev,barcamp.zuerich"

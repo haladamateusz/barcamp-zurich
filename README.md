@@ -86,6 +86,24 @@ If you deploy a staging Worker, configure the same two bindings there with the
 staging Access application's audience. Keep the production dashboard and staging
 as separate Access applications so each Worker accepts only its own audience.
 
+### Solid dashboard preview
+
+The `apps/dashboard` npm workspace contains the Solid event directory and event
+detail preview, including live talk updates on the event day. Its create and manage links open the existing Astro dashboard.
+The root build places the Solid bundle under `dist/client/__dash/` and packages
+both frontends for the same Worker.
+
+For local development, start the Worker with `npm run dev:local -- --background`.
+Then run `npm run dev:dashboard` and open `http://localhost:5173`. Vite forwards
+dashboard API requests to the local Worker, which uses the same local D1 data as Astro.
+
+For a deployed preview, attach the dashboard hostname to the Worker and protect
+the entire hostname with Cloudflare Access. Set `DASHBOARD_HOST` to that hostname
+and `DASHBOARD_WEBSITE_ORIGIN` to the website origin for the preview environment.
+The Worker validates the dashboard Access audience before serving pages, assets,
+or API responses. When both dashboard hostnames operate together, they can use the
+same Access application and audience if the same maintainers have access.
+
 ### Local setup
 
 1. Use the Node version in `.node-version` and install dependencies with `npm ci`.

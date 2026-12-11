@@ -41,7 +41,7 @@ export async function authenticateDashboard(
 	if (
 		import.meta.env.DEV &&
 		DASHBOARD_LOCAL_AUTH === 'true' &&
-		['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+		['localhost', '127.0.0.1', '[::1]', 'dash.localhost'].includes(hostname)
 	) {
 		return { email: 'maintainer@example.test', loadDisplayName: async () => 'Local maintainer' };
 	}
