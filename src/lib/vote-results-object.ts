@@ -3,7 +3,7 @@ import { loadVoteResults } from './vote-results';
 
 export class VoteResults extends DurableObject<Env> {
 	private nextRead = 0;
-	private lastBroadcast = { read: 0, message: '' };
+	private lastBroadcast = { read: 0, message: null as string | null };
 
 	async fetch(request: Request): Promise<Response> {
 		if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
@@ -16,24 +16,23 @@ export class VoteResults extends DurableObject<Env> {
 		if (!pollId) return new Response(null, { status: 400 });
 		const previousBroadcast = this.lastBroadcast.read;
 		const results = await loadVoteResults(this.env.DB, pollId);
-		if (!results) return new Response(null, { status: 404 });
-
 		// A broadcast may have completed during the initial D1 read.
-		return this.upgrade(
+		const message =
 			this.lastBroadcast.read > previousBroadcast
 				? this.lastBroadcast.message
-				: JSON.stringify(results),
-		);
+				: results && JSON.stringify(results);
+		return message === null ? new Response(null, { status: 404 }) : this.upgrade(message);
 	}
 
 	async broadcast(pollId: string): Promise<void> {
 		const read = ++this.nextRead;
 		const results = await loadVoteResults(this.env.DB, pollId);
-		if (!results || read < this.lastBroadcast.read) return;
+		if (read < this.lastBroadcast.read) return;
 
-		const message = JSON.stringify(results);
+		const message = results && JSON.stringify(results);
 		this.lastBroadcast = { read, message };
-		this.send(message);
+		if (message !== null) this.send(message);
+		else for (const socket of this.ctx.getWebSockets()) socket.close(4004, 'Poll unavailable');
 	}
 
 	broadcastTalks(): void {

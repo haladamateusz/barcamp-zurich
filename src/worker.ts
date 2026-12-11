@@ -42,6 +42,22 @@ export default {
 		const upgrade = request.headers.get('Upgrade')?.toLowerCase() === 'websocket';
 		const eventId = upgrade ? dashboardTalksPath.exec(url.pathname)?.[1] : undefined;
 		if (eventId) return connectEventTalks(request, url, eventId);
+		const legacyVote = url.pathname === '/vote' || url.pathname === '/vote/';
+		const legacyResults = url.pathname === '/vote/results' || url.pathname === '/vote/results/';
+		if (legacyVote || legacyResults) {
+			const headers = { 'Cache-Control': 'no-store' };
+			const pollId = readPollId(url.searchParams);
+			if (!pollId) {
+				return new Response('Open a poll link to continue.', {
+					status: pollId === null ? 404 : 400,
+					headers,
+				});
+			}
+			return new Response(null, {
+				status: 307,
+				headers: { ...headers, Location: `/vote/${pollId}${legacyResults ? '/results' : ''}` },
+			});
+		}
 		if (url.pathname !== '/vote/results/live') return astro.fetch(request, env, ctx);
 
 		const headers = { 'Cache-Control': 'no-store' };

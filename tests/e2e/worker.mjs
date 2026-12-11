@@ -78,10 +78,6 @@ export async function addPollTalks(db, pollId, ...titles) {
 }
 
 export async function openPoll(db, startsAt = new Date()) {
-	const day = new Intl.DateTimeFormat('en-CA', {
-		timeZone: 'Europe/Zurich',
-		dateStyle: 'short',
-	}).format(startsAt);
 	const venue = await db
 		.prepare(
 			"INSERT INTO venues (title, street) VALUES ('Test venue', 'Test address') RETURNING id",
@@ -100,9 +96,9 @@ export async function openPoll(db, startsAt = new Date()) {
 	return db
 		.prepare(
 			`
-		INSERT INTO polls (day, event_id, voting_open) VALUES (?, ?, 1) RETURNING id
+		INSERT INTO polls (event_id, voting_open) VALUES (?, 1) RETURNING id
 	`,
 		)
-		.bind(day, event.id)
+		.bind(event.id)
 		.first();
 }

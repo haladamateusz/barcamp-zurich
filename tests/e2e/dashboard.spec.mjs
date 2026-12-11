@@ -222,7 +222,7 @@ test('the built dashboard protects event views and lets maintainers manage event
 			.bind(pastVenueId)
 			.first();
 		await db
-			.prepare("INSERT INTO polls (day, event_id, voting_open) VALUES ('2023-08-01', ?, 1)")
+			.prepare('INSERT INTO polls (event_id, voting_open) VALUES (?, 1)')
 			.bind(pastEventId)
 			.run();
 		await db.prepare("INSERT INTO speakers (name) VALUES ('Alex Example'), ('Test Speaker')").run();
@@ -845,10 +845,10 @@ test('the built dashboard protects event views and lets maintainers manage event
 			venue_id: futureVenueId,
 		});
 		const poll = await db
-			.prepare('SELECT id, day, voting_open FROM polls WHERE event_id = ?')
+			.prepare('SELECT id, voting_open FROM polls WHERE event_id = ?')
 			.bind(draft.id)
 			.first();
-		expect(poll).toMatchObject({ day: '2099-01-15', voting_open: 0 });
+		expect(poll).toMatchObject({ voting_open: 0 });
 
 		const postDraft = (request_id, title, venue_id = futureVenueId) =>
 			page.request.post(new URL('/dashboard/events?create=1', url).href, {
@@ -865,13 +865,18 @@ test('the built dashboard protects event views and lets maintainers manage event
 		const invalidVenue = await postDraft(crypto.randomUUID(), 'Invalid venue', crypto.randomUUID());
 		expect(invalidVenue.status()).toBe(400);
 		expect(await invalidVenue.text()).toContain('Select an available venue.');
-		const conflictId = crypto.randomUUID();
-		const conflict = await postDraft(conflictId, 'Same-day Barcamp');
-		expect(conflict.status()).toBe(409);
-		expect(await conflict.text()).toContain('A poll already exists for this date.');
-		expect(
-			await db.prepare('SELECT id FROM events WHERE id = ?').bind(conflictId).first(),
-		).toBeNull();
+		const sameDayId = crypto.randomUUID();
+		expect((await postDraft(sameDayId, 'Same-day Barcamp')).status()).toBe(303);
+		const sameDayPoll = await db
+			.prepare('SELECT id FROM polls WHERE event_id = ?')
+			.bind(sameDayId)
+			.first();
+		expect(sameDayPoll.id).not.toBe(poll.id);
+		// Keep the directory layout assertions below focused on the original fixtures.
+		await db.batch([
+			db.prepare('DELETE FROM polls WHERE event_id = ?').bind(sameDayId),
+			db.prepare('DELETE FROM events WHERE id = ?').bind(sameDayId),
+		]);
 		const publicEventId = crypto.randomUUID();
 		const publicEvent = await page.request.post(new URL('/dashboard/events?create=1', url).href, {
 			headers: { 'Cf-Access-Jwt-Assertion': valid, Origin: url.origin },
@@ -982,7 +987,7 @@ test('the built dashboard protects event views and lets maintainers manage event
 		await expect(publicVisibility).toBeVisible();
 		await expect(submissions).toBeChecked();
 		expect(await (await fetch(url)).text()).toContain('https://maps.google.com/?q=Future+Hall');
-		const votePage = new URL(`/vote?poll=${poll.id}`, url);
+		const votePage = new URL(`/vote/${poll.id}`, url);
 		await voting.press('Space');
 		await expect(voting).toBeChecked();
 		expect(await (await fetch(votePage)).text()).toContain('There are no talks to vote for yet.');
@@ -1045,7 +1050,7 @@ test('the built dashboard protects event views and lets maintainers manage event
 		await expect(talks.getByText('Live Speaker')).toBeVisible();
 		await expect(talks.getByText('No talks have been assigned to this event yet.')).toBeHidden();
 		await expect(votingResults).toBeVisible();
-		await expect(votingResults).toHaveAttribute('href', `/vote/results?poll=${poll.id}`);
+		await expect(votingResults).toHaveAttribute('href', `/vote/${poll.id}/results`);
 		await test.step('Refresh the presented switch on the live event', async () => {
 			const [{ id: talkId }] = await (await requestDashboard(valid, liveTalksPath)).json();
 			const card = talks.getByRole('article').filter({ hasText: talkTitle });
@@ -1249,24 +1254,13 @@ test('the built dashboard protects event views and lets maintainers manage event
 			await page.getByLabel('Event title').fill('Rescheduled Barcamp');
 			await page.getByLabel('Start date and time').fill('2023-08-01T19:00');
 			await page.getByRole('button', { name: 'Save changes' }).click();
-			await expect(page.getByRole('alert')).toContainText('A poll already exists for this date.');
-			await expect(venue).toHaveValue(pastVenueId);
-			await expect(editVisibility).toHaveValue('0');
-			expect(
-				await db.prepare('SELECT title, public FROM events WHERE id = ?').bind(draft.id).first(),
-			).toEqual({ title: 'Future Barcamp', public: 1 });
-			await page.getByLabel('Start date and time').fill('2099-02-20T19:00');
-			await page.getByRole('button', { name: 'Save changes' }).click();
 			await expect(page).toHaveURL(new URL(draftPath, url).href);
 			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rescheduled Barcamp');
 			await expect(draftVisibility).toBeVisible();
-			await expect(details.locator('time')).toHaveText(/20 February 2099.*19:00/);
+			await expect(details.locator('time')).toHaveText(/1 August 2023.*19:00/);
 			expect(
 				await db.prepare('SELECT venue_id FROM events WHERE id = ?').bind(draft.id).first(),
 			).toEqual({ venue_id: pastVenueId });
-			expect(await db.prepare('SELECT day FROM polls WHERE id = ?').bind(poll.id).first()).toEqual({
-				day: '2099-02-20',
-			});
 
 			const talk = await db
 				.prepare('SELECT id FROM talks WHERE event_id = ?')
@@ -1279,8 +1273,14 @@ test('the built dashboard protects event views and lets maintainers manage event
 			await editEvent.click();
 			await page.getByLabel('Start date and time').fill('2099-02-21T19:00');
 			await page.getByRole('button', { name: 'Save changes' }).click();
-			await expect(page.getByRole('alert')).toContainText('This event has recorded votes.');
-			await page.getByRole('link', { name: 'Cancel' }).click();
+			await expect(page).toHaveURL(new URL(draftPath, url).href);
+			await expect(details.locator('time')).toHaveText(/21 February 2099.*19:00/);
+			expect(
+				await db.prepare('SELECT id FROM polls WHERE event_id = ?').bind(draft.id).first(),
+			).toEqual({ id: poll.id });
+			expect(
+				await db.prepare('SELECT talk_id FROM votes WHERE poll_id = ?').bind(poll.id).first(),
+			).toEqual({ talk_id: talk.id });
 
 			const trashPath = await removeEvent.locator('svg path').getAttribute('d');
 			await removeEvent.click();

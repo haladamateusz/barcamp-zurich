@@ -1,5 +1,4 @@
 ---
-import { env } from 'cloudflare:workers';
 import Confirmation from '../../../../../../components/Confirmation.astro';
 import RemovalConfirmation from '../../../../../../components/RemovalConfirmation.astro';
 import DashboardLayout from '../../../../../../layouts/DashboardLayout.astro';
@@ -9,6 +8,8 @@ import {
 	removeEventTalk,
 } from '../../../../../../lib/event-talks';
 import { readUrlEncodedForm } from '../../../../../../lib/read-form';
+
+import { refreshVoteResults } from '../../../../../../lib/vote-results';
 
 export const prerender = false;
 
@@ -40,13 +41,7 @@ if (talkTitle !== null && eventId && talkId && Astro.request.method === 'POST') 
 						.broadcastTalks()
 						.catch((error) => console.error('Could not broadcast event talks', error)),
 				);
-				if (removed.pollId) {
-					Astro.locals.cfContext.waitUntil(
-						env.VOTE_RESULTS.getByName(removed.pollId)
-							.broadcast(removed.pollId)
-							.catch((error) => console.error('Could not broadcast vote results', error)),
-					);
-				}
+				refreshVoteResults(Astro.locals.cfContext, removed.pollId);
 				return Astro.redirect(eventHref, 303);
 			}
 			talkTitle = null;

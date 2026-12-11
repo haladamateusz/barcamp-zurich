@@ -1,7 +1,6 @@
 import { env } from 'cloudflare:workers';
 import type { EventFormValues } from './dashboard-event-form';
 import { venueAddress } from './venues';
-import { dayInZurich } from './zurich-day';
 
 interface EventSummary {
 	id: string;
@@ -21,9 +20,9 @@ export interface DashboardEvent extends EventSummary {
 
 const switchUpdates = {
 	talk_submissions_open:
-		'UPDATE events SET talk_submissions_open = ?2 WHERE id = ?1 AND starts_at >= ?3',
+		'UPDATE events SET talk_submissions_open = ?2 WHERE id = ?1 AND starts_at >= ?3 RETURNING id',
 	voting_open: `UPDATE polls SET voting_open = ?2 WHERE event_id = ?1
-		AND EXISTS (SELECT 1 FROM events WHERE id = ?1 AND starts_at >= ?3)`,
+		AND EXISTS (SELECT 1 FROM events WHERE id = ?1 AND starts_at >= ?3) RETURNING id`,
 };
 
 export function isDashboardEventSwitch(setting: string): setting is keyof typeof switchUpdates {
@@ -62,65 +61,39 @@ export async function setDashboardEventSwitch(
 	enabled: boolean,
 	todayStart: number,
 ) {
-	const { meta } = await env.DB.prepare(switchUpdates[setting])
+	return env.DB.prepare(switchUpdates[setting])
 		.bind(id, Number(enabled), todayStart)
-		.run();
-	return meta.changes === 1;
+		.first<{ id: string }>();
 }
 
 export async function createDashboardEvent(
 	id: string,
 	{ title, startsAt, venueId, visibility }: EventFormValues,
 ) {
-	const day = dayInZurich.format(startsAt * 1000);
-	try {
-		await env.DB.batch([
-			env.DB.prepare(
-				`INSERT INTO events (id, title, starts_at, venue_id, public)
-				 VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (id) DO NOTHING`,
-			).bind(id, title, startsAt, venueId, visibility ?? 0),
-			env.DB.prepare(
-				`INSERT INTO polls (day, event_id)
-				 SELECT ?1, id FROM events WHERE id = ?2 AND starts_at = ?3
-				 AND NOT EXISTS (SELECT 1 FROM polls WHERE event_id = ?2)`,
-			).bind(day, id, startsAt),
-		]);
-		return 'saved';
-	} catch (error) {
-		if (isTakenPollDay(error)) return 'date-taken';
-		throw error;
-	}
-}
-
-function isTakenPollDay(error: unknown) {
-	return error instanceof Error && error.message.includes('UNIQUE constraint failed: polls.day');
+	await env.DB.batch([
+		env.DB.prepare(
+			`INSERT INTO events (id, title, starts_at, venue_id, public)
+			 VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (id) DO NOTHING`,
+		).bind(id, title, startsAt, venueId, visibility ?? 0),
+		env.DB.prepare(
+			`INSERT INTO polls (event_id)
+			 SELECT id FROM events WHERE id = ?1
+			 ON CONFLICT (event_id) DO NOTHING`,
+		).bind(id),
+	]);
 }
 
 export async function updateDashboardEvent(
 	id: string,
 	{ title, startsAt, venueId, visibility }: EventFormValues,
 ) {
-	const day = dayInZurich.format(startsAt * 1000);
-	try {
-		const [, update] = await env.DB.batch([
-			// The poll date is part of voter identity once votes have been recorded.
-			env.DB.prepare(
-				`UPDATE polls SET day = ?2 WHERE event_id = ?1 AND day <> ?2
-				 AND NOT EXISTS (SELECT 1 FROM votes WHERE poll_id = polls.id)`,
-			).bind(id, day),
-			env.DB.prepare(
-				`UPDATE events SET title = ?2, starts_at = ?3, venue_id = ?4, public = COALESCE(?6, public)
-				 WHERE id = ?1 AND NOT EXISTS (
-					 SELECT 1 FROM polls WHERE event_id = ?1 AND day <> ?5
-				 )`,
-			).bind(id, title, startsAt, venueId, day, visibility),
-		]);
-		if (update.meta.changes === 1) return 'saved';
-		return (await loadDashboardEvent(id)) ? 'date-locked' : 'missing';
-	} catch (error) {
-		if (isTakenPollDay(error)) return 'date-taken';
-		throw error;
-	}
+	const { meta } = await env.DB.prepare(
+		`UPDATE events SET title = ?2, starts_at = ?3, venue_id = ?4, public = COALESCE(?5, public)
+		 WHERE id = ?1`,
+	)
+		.bind(id, title, startsAt, venueId, visibility)
+		.run();
+	return meta.changes === 1;
 }
 
 export async function removeDashboardEvent(id: string) {

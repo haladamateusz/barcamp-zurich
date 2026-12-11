@@ -108,28 +108,28 @@ test('runs an event from dashboard creation through attendee voting and final re
 	await voting.click();
 	await expect(voting).toBeChecked();
 
-	await page.goto(new URL('/vote', url).href);
+	const votingPath = await organizer
+		.getByRole('link', { name: 'Open voting page' })
+		.getAttribute('href');
+	await page.goto(new URL(votingPath, url).href);
 	await page.getByRole('checkbox', { name: new RegExp(talkTitle) }).check();
 	await page.getByRole('button', { name: 'Vote', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Vote Recorded' })).toBeVisible();
 
-	const resultsLink = organizer.getByRole('link', { name: 'Voting results' });
-	const eventPath = organizer.url();
-	await resultsLink.click();
-	await expect(organizer.getByRole('heading', { name: 'Live voting results' })).toBeVisible();
-	await expect(organizer.getByText('1 vote cast', { exact: true })).toBeVisible();
-	await expect(organizer.getByText(eventTitle, { exact: true })).toBeVisible();
-	await expect(organizer.getByRole('region', { name: 'Talk rankings' })).toContainText(talkTitle);
+	await page.getByRole('link', { name: 'View voting results' }).click();
+	await expect(page.getByRole('heading', { name: 'Live voting results' })).toBeVisible();
+	await expect(page.getByText('1 vote cast', { exact: true })).toBeVisible();
+	await expect(page.getByText(eventTitle, { exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Talk rankings' })).toContainText(talkTitle);
 
-	await organizer.goto(eventPath);
 	await voting.click();
 	await expect(voting).not.toBeChecked();
-	await resultsLink.click();
-	await expect(
-		organizer.getByRole('heading', { name: 'Voting results', exact: true }),
-	).toBeVisible();
-	await expect(organizer.getByText('1 vote cast', { exact: true })).toBeVisible();
-	await expect(organizer.getByRole('region', { name: 'Talk rankings' })).toContainText(talkTitle);
+	await expect(page.getByRole('heading', { name: 'Voting results', exact: true })).toBeVisible();
+	await expect(page.getByText('1 vote cast', { exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Talk rankings' })).toContainText(talkTitle);
+
+	await voting.click();
+	await expect(page.getByRole('heading', { name: 'Live voting results' })).toBeVisible();
 });
 
 test('shows the nearest public event with local time, directions, and Meetup RSVP', async ({
@@ -168,7 +168,7 @@ test('removing a talk updates live rankings and leaves other votes intact', asyn
 		.prepare('SELECT event_id FROM polls WHERE id = ?')
 		.bind(pollId)
 		.first();
-	const poll = new URL(`/vote?poll=${pollId}`, url).href;
+	const poll = new URL(`/vote/${pollId}`, url).href;
 
 	await skipFonts(page);
 	await page.goto(poll);
@@ -177,6 +177,13 @@ test('removing a talk updates live rankings and leaves other votes intact', asyn
 	}
 	await page.getByRole('button', { name: 'Vote', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Vote Recorded' })).toBeVisible();
+	const soleVoter = await browser.newPage();
+	await skipFonts(soleVoter);
+	await soleVoter.goto(poll);
+	await soleVoter.getByRole('checkbox', { name: /Removed talk/ }).check();
+	await soleVoter.getByRole('button', { name: 'Vote', exact: true }).click();
+	await expect(soleVoter.getByRole('heading', { name: 'Vote Recorded' })).toBeVisible();
+
 	const [socket] = await Promise.all([
 		page.waitForEvent(
 			'websocket',
@@ -186,7 +193,7 @@ test('removing a talk updates live rankings and leaves other votes intact', asyn
 	]);
 	const rankings = page.getByRole('region', { name: 'Talk rankings' });
 	await expect(rankings).toContainText('Removed talk');
-	await expect(page.getByText('2 votes cast', { exact: true })).toBeVisible();
+	await expect(page.getByText('3 votes cast', { exact: true })).toBeVisible();
 
 	const staleVoter = await browser.newPage();
 	try {
@@ -222,8 +229,17 @@ test('removing a talk updates live rankings and leaves other votes intact', asyn
 			.bind(pollId, removedId, remainingId)
 			.all();
 		expect(results).toEqual([{ talk_id: remainingId }]);
+
+		// The browser with a surviving choice still has a recorded ballot.
+		await page.goto(poll);
+		await expect(page.getByRole('heading', { name: 'Vote Recorded' })).toBeVisible();
+		await soleVoter.goto(poll);
+		await soleVoter.getByRole('checkbox', { name: /Remaining talk/ }).check();
+		await soleVoter.getByRole('button', { name: 'Vote', exact: true }).click();
+		await expect(soleVoter.getByRole('heading', { name: 'Vote Recorded' })).toBeVisible();
 	} finally {
 		await staleVoter.close();
+		await soleVoter.close();
 	}
 });
 
@@ -240,8 +256,8 @@ test('unpublishing an open event hides its saved vote and results links', async 
 		.prepare('SELECT event_id FROM polls WHERE id = ?')
 		.bind(pollId)
 		.first();
-	const vote = new URL(`/vote?poll=${pollId}`, url).href;
-	const results = new URL(`/vote/results?poll=${pollId}`, url).href;
+	const vote = new URL(`/vote/${pollId}`, url).href;
+	const results = new URL(`/vote/${pollId}/results`, url).href;
 	const live = new URL(`/vote/results/live?poll=${pollId}`, url).href;
 
 	await skipFonts(page);
@@ -256,6 +272,7 @@ test('unpublishing an open event hides its saved vote and results links', async 
 	await organizer.goto(new URL(`/dashboard/events/${eventId}`, url).href);
 	await setVisibility(organizer, 'Draft');
 	await expect(organizer.getByRole('switch', { name: 'Voting', exact: true })).toBeChecked();
+	await expect(page.getByRole('heading', { name: 'No poll to display' })).toBeVisible();
 
 	expect((await page.goto(vote)).status()).toBe(404);
 	await expect(page.getByRole('heading', { name: 'Voting has closed' })).toBeVisible();

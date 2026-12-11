@@ -44,17 +44,13 @@ if (Astro.request.method === 'POST') {
 	} else {
 		const { startsAt } = details;
 		try {
-			const result = await createDashboardEvent(requestId, details);
-			if (result === 'saved') {
-				return Astro.redirect(
-					startsAt < Math.floor(Date.now() / 1000)
-						? '/dashboard/events?events=past'
-						: '/dashboard/events',
-					303,
-				);
-			}
-			formError = 'A poll already exists for this date. Choose another date for the event.';
-			Astro.response.status = 409;
+			await createDashboardEvent(requestId, details);
+			return Astro.redirect(
+				startsAt < Math.floor(Date.now() / 1000)
+					? '/dashboard/events?events=past'
+					: '/dashboard/events',
+				303,
+			);
 		} catch (error) {
 			console.error('Could not create dashboard event', error);
 			formError = 'The event could not be saved. Try again.';

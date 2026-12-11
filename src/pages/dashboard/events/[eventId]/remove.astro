@@ -5,6 +5,8 @@ import DashboardLayout from '../../../../layouts/DashboardLayout.astro';
 import { loadDashboardEvent, removeDashboardEvent } from '../../../../lib/dashboard-events';
 import { readUrlEncodedForm } from '../../../../lib/read-form';
 
+import { refreshVoteResults } from '../../../../lib/vote-results';
+
 export const prerender = false;
 
 const { eventId } = Astro.params;
@@ -28,6 +30,7 @@ if (event && Astro.request.method === 'POST') {
 		try {
 			const removed = await removeDashboardEvent(event.id);
 			if (removed) {
+				refreshVoteResults(Astro.locals.cfContext, event.poll_id);
 				const past = removed.starts_at < Math.floor(Date.now() / 1000);
 				return Astro.redirect(past ? '/dashboard/events?events=past' : '/dashboard/events', 303);
 			}

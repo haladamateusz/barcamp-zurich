@@ -1,23 +1,23 @@
 ---
-import '../styles/global.css';
-import ActionButton from '../components/ActionButton.astro';
-import Confirmation from '../components/Confirmation.astro';
-import Navbar from '../components/Navbar.astro';
-import Notice from '../components/Notice.astro';
-import TalkList from '../components/TalkList.astro';
-import { env } from 'cloudflare:workers';
-import { loadTalks } from '../lib/event-talks';
+import '../../../styles/global.css';
+import ActionButton from '../../../components/ActionButton.astro';
+import Confirmation from '../../../components/Confirmation.astro';
+import Navbar from '../../../components/Navbar.astro';
+import Notice from '../../../components/Notice.astro';
+import TalkList from '../../../components/TalkList.astro';
+import { loadTalks } from '../../../lib/event-talks';
 import {
 	hasVoted,
 	issueVoter,
 	loadPoll,
 	maxTalkChoices,
-	readPollId,
+	parsePollId,
 	readTalkIds,
 	readVoter,
 	recordVote,
-} from '../lib/talk-voting';
-import { dayInZurich } from '../lib/zurich-day';
+} from '../../../lib/talk-voting';
+import { refreshVoteResults } from '../../../lib/vote-results';
+import { dayInZurich } from '../../../lib/zurich-day';
 
 const { request, url, cookies, response } = Astro;
 const headers = {
@@ -37,8 +37,8 @@ if (isPost && request.headers.get('origin') !== url.origin) {
 	});
 }
 
-const pollId = readPollId(url.searchParams);
-let action = '/vote';
+const pollId = parsePollId(Astro.params.pollId ?? '');
+const action = `/vote/${pollId}`;
 
 function formatPollDate(day: string) {
 	const date = new Date(day);
@@ -69,11 +69,11 @@ if (pollId === undefined) {
 } else {
 	try {
 		poll = await loadPoll(pollId);
-		if (poll) action = `/vote?poll=${poll.id}`;
-		const voter = poll && (await readVoter(cookies, poll.day));
+		const voterScope = poll?.legacy_voter_day ?? pollId;
+		const voter = poll && (await readVoter(cookies, voterScope));
 
 		if (!poll) {
-			response.status = isPost || pollId ? 404 : 200;
+			response.status = 404;
 			outcome = 'closed';
 		} else if (!isPost && voter && (await hasVoted(poll.id, voter))) {
 			outcome = 'recorded';
@@ -94,16 +94,8 @@ if (pollId === undefined) {
 					response.status = 400;
 					error = `Choose between 1 and ${maxTalkChoices} talks from this poll.`;
 				} else {
-					const recorded = await recordVote(poll.id, voter, talkIds, poll.day);
-					if (recorded) {
-						Astro.locals.cfContext.waitUntil(
-							env.VOTE_RESULTS.getByName(poll.id)
-								.broadcast(poll.id)
-								.catch((error) => {
-									console.error('Could not broadcast vote results', error);
-								}),
-						);
-					}
+					const recorded = await recordVote(poll.id, voter, talkIds);
+					if (recorded) refreshVoteResults(Astro.locals.cfContext, poll.id);
 					if (recorded || (await hasVoted(poll.id, voter))) {
 						return new Response(null, { status: 303, headers: { ...headers, Location: action } });
 					}
@@ -111,7 +103,7 @@ if (pollId === undefined) {
 					status = 'The poll has changed. Reload the page to see what’s available.';
 				}
 			} else if (!voter && request.method === 'GET') {
-				issueVoter(cookies, poll.day);
+				issueVoter(cookies, voterScope);
 			}
 		}
 	} catch (error) {
@@ -123,14 +115,8 @@ if (pollId === undefined) {
 
 const choiceLimit = Math.min(maxTalkChoices, talks.length);
 const outcomeHeading = outcome === 'closed' ? 'Voting has closed' : 'Vote Recorded';
-const today = dayInZurich.format(new Date());
-const resultsHref =
-	response.status !== 503 &&
-	poll &&
-	poll.day === today &&
-	dayInZurich.format(poll.starts_at * 1000) === today
-		? `/vote/results?poll=${poll.id}`
-		: undefined;
+const eventDay = poll ? dayInZurich.format(poll.starts_at * 1000) : '';
+const resultsHref = response.status !== 503 && poll ? `${action}/results` : undefined;
 ---
 
 <html lang="en">
@@ -168,7 +154,7 @@ const resultsHref =
 						<p class="page-heading-meta">
 							<span>{poll.title}</span>
 							<span aria-hidden="true">·</span>
-							<time datetime={poll.day}>{formatPollDate(poll.day)}</time>
+							<time datetime={eventDay}>{formatPollDate(eventDay)}</time>
 						</p>
 					)}
 				</header>
@@ -187,7 +173,7 @@ const resultsHref =
 					actionHref={resultsHref}
 					actionLabel="View voting results"
 				>
-					Your vote for {poll.title} on <time datetime={poll.day}>{formatPollDate(poll.day)}</time>{' '}
+					Your vote for {poll.title} on <time datetime={eventDay}>{formatPollDate(eventDay)}</time>{' '}
 					has been recorded.
 				</Confirmation>
 			) : status ? (
@@ -235,7 +221,7 @@ const resultsHref =
 </html>
 
 <script>
-	import { mountTalkList } from '../scripts/talk-list';
+	import { mountTalkList } from '../../../scripts/talk-list';
 
 	const viewport = document.querySelector<HTMLElement>('[data-talk-list]');
 	const form = viewport?.closest('form');

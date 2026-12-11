@@ -13,6 +13,7 @@ import {
 } from '../../../lib/dashboard-events';
 import { eventTalksChannel, loadTalks, setTalkPresented } from '../../../lib/event-talks';
 import { readUrlEncodedForm } from '../../../lib/read-form';
+import { refreshVoteResults } from '../../../lib/vote-results';
 import { zurichDayBounds } from '../../../lib/zurich-day';
 
 export const prerender = false;
@@ -61,7 +62,9 @@ if (Astro.request.method === 'POST' && eventId) {
 		settingsError = 'The switch could not be saved. Try again.';
 	} else {
 		try {
-			if (await setDashboardEventSwitch(eventId, setting, value === '1', todayStart)) {
+			const updated = await setDashboardEventSwitch(eventId, setting, value === '1', todayStart);
+			if (updated) {
+				if (setting === 'voting_open') refreshVoteResults(Astro.locals.cfContext, updated.id);
 				return Astro.redirect(`/dashboard/events/${encodeURIComponent(eventId)}`, 303);
 			}
 			Astro.response.status = 409;
@@ -196,6 +199,11 @@ const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
 					</p>
 				)}
 				<DashboardEventSwitches {event} past={event.starts_at < todayStart} />
+				{event.public === 1 && event.poll_id && event.voting_open === 1 && (
+					<ActionButton href={`/vote/${event.poll_id}`} variant="secondary">
+						Open voting page
+					</ActionButton>
+				)}
 			</section>
 		</div>
 	)}
@@ -213,7 +221,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
 				<h2 id="talks-heading">Talks</h2>
 				{event.poll_id && (liveTalks || talks.length > 0) && (
 					<ActionButton
-						href={`/vote/results?poll=${encodeURIComponent(event.poll_id)}`}
+						href={`/vote/${encodeURIComponent(event.poll_id)}/results`}
 						data-voting-results
 						hidden={talks.length === 0}
 					>

@@ -7,6 +7,8 @@ import { loadDashboardEvent, updateDashboardEvent } from '../../../../lib/dashbo
 import { readUrlEncodedForm } from '../../../../lib/read-form';
 import { loadVenues } from '../../../../lib/venues';
 
+import { refreshVoteResults } from '../../../../lib/vote-results';
+
 export const prerender = false;
 
 const { eventId } = Astro.params;
@@ -49,17 +51,11 @@ if (event && Astro.request.method === 'POST') {
 		formError = details.error;
 	} else {
 		try {
-			const result = await updateDashboardEvent(event.id, details);
-			if (result === 'saved') return Astro.redirect(eventHref, 303);
-			if (result === 'missing') {
-				event = null;
-			} else {
-				Astro.response.status = 409;
-				formError =
-					result === 'date-taken'
-						? 'A poll already exists for this date. Choose another date for the event.'
-						: 'This event has recorded votes. Keep the original date to save your changes.';
+			if (await updateDashboardEvent(event.id, details)) {
+				refreshVoteResults(Astro.locals.cfContext, event.poll_id);
+				return Astro.redirect(eventHref, 303);
 			}
+			event = null;
 		} catch (error) {
 			console.error('Could not update event', error);
 			Astro.response.status = 503;

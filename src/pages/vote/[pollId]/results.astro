@@ -1,14 +1,15 @@
 ---
-import '../../styles/global.css';
-import Confirmation from '../../components/Confirmation.astro';
-import Navbar from '../../components/Navbar.astro';
-import TalkList from '../../components/TalkList.astro';
-import VoteResultRow from '../../components/VoteResultRow.astro';
+import '../../../styles/global.css';
+import Confirmation from '../../../components/Confirmation.astro';
+import Navbar from '../../../components/Navbar.astro';
+import TalkList from '../../../components/TalkList.astro';
+import VoteResultRow from '../../../components/VoteResultRow.astro';
 import { env } from 'cloudflare:workers';
-import { loadPoll, readPollId } from '../../lib/talk-voting';
-import { loadVoteResults } from '../../lib/vote-results';
+import { parsePollId } from '../../../lib/talk-voting';
+import { dayInZurich } from '../../../lib/zurich-day';
+import { loadVoteResults } from '../../../lib/vote-results';
 
-let pollId = readPollId(Astro.url.searchParams);
+const pollId = parsePollId(Astro.params.pollId ?? '');
 Astro.response.headers.set('Cache-Control', 'no-store');
 
 let results: Awaited<ReturnType<typeof loadVoteResults>> = null;
@@ -16,8 +17,7 @@ if (pollId === undefined) {
 	Astro.response.status = 400;
 } else {
 	try {
-		pollId ??= (await loadPoll(null))?.id;
-		if (pollId) results = await loadVoteResults(env.DB, pollId);
+		results = await loadVoteResults(env.DB, pollId);
 		if (!results) Astro.response.status = 404;
 	} catch (error) {
 		console.error('Could not load vote results', error);
@@ -34,6 +34,7 @@ const dateLabel =
 		timeZone: 'UTC',
 	}).format(new Date(results.day));
 const live = results?.votingOpen;
+const watchResults = results && (live || results.day === dayInZurich.format(new Date()));
 ---
 
 <html lang="en">
@@ -62,9 +63,11 @@ const live = results?.votingOpen;
 			tabindex="-1"
 		>
 			{!noPoll && (
-				<header>
+				<header data-results-header>
 					<div class="heading-row">
-						<h1 class="page-heading">{live ? 'Live voting results' : 'Voting results'}</h1>
+						<h1 class="page-heading" data-results-heading>
+							{live ? 'Live voting results' : 'Voting results'}
+						</h1>
 						{results && (
 							<p class="total" aria-live="polite" aria-atomic="true">
 								<strong data-total>{results.totalVotes}</strong>{' '}
@@ -76,18 +79,23 @@ const live = results?.votingOpen;
 					</div>
 					{results && (
 						<p class="page-heading-meta">
-							<span>{results.eventTitle}</span>
+							<span data-event-title>{results.eventTitle}</span>
 							<span aria-hidden="true">·</span>
-							<time datetime={results.day}>{dateLabel}</time>
+							<time data-event-day datetime={results.day}>
+								{dateLabel}
+							</time>
 						</p>
 					)}
 				</header>
 			)}
 
+			{watchResults && (
+				<Confirmation id="results-unavailable" hidden heading="No poll to display" icon="x" />
+			)}
 			{results ? (
 				<section
 					aria-label="Votes by talk"
-					data-live-url={live ? `/vote/results/live?poll=${pollId}` : undefined}
+					data-live-url={watchResults ? `/vote/results/live?poll=${pollId}` : undefined}
 				>
 					<p class="updates" data-updates role="status"></p>
 					<p data-empty hidden={results.talks.length > 0}>
@@ -98,7 +106,7 @@ const live = results?.votingOpen;
 							<VoteResultRow talk={talk} totalVotes={results.totalVotes} />
 						))}
 					</TalkList>
-					{live && (
+					{watchResults && (
 						<template data-result-row>
 							<VoteResultRow />
 						</template>
@@ -114,8 +122,8 @@ const live = results?.votingOpen;
 </html>
 
 <script>
-	import type { VoteResultsSnapshot } from '../../lib/vote-results';
-	import { mountTalkList, talkResultMotion } from '../../scripts/talk-list';
+	import type { VoteResultsSnapshot } from '../../../lib/vote-results';
+	import { mountTalkList, talkResultMotion } from '../../../scripts/talk-list';
 
 	const viewport = document.querySelector<HTMLElement>('[data-talk-list]');
 	const list = viewport && mountTalkList(viewport);
@@ -126,6 +134,12 @@ const live = results?.votingOpen;
 		socketUrl.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
 
 		const row = chart.querySelector<HTMLTemplateElement>('[data-result-row]')!;
+		const header = document.querySelector<HTMLElement>('[data-results-header]')!;
+		const heading = header.querySelector('[data-results-heading]')!;
+		const eventTitle = header.querySelector('[data-event-title]')!;
+		const eventDay = header.querySelector<HTMLTimeElement>('[data-event-day]')!;
+		const unavailable = document.getElementById('results-unavailable')!;
+		const dateLabel = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeZone: 'UTC' });
 		const total = document.querySelector('[data-total]')!;
 		const totalLabel = document.querySelector('[data-total-label]')!;
 		const empty = chart.querySelector<HTMLElement>('[data-empty]')!;
@@ -144,8 +158,29 @@ const live = results?.votingOpen;
 		let refreshing = false;
 		let lastRefresh = Date.now();
 		let lastTally = '';
+		let stopped = false;
+
+		function showUnavailable() {
+			stopped = true;
+			window.clearInterval(reconcile);
+			disconnect();
+			header.hidden = true;
+			chart!.hidden = true;
+			unavailable.hidden = false;
+			unavailable.parentElement?.classList.add('content-container--outcome');
+			unavailable.querySelector('h1')?.focus();
+		}
 
 		const show = (snapshot: VoteResultsSnapshot) => {
+			const title = snapshot.votingOpen ? 'Live voting results' : 'Voting results';
+			if (heading.textContent !== title) heading.textContent = title;
+			if (eventTitle.textContent !== snapshot.eventTitle)
+				eventTitle.textContent = snapshot.eventTitle;
+			if (eventDay.dateTime !== snapshot.day) {
+				eventDay.dateTime = snapshot.day;
+				eventDay.textContent = dateLabel.format(new Date(snapshot.day));
+			}
+
 			const tally = JSON.stringify(snapshot.talks);
 			if (tally === lastTally) return;
 			lastTally = tally;
@@ -203,15 +238,19 @@ const live = results?.votingOpen;
 		};
 
 		async function refresh() {
-			if (refreshing || document.hidden) return;
+			if (stopped || refreshing || document.hidden) return;
 			refreshing = true;
 			lastRefresh = Date.now();
 			const previousPushCount = pushCount;
 			try {
 				const response = await fetch(url);
+				if (response.status === 404) {
+					if (previousPushCount === pushCount) showUnavailable();
+					return;
+				}
 				if (!response.ok) throw new Error('Results unavailable');
 				const snapshot: VoteResultsSnapshot = await response.json();
-				if (previousPushCount === pushCount) show(snapshot);
+				if (!stopped && previousPushCount === pushCount) show(snapshot);
 				if (socket?.readyState !== WebSocket.OPEN)
 					updates.textContent = 'Reconnecting to live results…';
 			} catch {
@@ -223,6 +262,7 @@ const live = results?.votingOpen;
 		}
 
 		function connect() {
+			if (stopped) return;
 			const connection = new WebSocket(socketUrl);
 			socket = connection;
 			connection.addEventListener('message', ({ data }) => {
@@ -232,8 +272,12 @@ const live = results?.votingOpen;
 				if (updates.textContent) updates.textContent = '';
 				show(JSON.parse(data));
 			});
-			connection.addEventListener('close', () => {
+			connection.addEventListener('close', (event) => {
 				if (socket !== connection) return;
+				if (event.code === 4004) {
+					showUnavailable();
+					return;
+				}
 				updates.textContent = 'Reconnecting to live results…';
 				void refresh();
 				reconnect = window.setTimeout(connect, delay);
@@ -242,19 +286,21 @@ const live = results?.votingOpen;
 		}
 
 		connect();
-		window.setInterval(() => {
+		const reconcile = window.setInterval(() => {
 			if (socket?.readyState !== WebSocket.OPEN || Date.now() - lastRefresh >= 30_000)
 				void refresh();
 		}, 2000);
 		document.addEventListener('visibilitychange', () => {
 			void refresh();
 		});
-		window.addEventListener('pagehide', () => {
+		function disconnect() {
 			window.clearTimeout(reconnect);
 			const connection = socket;
 			socket = undefined;
 			connection?.close();
-		});
+		}
+
+		window.addEventListener('pagehide', disconnect);
 		window.addEventListener('pageshow', (event) => {
 			if (event.persisted) connect();
 		});

@@ -101,13 +101,14 @@ as separate Access applications so each Worker accepts only its own audience.
 
 ## Talk voting
 
-`/vote` opens today's poll in Europe/Zurich. Share `/vote?poll=<poll-uuid>` for a specific poll.
-`/vote/results?poll=<poll-uuid>` is the public chart for that poll. It shows all talks for the event
-with zero votes from the start and updates over WebSockets after each vote.
+Share `/vote/<poll-uuid>` to let attendees vote. The event dashboard links to that page
+when voting is open. The public chart is at `/vote/<poll-uuid>/results`.
+Previously shared links using `?poll=<poll-uuid>` redirect to the new pages. The
+chart shows all talks from the start and updates over WebSockets after each vote.
 The same Worker deploys the `VOTE_RESULTS` Durable Object binding and keeps polls in D1.
 
-Run `npm run seed-local` to apply local D1 migrations. If there is no event linked to
-today's Zürich poll, the command removes current and upcoming events without polls
+Run `npm run seed-local` to apply local D1 migrations. If there is no poll for any of
+today's Zürich events, the command removes current and upcoming events without polls
 while preserving tomorrow's demo event. It also removes
 polls without events, talks without a past or poll-backed event, and votes with missing
 or removed references. It then creates a closed demo poll with 15 talks and sample
@@ -145,7 +146,7 @@ from all of the speaker’s talks.
 The poll and results each show five talks at a time in a scrollable list.
 
 Start Astro with `npm run dev:local -- --background` and turn on **Voting** for today's
-demo event in the dashboard. Open `/vote` and `/vote/results` in separate tabs and
+demo event in the dashboard. Open the voting and results links in separate tabs and
 cast a vote to check that the chart updates without a reload.
 
 ### Browser test
@@ -161,13 +162,27 @@ Apply the voting schema to the local D1 database with
 `npx wrangler d1 migrations apply DB --local`. The production deploy workflow applies pending
 migrations before publishing the Worker.
 
-Saving a new event in the dashboard creates a closed poll for the event's Zürich calendar date. Each date can have one poll. For an older event without a poll, add a `polls` row with its Zürich calendar `day` and `event_id`. On a public event, the dashboard's **Voting** switch controls whether visitors can vote. `/vote` selects today's poll, and a direct poll link works on other dates while voting is open. The poll includes every talk with that `event_id` as soon as the talk is saved.
+Saving a new event creates one closed poll. Multiple events and polls can share the
+same Zürich calendar date. Events can be rescheduled after voting starts with the
+same poll link and votes. For an older event without a poll, add a `polls` row with its
+`event_id`. The **Voting** switch controls whether visitors can vote on a public
+event. The poll includes every talk attached to the event.
 
-The migration keeps polls that are open at migration time open. Use the dashboard to open previously scheduled polls when voting should begin.
+Migration 0018 retains a nullable `polls.day` while the previous Worker can still
+serve traffic. The new Worker uses `legacy_voter_day` solely to recognize existing
+voter cookies. After the poll-ID Worker is live and older Worker versions are out
+of rotation, ship a follow-up migration to drop the compatibility triggers and
+column. Keep `legacy_voter_day` for existing cookies.
+
+```sql
+DROP TRIGGER polls_legacy_voter_day_insert;
+DROP TRIGGER polls_legacy_voter_day_update;
+ALTER TABLE polls DROP COLUMN day;
+```
 
 D1 generates a UUID for each new event, talk, and poll when you omit its `id`. Use those UUIDs when creating related rows.
 
-D1 accepts one submission per poll and browser cookie, with one to three distinct talks per submission. Each selected talk adds one vote to the results. A different browser or cleared cookie permits another submission. Vote rows store the poll UUID, the chosen talk, and a hash of the random poll-specific token. Keep cookie headers and vote request bodies out of logs.
+D1 accepts one submission per poll and browser cookie, with one to three distinct talks per submission. Each selected talk adds one vote to the results. Removing a talk deletes those votes. A browser whose only choice was removed can vote again. A different browser or cleared cookie permits another submission. Vote rows store the poll UUID, the chosen talk, and a hash of the random poll-specific token. Keep cookie headers and vote request bodies out of logs.
 
 To tally a closed poll in D1, use its UUID in this query:
 

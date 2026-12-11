@@ -142,31 +142,30 @@ function sampleTalks(demoPoll, voteCounts, pastSpeakerCutoff) {
 	];
 }
 
-function samplePoll(daySql, todayStart, todayEnd) {
+function samplePoll(todayStart, todayEnd) {
 	const eventId = sqlString(randomUUID());
 	const titleSql = sqlString('Local voting test');
 	const startsAt = Math.min(Math.floor(Date.now() / 1000) + 3 * 60 * 60, todayEnd - 1);
 	const arrivingDemo = `events.starts_at = ${parseZurichDateTime(`${day}T10:00`)}
     AND ${numberedUpcomingDemo}`;
 	const todayDemo = `events.title = ${titleSql} AND ${isZurichVenue}
-    AND EXISTS (SELECT 1 FROM polls WHERE event_id = events.id AND day = ${daySql})`;
+    AND events.starts_at >= ${todayStart} AND events.starts_at < ${todayEnd}`;
 	const demoPoll = `demo_poll(id, event_id) AS (
     SELECT polls.id, events.id FROM polls JOIN events ON events.id = polls.event_id
-    WHERE ${todayDemo}
+    WHERE ${todayDemo} ORDER BY events.id LIMIT 1
   )`;
 
 	return [
 		`UPDATE events SET title = ${titleSql} WHERE ${arrivingDemo}
-     AND EXISTS (SELECT 1 FROM polls WHERE event_id = events.id AND day = ${daySql})`,
+     AND NOT EXISTS (SELECT 1 FROM events WHERE ${todayDemo})`,
 		replaceTestVenue(todayVenue, todayDemo),
 		`UPDATE events SET starts_at = ${startsAt} WHERE ${todayDemo}`,
 		`INSERT INTO events (id, title, starts_at, venue_id, public)
      SELECT ${eventId}, ${titleSql}, ${startsAt}, ${demoVenueId(todayVenue)}, 1
-     WHERE NOT EXISTS (SELECT 1 FROM polls WHERE day = ${daySql})`,
-		`INSERT INTO polls (day, event_id)
-     SELECT ${daySql}, id
-     FROM events WHERE id = ${eventId} AND title = ${titleSql}
-     ON CONFLICT (day) DO NOTHING`,
+     WHERE NOT EXISTS (SELECT 1 FROM events WHERE ${todayDemo})`,
+		`INSERT INTO polls (event_id)
+     SELECT id FROM events WHERE ${todayDemo}
+     ON CONFLICT (event_id) DO NOTHING`,
 		...sampleTalks(demoPoll, [12, 8, 5, 3, 0, 2, 7, 4, 0, 6, 2, 1, 0, 3, 0], todayStart),
 	];
 }
@@ -178,15 +177,12 @@ function pastPolls(todayStart) {
 			'DB',
 			'--json',
 			'--command',
-			`SELECT starts_at, NULL AS day FROM events WHERE starts_at < ${todayStart}
-       UNION ALL SELECT NULL, day FROM polls WHERE day < ${sqlString(day)}`,
+			`SELECT starts_at FROM events WHERE starts_at < ${todayStart}`,
 		],
 		['inherit', 'pipe', 'inherit'],
 	);
 	const [{ results }] = JSON.parse(output);
-	const occupied = new Set(
-		results.map((row) => row.day ?? dayInZurich.format(row.starts_at * 1000)),
-	);
+	const occupied = new Set(results.map((row) => dayInZurich.format(row.starts_at * 1000)));
 	const candidate = new Date(`${day}T00:00:00Z`);
 	return [
 		[9, 6, 2],
@@ -204,7 +200,6 @@ function pastPolls(todayStart) {
 		if (eventStart === undefined)
 			throw new Error(`Could not schedule the demo event for ${eventDay}.`);
 		const eventId = sqlString(randomUUID());
-		const eventDaySql = sqlString(eventDay);
 		const title = sqlString(`Local past event #${index + 1}`);
 		const pastDemo = `starts_at < ${todayStart} AND title = ${title} AND ${isZurichVenue}
       AND EXISTS (SELECT 1 FROM polls WHERE event_id = events.id)`;
@@ -217,10 +212,9 @@ function pastPolls(todayStart) {
 			`INSERT INTO events (id, title, starts_at, venue_id, public)
        SELECT ${eventId}, ${title}, ${eventStart}, ${demoVenueId(pastVenues[index])}, 1
        WHERE NOT EXISTS (SELECT 1 FROM events WHERE starts_at >= ${start} AND starts_at < ${end})
-         AND NOT EXISTS (SELECT 1 FROM polls WHERE day = ${eventDaySql})
          AND NOT EXISTS (SELECT 1 FROM events WHERE ${pastDemo})`,
-			`INSERT INTO polls (day, event_id)
-       SELECT ${eventDaySql}, id
+			`INSERT INTO polls (event_id)
+       SELECT id
        FROM events WHERE id = ${eventId}`,
 			...sampleTalks(demoPoll, voteCounts),
 		];
@@ -234,8 +228,6 @@ const upcomingStart = parseZurichDateTime(`${tomorrow}T10:00`);
 if (upcomingStart === undefined)
 	throw new Error(`Could not schedule the demo event for ${tomorrow}.`);
 
-const daySql = sqlString(day);
-const tomorrowSql = sqlString(tomorrow);
 const upcomingTitle = 'Local upcoming event';
 const numberedTitle = sqlString(`${upcomingTitle} #${faker.number.int({ min: 1, max: 999 })}`);
 const numberedUpcomingDemo = `${isZurichVenue} AND events.title LIKE ${sqlString(`${upcomingTitle} #%`)}`;
@@ -245,7 +237,7 @@ const [todayStart, todayEnd] = zurichDayBounds(new Date(`${day}T00:00:00Z`));
 d1Local(['migrations', 'apply', 'DB']);
 
 const linkedPoll = 'SELECT 1 FROM polls JOIN events ON events.id = polls.event_id';
-const needsCleanup = `NOT EXISTS (${linkedPoll} WHERE polls.day = ${daySql})`;
+const needsCleanup = `NOT EXISTS (${linkedPoll} WHERE events.starts_at >= ${todayStart} AND events.starts_at < ${todayEnd})`;
 const statements = [
 	...fillDemoVenues,
 	...insertDemoVenues,
@@ -270,19 +262,17 @@ const statements = [
      AND NOT (${upcomingDemo})
      AND NOT EXISTS (SELECT 1 FROM polls WHERE polls.event_id = events.id)`,
 	...pastPolls(todayStart),
-	...samplePoll(daySql, todayStart, todayEnd),
+	...samplePoll(todayStart, todayEnd),
 	`UPDATE events SET title = ${numberedTitle}
      WHERE ${upcomingDemo} AND title = ${sqlString(upcomingTitle)}`,
 	replaceTestVenue(upcomingVenue, upcomingDemo),
 	`INSERT INTO events (title, starts_at, venue_id, public)
      SELECT ${numberedTitle}, ${upcomingStart}, ${demoVenueId(upcomingVenue)}, 1
-     WHERE NOT EXISTS (SELECT 1 FROM events WHERE ${upcomingDemo})
-       AND NOT EXISTS (SELECT 1 FROM polls WHERE day = ${tomorrowSql})`,
-	`INSERT INTO polls (day, event_id)
-     SELECT ${tomorrowSql}, events.id FROM events
+     WHERE NOT EXISTS (SELECT 1 FROM events WHERE ${upcomingDemo})`,
+	`INSERT INTO polls (event_id)
+     SELECT events.id FROM events
      WHERE ${upcomingDemo}
        AND NOT EXISTS (SELECT 1 FROM polls WHERE event_id = events.id)
-       AND NOT EXISTS (SELECT 1 FROM polls WHERE day = ${tomorrowSql})
      ORDER BY events.id LIMIT 1`,
 ];
 
