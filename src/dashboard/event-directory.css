@@ -39,12 +39,13 @@
 	text-decoration: none;
 }
 
-:where(.events) .event-switcher a:is(:hover, [aria-current='page']) {
-	background: color-mix(in srgb, var(--color-text) 10%, var(--color-surface));
+:where(.events) .event-switcher a:is(:hover, :focus-visible) {
 	color: var(--color-text);
 }
 
 :where(.events) .event-switcher a[aria-current='page'] {
+	background: color-mix(in srgb, var(--color-text) 10%, var(--color-surface));
+	color: var(--color-text);
 	font-weight: 600;
 }
 

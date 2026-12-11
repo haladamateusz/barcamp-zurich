@@ -121,12 +121,12 @@ export function Events() {
 						Events
 					</h1>
 					<nav class="event-switcher" aria-label="Event views">
-						<A href="/events" aria-current={past() ? undefined : 'page'}>
+						<a href="/events" aria-current={past() ? undefined : 'page'}>
 							Upcoming
-						</A>
-						<A href="/events?events=past" aria-current={past() ? 'page' : undefined}>
+						</a>
+						<a href="/events?events=past" aria-current={past() ? 'page' : undefined}>
 							Past
-						</A>
+						</a>
 					</nav>
 					<A class="dashboard-action create-event" href="/events/new">
 						Create event
