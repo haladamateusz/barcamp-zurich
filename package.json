@@ -7,7 +7,8 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "dev:local": "CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=wrangler.local.jsonc astro dev",
+    "dev:local": "npm run db:migrate:local && CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=wrangler.local.jsonc astro dev",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.local.jsonc",
     "build": "astro build && npm run build --workspace apps/dashboard",
     "check": "npm run generate-types && astro check && npm run check --workspace apps/dashboard",
     "lint": "eslint . --max-warnings 0",
