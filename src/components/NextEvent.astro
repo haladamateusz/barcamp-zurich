@@ -1,33 +1,15 @@
 ---
-import { env } from 'cloudflare:workers';
-import { venueAddress } from '../lib/venues';
+import type { AttendanceLink } from '../lib/site-links';
+import type { UpcomingEvent } from '../lib/upcoming-event';
+import ActionButton from './ActionButton.astro';
 
-interface Event {
-	title: string;
-	starts_at: number;
-	venue: string;
-	address: string;
+interface Props {
+	event: UpcomingEvent | null;
+	eventUnavailable: boolean;
+	attendance: AttendanceLink;
 }
 
-let event: Event | null = null;
-let unavailable = false;
-
-try {
-	event = await env.DB.prepare(
-		`
-		SELECT events.title, starts_at, venues.title AS venue, ${venueAddress} AS address
-		FROM events JOIN venues ON venues.id = events.venue_id
-		WHERE public = 1 AND starts_at >= ?1
-		ORDER BY starts_at ASC, events.id ASC
-		LIMIT 1
-	`,
-	)
-		.bind(Math.floor(Date.now() / 1000))
-		.first<Event>();
-} catch (error) {
-	unavailable = true;
-	console.error('Failed to load upcoming event', error);
-}
+const { event, eventUnavailable, attendance } = Astro.props;
 
 const date = event ? new Date(event.starts_at * 1000) : null;
 const formattedDate = date
@@ -44,9 +26,10 @@ const formattedTime = date
 			timeZone: 'Europe/Zurich',
 		}).format(date)
 	: '';
-const mapsUrl = event
-	? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.venue}, ${event.address}`)}`
-	: '';
+const location = event ? [event.venue, event.address].filter(Boolean).join(', ') : '';
+const mapsUrl =
+	event?.google_maps_url ??
+	`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
 ---
 
 <section class="next-event" id="next-event" aria-labelledby="next-event-heading">
@@ -66,12 +49,11 @@ const mapsUrl = event
 						</time>
 					</dd>
 				</div>
-				<div>
+				<div class="event-location">
 					<dt>Where</dt>
 					<dd>
-						{event.venue},{' '}
 						<a href={mapsUrl}>
-							{event.address}
+							<span>{location}</span>
 							<svg
 								viewBox="0 0 24 24"
 								fill="none"
@@ -91,20 +73,19 @@ const mapsUrl = event
 			</dl>
 		) : (
 			<p class="event-message">
-				{unavailable
+				{eventUnavailable
 					? 'Event details are temporarily unavailable. Please check back soon.'
 					: 'The next event will be announced soon.'}
 			</p>
 		)}
 	</div>
-	<a class="event-rsvp" href="https://www.meetup.com/barcamp-zurich/events/">
-		RSVP on Meetup
-	</a>
+	<ActionButton class="event-rsvp" href={attendance.href}>
+		{attendance.label}
+	</ActionButton>
 </section>
 
 <style>
 	.next-event {
-		--content-tint: color-mix(in srgb, var(--color-surface), var(--color-brand) 4%);
 		--content-border: color-mix(in srgb, var(--color-border), var(--color-brand) 12%);
 		--content-radius: 1.5rem;
 		display: grid;
@@ -137,6 +118,7 @@ const mapsUrl = event
 	}
 	dl {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-md);
 		margin: 0;
 		font-size: 0.875rem;
@@ -153,8 +135,12 @@ const mapsUrl = event
 	}
 	dd {
 		margin: 0;
+		overflow-wrap: anywhere;
 	}
-	a {
+	dl > .event-location {
+		align-items: center;
+	}
+	dl a {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-xs);
@@ -166,37 +152,23 @@ const mapsUrl = event
 		text-decoration: none;
 		transition: color 120ms ease;
 	}
-	a:is(:hover, :focus-visible) {
+	dl a:is(:hover, :focus-visible) {
 		color: color-mix(in oklch, var(--color-brand) 70%, var(--color-text));
 	}
-	a:focus-visible {
+	dl a:focus-visible {
 		outline: 3px solid var(--color-brand);
 		outline-offset: 2px;
 	}
-	a svg {
+	dl a svg {
 		width: 1.125rem;
 		height: 1.125rem;
 		flex-shrink: 0;
 	}
 	.event-rsvp {
-		display: flex;
-		justify-content: center;
 		width: 100%;
-		min-height: 48px;
-		padding: var(--space-sm) var(--space-lg);
-		border-radius: var(--radius-pill);
-		background: var(--color-action);
-		color: var(--color-action-text);
-		font-size: 0.9375rem;
-		font-weight: 500;
-		transition: background-color 140ms ease;
-	}
-	.event-rsvp:is(:hover, :focus-visible) {
-		background: var(--color-action-hover);
-		color: var(--color-action-text);
 	}
 	@media (prefers-reduced-motion: reduce) {
-		a {
+		dl a {
 			transition: none;
 		}
 	}

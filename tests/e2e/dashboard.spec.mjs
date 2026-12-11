@@ -981,7 +981,7 @@ test('the built dashboard protects event views and lets maintainers manage event
 		await page.getByRole('button', { name: 'Save changes' }).click();
 		await expect(publicVisibility).toBeVisible();
 		await expect(submissions).toBeChecked();
-		expect(await (await fetch(url)).text()).toContain('Future Barcamp');
+		expect(await (await fetch(url)).text()).toContain('https://maps.google.com/?q=Future+Hall');
 		const votePage = new URL(`/vote?poll=${poll.id}`, url);
 		await voting.press('Space');
 		await expect(voting).toBeChecked();

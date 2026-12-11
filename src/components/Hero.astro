@@ -1,6 +1,14 @@
 ---
 import NextEvent from './NextEvent.astro';
 import HeroBackground from './HeroBackground.astro';
+import type { AttendanceLink } from '../lib/site-links';
+import type { UpcomingEvent } from '../lib/upcoming-event';
+
+interface Props {
+	event: UpcomingEvent | null;
+	eventUnavailable: boolean;
+	attendance: AttendanceLink;
+}
 ---
 
 <section class="hero" id="hero" aria-labelledby="hero-heading">
@@ -14,7 +22,7 @@ import HeroBackground from './HeroBackground.astro';
 				No fixed agenda. No set speaker lineup. Just curious minds sharing ideas about technology.
 			</p>
 		</div>
-		<NextEvent />
+		<NextEvent {...Astro.props} />
 	</div>
 </section>
 

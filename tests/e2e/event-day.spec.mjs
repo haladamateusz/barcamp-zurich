@@ -132,6 +132,29 @@ test('runs an event from dashboard creation through attendee voting and final re
 	await expect(organizer.getByRole('region', { name: 'Talk rankings' })).toContainText(talkTitle);
 });
 
+test('shows the nearest public event with local time, directions, and Meetup RSVP', async ({
+	page,
+	worker,
+}) => {
+	const { url, db } = worker;
+	await addUpcomingEvent(db, 'Later Barcamp', '2099-02-20T17:00:00Z');
+	await addUpcomingEvent(db, 'Next Barcamp', '2099-02-19T17:00:00Z');
+
+	await skipFonts(page);
+	await page.goto(url.href);
+	const event = page.getByRole('region', { name: 'Next Barcamp' });
+	await expect(event.getByRole('heading')).toHaveText('Next Barcamp');
+	await expect(event.locator('time')).toHaveText('19 February 2099 at 18:00');
+	const directions = event.getByRole('link', { name: 'Event Hall, Teststrasse 10, Zürich' });
+	const maps = new URL(await directions.getAttribute('href'));
+	expect(maps.origin + maps.pathname).toBe('https://www.google.com/maps/search/');
+	expect(maps.searchParams.get('query')).toBe('Event Hall, Teststrasse 10, Zürich');
+	await expect(event.getByRole('link', { name: 'RSVP on Meetup' })).toHaveAttribute(
+		'href',
+		'https://www.meetup.com/barcamp-zurich/events/',
+	);
+});
+
 test('removing a talk updates live rankings and leaves other votes intact', async ({
 	page,
 	browser,

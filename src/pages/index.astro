@@ -5,6 +5,20 @@ import Hero from '../components/Hero.astro';
 import HowItWorks from '../components/HowItWorks.astro';
 import Location from '../components/Location.astro';
 import Faq from '../components/Faq.astro';
+import { attendanceLinks } from '../lib/site-links';
+import { loadUpcomingEvent } from '../lib/upcoming-event';
+
+let event: Awaited<ReturnType<typeof loadUpcomingEvent>> = null;
+let eventUnavailable = false;
+
+try {
+	event = await loadUpcomingEvent();
+} catch (error) {
+	eventUnavailable = true;
+	console.error('Failed to load upcoming event', error);
+}
+
+const attendance = event ? attendanceLinks.rsvp : attendanceLinks.follow;
 ---
 
 <html lang="en">
@@ -36,7 +50,7 @@ import Faq from '../components/Faq.astro';
 		</a>
 		<Navbar />
 		<main id="main" tabindex="-1">
-			<Hero />
+			<Hero {event} {eventUnavailable} {attendance} />
 			<div class="page-content content-container">
 				<HowItWorks />
 				<Location />
