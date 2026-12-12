@@ -77,6 +77,32 @@ test('validates Access assertions on Solid and only returns the verified maintai
 				expect(fallback.status()).toBe(200);
 				expect(await fallback.json()).toEqual({ websiteOrigin: 'https://barcamp.zuerich' });
 			}
+
+			const headers = { 'Cf-Access-Jwt-Assertion': valid };
+			const head = await request.head(new URL('/api/session', dashboard).href, { headers });
+			expect(head.status()).toBe(200);
+			expect(await head.text()).toBe('');
+
+			const speakers = await request.get(new URL('/api/SPEAKERS/', dashboard).href, { headers });
+			expect(speakers.status()).toBe(200);
+			expect(await speakers.json()).toMatchObject({ speakers: [] });
+
+			const id = crypto.randomUUID().toUpperCase();
+			const event = await request.get(new URL(`/api/Events/${id}`, dashboard).href, { headers });
+			expect(event.status()).toBe(404);
+			expect(await event.json()).toEqual({ error: 'Event not found.' });
+			const settings = await request.head(new URL(`/api/events/${id}/settings`, dashboard).href, {
+				headers,
+			});
+			expect(settings.status()).toBe(405);
+			expect(settings.headers()['allow']).toBe('PATCH');
+
+			const unmatched = await request.get(new URL('/api/events/invalid-id', dashboard).href, {
+				headers,
+			});
+			expect(unmatched.status()).toBe(404);
+			expect(await unmatched.text()).toBe('Not found');
+			expect(unmatched.headers()['cache-control']).toBe('private, no-store');
 		},
 		testInfo,
 		{

@@ -48,7 +48,10 @@ export async function loadVoteResults(
 	};
 }
 
-export function refreshVoteResults(context: ExecutionContext, pollId: string | null | undefined) {
+export function refreshVoteResults(
+	context: Pick<ExecutionContext, 'waitUntil'>,
+	pollId: string | null | undefined,
+) {
 	if (!pollId) return;
 	context.waitUntil(
 		env.VOTE_RESULTS.getByName(pollId)

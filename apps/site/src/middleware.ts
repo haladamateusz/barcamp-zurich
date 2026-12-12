@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { env } from 'cloudflare:workers';
 import { legacyDashboardDestination } from '../../../worker/dashboard/pages';
+import { dashboardHeaders, dashboardSignInRequired } from '../../../worker/dashboard/responses';
 import { authenticateDashboard } from '../../../worker/lib/dashboard-auth';
 
 function isDashboardPath(path: string) {
@@ -12,14 +13,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	// Also check the matched route to cover URLs Astro normalizes or decodes.
 	if (!isDashboardPath(pathname) && !isDashboardPath(context.routePattern)) return next();
 
-	const identity = await authenticateDashboard(context.request, hostname);
-	const headers = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' };
-	if (!identity) {
-		return new Response('Sign in with a maintainer account to access the dashboard.', {
-			status: 403,
-			headers,
-		});
-	}
+	if (!(await authenticateDashboard(context.request, hostname))) return dashboardSignInRequired();
 
 	const devOrigin = import.meta.env.DEV
 		? (env as typeof env & { DASHBOARD_DEV_ORIGIN?: string }).DASHBOARD_DEV_ORIGIN
@@ -30,18 +24,18 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		if (method !== 'GET' && method !== 'HEAD') {
 			return new Response('Open the dashboard page to continue.', {
 				status: 405,
-				headers: { ...headers, Allow: 'GET, HEAD' },
+				headers: { ...dashboardHeaders, Allow: 'GET, HEAD' },
 			});
 		}
 		return new Response(null, {
 			status: 307,
-			headers: { ...headers, Location: destination.href },
+			headers: { ...dashboardHeaders, Location: destination.href },
 		});
 	}
 
 	const response = await next();
 	const responseHeaders = new Headers(response.headers);
-	for (const [name, value] of Object.entries(headers)) responseHeaders.set(name, value);
+	for (const [name, value] of Object.entries(dashboardHeaders)) responseHeaders.set(name, value);
 	return new Response(response.body, {
 		status: response.status,
 		statusText: response.statusText,

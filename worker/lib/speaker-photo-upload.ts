@@ -89,7 +89,7 @@ export async function saveSpeakerPhoto(
 	speaker: SpeakerForPhoto,
 	source: SpeakerPhotoSource | undefined,
 	image: ArrayBuffer,
-	context: ExecutionContext,
+	context: Pick<ExecutionContext, 'waitUntil'>,
 ) {
 	const version = crypto.randomUUID();
 	const key = speakerPhotoKey(speaker.id, version);

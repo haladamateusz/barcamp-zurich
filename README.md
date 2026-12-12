@@ -8,7 +8,7 @@ The public Astro site and the Solid maintainer dashboard share a Cloudflare Work
 /
 ├── apps/site/        Astro pages, components, and configuration
 ├── apps/dashboard/   Solid dashboard
-├── worker/           Cloudflare entry, dashboard API, and backend services
+├── worker/           Cloudflare entry, Hono dashboard API, and backend services
 ├── shared/           API contracts, styles, and frontend helpers
 ├── public/           Static assets used by both apps
 ├── migrations/       D1 migrations
@@ -87,7 +87,8 @@ The shared navigation, speaker directory, speaker profiles, venue directory, and
 speaker photo upload and removal run in Solid.
 The root build places the Solid bundle under `dist/client/__dash/` and packages
 both frontends for the same Worker. The deploy workflow uses Astro's generated
-`dist/server/wrangler.json`.
+`dist/server/wrangler.json`. The Worker mounts Hono for the dashboard's `/api/*`
+routes and forwards live-talk WebSocket upgrades to the existing Durable Object.
 
 For local development, start the Worker with `npm run dev:local -- --background`.
 This applies pending migrations to the local D1 database before Astro starts.

@@ -27,6 +27,7 @@
     "@floating-ui/dom": "^1.8.0",
     "@tanstack/virtual-core": "^3.19.17",
     "astro": "^7.4.11",
+    "hono": "^5.0.1",
     "jose": "^6.3.1",
     "wrangler": "^4.172.1"
   },

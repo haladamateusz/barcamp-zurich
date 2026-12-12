@@ -812,6 +812,9 @@ test('uploads, replaces, and removes a speaker photo in Solid', async ({ page, w
 
 	expect((await page.request.get(api.href)).status()).toBe(403);
 	await page.context().setExtraHTTPHeaders({ 'Cf-Access-Jwt-Assertion': token });
+	const photoHead = await page.request.head(api.href);
+	expect(photoHead.status()).toBe(200);
+	expect(await photoHead.text()).toBe('');
 	await skipFonts(page);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto(new URL(profilePath, dash).href);
