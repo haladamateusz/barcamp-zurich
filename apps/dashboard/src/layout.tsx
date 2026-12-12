@@ -10,6 +10,7 @@ function DashboardNavbar() {
 		request<DashboardSession>('/api/session').catch(() => undefined),
 	);
 	const firstName = () => session()?.firstName;
+	const websiteOrigin = () => session()?.websiteOrigin;
 
 	let menu!: HTMLDetailsElement;
 	onMount(() => onCleanup(attachMobileMenu(menu)));
@@ -51,6 +52,36 @@ function DashboardNavbar() {
 						Venues
 					</A>
 				</li>
+				<Show when={websiteOrigin()}>
+					{(origin) => (
+						<li>
+							<a
+								class="dashboard-external-link"
+								href={new URL('/placeholder', origin()).href}
+								target="_blank"
+								rel="noopener"
+								aria-label="Placeholder (opens in a new tab)"
+							>
+								Placeholder
+								<svg
+									width="18"
+									height="18"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.75"
+									aria-hidden="true"
+								>
+									<path
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										d="M13.5 6H18m0 0v4.5M18 6l-7.5 7.5M10.5 7.5H7.125A1.125 1.125 0 0 0 6 8.625v8.25A1.125 1.125 0 0 0 7.125 18h8.25a1.125 1.125 0 0 0 1.125-1.125V13.5"
+									/>
+								</svg>
+							</a>
+						</li>
+					)}
+				</Show>
 			</ul>
 		);
 	}

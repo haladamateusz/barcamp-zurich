@@ -1,3 +1,12 @@
+.site-header .dashboard-external-link {
+	gap: var(--space-xs);
+	color: var(--color-brand);
+}
+
+.site-header .dashboard-external-link:is(:hover, :focus-visible) {
+	color: color-mix(in oklch, var(--color-brand) 70%, var(--color-text));
+}
+
 @media (min-width: 52rem) {
 	.dashboard-content--wide {
 		width: min(calc(100% - var(--space-lg) * 2), 52rem);
