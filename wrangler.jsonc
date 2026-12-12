@@ -42,6 +42,7 @@
 	],
 	"vars": {
 		"DASHBOARD_HOST": "dash.barcamp.zuerich",
+		"DASHBOARD_REDIRECT_LEGACY": "true",
 		"DASHBOARD_WEBSITE_ORIGIN": "https://barcamp.zuerich",
 		"TURNSTILE_SITE_KEY": "0x4AAAAAAGY5eNGucpesTWng",
 		"TURNSTILE_HOSTNAME": "barcamp-zurich.haladamateusz.workers.dev,barcamp.zuerich"

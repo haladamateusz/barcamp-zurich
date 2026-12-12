@@ -58,6 +58,7 @@ test('the built dashboard protects event views and lets maintainers manage event
 					DASHBOARD_ACCESS_TEAM_DOMAIN: teamDomain,
 					DASHBOARD_ACCESS_AUD: audience,
 					DASHBOARD_LOCAL_AUTH: 'true',
+					DASHBOARD_REDIRECT_LEGACY: 'false',
 					TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
 					TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
 					TURNSTILE_HOSTNAME: 'localhost,127.0.0.1',

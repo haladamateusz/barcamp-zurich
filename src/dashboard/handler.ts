@@ -35,6 +35,7 @@ import type {
 	EventSaved,
 	EventsResponse,
 } from './contracts';
+import { dashboardIdPattern as eventIdPattern, isDashboardPage } from './pages';
 
 export const dashboardAssetRoot = '/__dash';
 
@@ -65,16 +66,10 @@ export async function connectEventTalks(request: Request, url: URL, eventId: str
 	}
 }
 
-const eventIdPattern = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
-const eventPage = new RegExp(
-	`^/events/(?:new|${eventIdPattern}(?:/(?:edit|remove|talks/${eventIdPattern}/remove))?)/?$`,
-	'i',
-);
 const eventApi = new RegExp(`^/api/events/(${eventIdPattern})(?:/(talks|settings))?$`, 'i');
 
 const talkApi = new RegExp(`^/api/events/(${eventIdPattern})/talks/(${eventIdPattern})$`, 'i');
-const speakerPage = new RegExp(`^/speakers(?:/(${eventIdPattern}))?/?$`, 'i');
-const speakerEditPage = new RegExp(`^/speakers/${eventIdPattern}/edit(?:/remove)?/?$`, 'i');
+const speakerApi = new RegExp(`^/api/speakers(?:/(${eventIdPattern}))?/?$`, 'i');
 const speakerPhotoApi = new RegExp(`^/api/speakers/(${eventIdPattern})/photo$`, 'i');
 const resourceId = new RegExp(`^${eventIdPattern}$`, 'i');
 const photoPage = new RegExp(`^/dashboard/speaker-photos/(${eventIdPattern})$`, 'i');
@@ -291,7 +286,7 @@ export async function handleSolidDashboard(
 		const editPhotoId = speakerPhotoApi.exec(pathname)?.[1];
 		if (editPhotoId)
 			return await handleSpeakerPhoto(request, url, editPhotoId.toLowerCase(), context);
-		const speakerPath = pathname.startsWith('/api/') && speakerPage.exec(pathname.slice(4));
+		const speakerPath = speakerApi.exec(pathname);
 		if (speakerPath) {
 			if (!readOnly) return methodNotAllowed('GET, HEAD');
 			const id = speakerPath[1]?.toLowerCase();
@@ -346,15 +341,7 @@ export async function handleSolidDashboard(
 		}
 		if (!readOnly) return methodNotAllowed('GET, HEAD');
 
-		const page =
-			pathname === '/' ||
-			pathname === '/events' ||
-			pathname === '/events/' ||
-			pathname === '/venues' ||
-			pathname === '/venues/' ||
-			eventPage.test(pathname) ||
-			speakerPage.test(pathname) ||
-			speakerEditPage.test(pathname);
+		const page = isDashboardPage(pathname);
 		if (page || pathname.startsWith(dashboardAssetRoot + '/assets/')) {
 			const assetUrl = new URL(page ? dashboardAssetRoot + '/' : pathname, url);
 			const asset = await env.ASSETS.fetch(new Request(assetUrl, request));

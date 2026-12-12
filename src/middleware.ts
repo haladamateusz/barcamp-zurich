@@ -1,4 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
+import { env } from 'cloudflare:workers';
+import { legacyDashboardDestination } from './dashboard/pages';
 import { authenticateDashboard } from './lib/dashboard-auth';
 
 function isDashboardPath(path: string) {
@@ -12,8 +14,19 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
 	const identity = await authenticateDashboard(context.request, hostname);
 	if (identity) context.locals.dashboardIdentity = identity;
+	const { DASHBOARD_HOST, DASHBOARD_REDIRECT_LEGACY } = env;
+	const { method } = context.request;
+	const destination =
+		identity &&
+		DASHBOARD_HOST &&
+		DASHBOARD_REDIRECT_LEGACY === 'true' &&
+		(method === 'GET' || method === 'HEAD')
+			? legacyDashboardDestination(context.url, DASHBOARD_HOST)
+			: undefined;
 	const response = identity
-		? await next()
+		? destination
+			? context.redirect(destination.href, 307)
+			: await next()
 		: new Response('Sign in with a maintainer account to access the dashboard.', { status: 403 });
 
 	const headers = new Headers(response.headers);
