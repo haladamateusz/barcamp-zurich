@@ -18,35 +18,63 @@
 }
 
 :where(.events) .event-switcher {
+	--past-width: 3.5rem;
+	--switcher-inset: var(--space-xs);
+	--indicator-radius: calc(var(--event-card-radius) - var(--switcher-inset));
+
+	position: relative;
 	display: inline-flex;
-	gap: var(--space-xs);
-	padding: var(--space-xs);
+	gap: var(--switcher-inset);
+	padding: var(--switcher-inset);
 	border-radius: var(--event-card-radius);
 	background: var(--color-surface);
 	box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
+:where(.events) .event-switcher::before {
+	position: absolute;
+	inset: var(--switcher-inset);
+	background: color-mix(in srgb, var(--color-text) 10%, var(--color-surface));
+	clip-path: inset(
+		0 calc(var(--past-width) + var(--switcher-inset)) 0 0 round var(--indicator-radius)
+	);
+	pointer-events: none;
+	content: '';
+}
+
+:where(.events) .event-switcher:has(a:last-child[aria-current='page'])::before {
+	clip-path: inset(0 0 0 calc(100% - var(--past-width)) round var(--indicator-radius));
+}
+
 :where(.events) .event-switcher a {
+	position: relative;
 	display: grid;
 	min-block-size: 2.75rem;
-	min-inline-size: 3.5rem;
 	place-items: center;
 	padding-inline: var(--space-sm);
-	border-radius: calc(var(--event-card-radius) - var(--space-xs));
+	border-radius: var(--indicator-radius);
 	color: var(--color-muted);
 	font-size: 0.875rem;
 	font-weight: 500;
 	text-decoration: none;
 }
 
-:where(.events) .event-switcher a:is(:hover, :focus-visible) {
+:where(.events) .event-switcher a:last-child {
+	inline-size: var(--past-width);
+}
+
+:where(.events) .event-switcher a:is(:hover, :focus-visible, [aria-current='page']) {
 	color: var(--color-text);
 }
 
-:where(.events) .event-switcher a[aria-current='page'] {
-	background: color-mix(in srgb, var(--color-text) 10%, var(--color-surface));
-	color: var(--color-text);
-	font-weight: 600;
+@media (prefers-reduced-motion: no-preference) {
+	:where(.events) .event-switcher::before {
+		transition: clip-path 240ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	:where(.events) .event-switcher a {
+		transition: color 120ms ease-out;
+	}
 }
 
 :where(.events) .events-empty {
