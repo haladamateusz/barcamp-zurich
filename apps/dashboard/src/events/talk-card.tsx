@@ -76,18 +76,6 @@ export function TalkCard(props: {
 					</p>
 				</div>
 				<div class="talk-controls">
-					<div class="talk-presented">
-						<button
-							type="button"
-							role="switch"
-							aria-checked={props.talk.presented === 1}
-							aria-describedby={titleId()}
-							disabled={busy()}
-							onClick={togglePresented}
-						>
-							Presented <span class="switch-track" aria-hidden="true"></span>
-						</button>
-					</div>
 					<div class="talk-actions">
 						<Show when={!photoAction().disabled}>
 							<A
@@ -107,6 +95,18 @@ export function TalkCard(props: {
 						>
 							<EventIcon name="trash" />
 						</A>
+					</div>
+					<div class="talk-presented">
+						<button
+							type="button"
+							role="switch"
+							aria-checked={props.talk.presented === 1}
+							aria-describedby={titleId()}
+							disabled={busy()}
+							onClick={togglePresented}
+						>
+							Presented <span class="switch-track" aria-hidden="true"></span>
+						</button>
 					</div>
 				</div>
 			</article>
