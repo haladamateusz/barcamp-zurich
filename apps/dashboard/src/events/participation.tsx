@@ -8,8 +8,15 @@ const switches = [
 		label: 'Talk submissions',
 		path: '/submit-talk',
 		linkLabel: 'Open talk submission QR code',
+		qrUnavailableMessage: 'Enable talk submissions to be able to access QR code',
 	},
-	{ setting: 'voting_open', label: 'Voting', path: '/vote', linkLabel: 'Open voting QR code' },
+	{
+		setting: 'voting_open',
+		label: 'Voting',
+		path: '/vote',
+		linkLabel: 'Open voting QR code',
+		qrUnavailableMessage: 'Enable voting to be able to access QR code',
+	},
 ] as const;
 
 export function Participation(props: {
@@ -55,6 +62,7 @@ export function Participation(props: {
 								? new URL(`${path}/${event.poll_id}`, props.websiteOrigin).href
 								: undefined;
 						};
+						const formName = label.toLowerCase();
 						const reason = () =>
 							!props.canChange
 								? `${label} can’t be changed for past events.`
@@ -71,7 +79,12 @@ export function Participation(props: {
 											fallback={
 												<>
 													{label}
-													<FormLinkIcon />
+													<span
+														class="participation-form-unavailable"
+														title={`Enable ${formName} to be able to access ${formName} url`}
+													>
+														<FormLinkIcon />
+													</span>
 												</>
 											}
 										>
@@ -100,7 +113,7 @@ export function Participation(props: {
 												aria-disabled="true"
 												role="link"
 												aria-label={control.linkLabel}
-												title={`${label} is unavailable`}
+												title={control.qrUnavailableMessage}
 											>
 												<QrIcon />
 											</span>
@@ -126,6 +139,7 @@ export function Participation(props: {
 										aria-checked={value() === 1 ? 'true' : 'false'}
 										aria-label={label}
 										aria-disabled={reason() || pending() ? 'true' : undefined}
+										title={props.canChange ? undefined : reason()}
 										data-saving={!reason() && pending() ? '' : undefined}
 										aria-describedby={reason() ? reasonId : undefined}
 										onClick={() => {
@@ -135,12 +149,7 @@ export function Participation(props: {
 										<span class="switch-track" aria-hidden="true"></span>
 									</button>
 								</div>
-								<Show when={reason() && value() !== null}>
-									<p class="switch-state" id={reasonId}>
-										{reason()}
-									</p>
-								</Show>
-								<Show when={reason() && value() === null}>
+								<Show when={reason()}>
 									<span class="visually-hidden" id={reasonId}>
 										{reason()}
 									</span>
