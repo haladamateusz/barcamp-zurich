@@ -1,31 +1,10 @@
 import { A } from '@solidjs/router';
 import { createSignal, Show } from 'solid-js';
-import type { EventTalk } from '../../../src/dashboard/contracts';
-import { eventIconPaths } from '../../../src/lib/event-icons';
-import { speakerPhotoAction, speakerPhotoSources } from '../../../src/lib/speaker-photos';
-import { errorMessage, request } from './api';
-import { photoEditorHref } from './photo-routes';
-import '../../../src/dashboard/switch-track.css';
-import '../../../src/dashboard/talk-card.css';
-
-export function EventIcon(props: { name: keyof typeof eventIconPaths }) {
-	return (
-		<svg
-			class="event-icon"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.6"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<path d={eventIconPaths[props.name]} />
-			{props.name === 'pin' && <circle cx="12" cy="10" r="2.5" />}
-			{props.name === 'eye' && <circle cx="12" cy="12" r="2.5" />}
-		</svg>
-	);
-}
+import type { EventTalk } from '../../../../src/dashboard/contracts';
+import { speakerPhotoAction, speakerPhotoSources } from '../../../../src/lib/speaker-photos';
+import { errorMessage, request } from '../api';
+import { EventIcon } from '../components/event-icon';
+import { photoEditorHref } from '../speakers/photo-routes';
 
 export function TalkCard(props: {
 	talk: EventTalk;

@@ -1,8 +1,7 @@
 import { A } from '@solidjs/router';
 import type { ParentProps } from 'solid-js';
-import { eventIconPaths } from '../../../src/lib/event-icons';
-import { errorMessage } from './api';
-import '../../../src/styles/confirmation.css';
+import { eventIconPaths } from '../../../../src/lib/event-icons';
+import { errorMessage } from '../api';
 
 export function DashboardOutcome(props: ParentProps<{ title: string; destructive?: boolean }>) {
 	return (

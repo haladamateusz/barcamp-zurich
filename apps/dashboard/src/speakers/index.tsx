@@ -9,21 +9,19 @@ import {
 	Show,
 	Switch,
 } from 'solid-js';
-import type { SpeakerPage, SpeakerProfileResponse } from '../../../src/dashboard/contracts';
+import type { SpeakerPage, SpeakerProfileResponse } from '../../../../src/dashboard/contracts';
 import {
 	speakerPhotoPlaceholder,
 	speakerPhotoUrl,
 	speakerPhotoWidths,
 	speakerPhotoWidthUrl,
-} from '../../../src/lib/speaker-photos';
-import { DashboardError, errorMessage, request } from './api';
-import { Breadcrumbs } from './layout';
-import { DashboardUnavailable } from './outcome';
+} from '../../../../src/lib/speaker-photos';
+import { DashboardError, errorMessage, request } from '../api';
+import { Breadcrumbs } from '../layout';
+import { DashboardUnavailable } from '../components/outcome';
 import { photoEditorHref } from './photo-routes';
-import { PhotoResult } from './speaker-photo';
-import { TalkList } from './talk-list';
-import '../../../src/dashboard/speaker-directory.css';
-import '../../../src/dashboard/speaker-profile.css';
+import { PhotoResult } from './photo-result';
+import { TalkList } from '../components/talk-list';
 
 function SpeakerImage(props: { photo: string | null; avatar?: boolean }) {
 	const size = () => (props.avatar ? 96 : 128);

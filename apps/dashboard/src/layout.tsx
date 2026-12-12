@@ -1,10 +1,8 @@
 import { A, useLocation } from '@solidjs/router';
 import { createResource, For, onCleanup, onMount, Show, type ParentProps } from 'solid-js';
-import type { DashboardSession, EventSummary } from '../../../src/dashboard/contracts';
+import type { DashboardSession } from '../../../src/dashboard/contracts';
 import { attachMobileMenu } from '../../../src/scripts/mobile-menu';
 import { request } from './api';
-import '../../../src/styles/navbar.css';
-import '../../../src/dashboard/breadcrumbs.css';
 
 function DashboardNavbar() {
 	const location = useLocation();
@@ -133,7 +131,7 @@ function DashboardNavbar() {
 	);
 }
 
-interface Breadcrumb {
+export interface Breadcrumb {
 	label: string;
 	href?: string;
 }
@@ -164,20 +162,6 @@ export function Breadcrumbs(props: { items: Breadcrumb[] }) {
 			</ol>
 		</nav>
 	);
-}
-
-export function EventBreadcrumbs(props: { event?: EventSummary; action?: string }) {
-	const items = () => {
-		const event = props.event;
-		const past = event && event.starts_at < Date.now() / 1000;
-		const result: Breadcrumb[] = [
-			{ label: 'Events', href: past ? '/events?events=past' : '/events' },
-		];
-		if (event) result.push({ label: event.title, href: `/events/${event.id}` });
-		if (props.action) result.push({ label: props.action });
-		return result;
-	};
-	return <Breadcrumbs items={items()} />;
 }
 
 export function DashboardLayout(props: ParentProps) {

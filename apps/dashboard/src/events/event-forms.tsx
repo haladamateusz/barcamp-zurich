@@ -15,13 +15,12 @@ import type {
 	EventResponse,
 	EventSaved,
 	VenueOption,
-} from '../../../src/dashboard/contracts';
-import { eventTitleMaxLength, formatEventDateTime } from '../../../src/lib/dashboard-event-form';
-import { errorMessage, request, submitValues } from './api';
-import { EventUnavailable } from './events';
-import { EventBreadcrumbs } from './layout';
-import { DashboardOutcome } from './outcome';
-import '../../../src/dashboard/event-form.css';
+} from '../../../../src/dashboard/contracts';
+import { eventTitleMaxLength, formatEventDateTime } from '../../../../src/lib/dashboard-event-form';
+import { errorMessage, request, submitValues } from '../api';
+import { EventUnavailable } from './event-unavailable';
+import { EventBreadcrumbs } from './event-breadcrumbs';
+import { DashboardOutcome } from '../components/outcome';
 
 function EventForm(props: { event?: DashboardEvent }) {
 	const navigate = useNavigate();

@@ -1,7 +1,6 @@
 import { createSignal, For, Show } from 'solid-js';
-import type { DashboardEvent } from '../../../src/dashboard/contracts';
-import { errorMessage, request } from './api';
-import '../../../src/dashboard/switch-track.css';
+import type { DashboardEvent } from '../../../../src/dashboard/contracts';
+import { errorMessage, request } from '../api';
 
 const switches = [
 	{ setting: 'talk_submissions_open', label: 'Talk submissions' },

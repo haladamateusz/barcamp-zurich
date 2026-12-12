@@ -1,9 +1,9 @@
 import { A, useNavigate, useParams } from '@solidjs/router';
 import { createResource, createSignal, Match, Show, Switch } from 'solid-js';
-import type { EventResponse, EventSummary, EventTalk } from '../../../src/dashboard/contracts';
-import { DashboardError, errorMessage, request } from './api';
-import { EventBreadcrumbs } from './layout';
-import { DashboardOutcome, DashboardUnavailable } from './outcome';
+import type { EventResponse, EventSummary, EventTalk } from '../../../../src/dashboard/contracts';
+import { DashboardError, errorMessage, request } from '../api';
+import { EventBreadcrumbs } from './event-breadcrumbs';
+import { DashboardOutcome, DashboardUnavailable } from '../components/outcome';
 
 function RemoveTalkForm(props: { event: EventSummary; talk: EventTalk }) {
 	const navigate = useNavigate();

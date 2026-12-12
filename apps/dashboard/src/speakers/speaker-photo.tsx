@@ -1,19 +1,18 @@
 import { A, useLocation, useNavigate, useParams } from '@solidjs/router';
 import { createResource, createSignal, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
-import type { SpeakerForPhoto } from '../../../src/dashboard/contracts';
+import type { SpeakerForPhoto } from '../../../../src/dashboard/contracts';
 import {
 	readSpeakerPhotoOrigin,
 	speakerPhotoAccept,
 	speakerPhotoUrl,
 	speakerPhotoWidthUrl,
-} from '../../../src/lib/speaker-photos';
-import { attachPhotoInput } from '../../../src/scripts/photo-input';
-import { errorMessage, request } from './api';
-import { Breadcrumbs } from './layout';
-import { DashboardOutcome } from './outcome';
+} from '../../../../src/lib/speaker-photos';
+import { attachPhotoInput } from '../../../../src/scripts/photo-input';
+import { errorMessage, request } from '../api';
+import { Breadcrumbs } from '../layout';
+import { DashboardOutcome } from '../components/outcome';
 import { photoEditorHref, photoReturnHref } from './photo-routes';
-import { EventIcon } from './talk-card';
-import '../../../src/dashboard/speaker-photo-form.css';
+import { EventIcon } from '../components/event-icon';
 
 type PhotoOrigin = ReturnType<typeof readSpeakerPhotoOrigin>;
 
@@ -21,16 +20,6 @@ interface PhotoProps {
 	speaker: SpeakerForPhoto;
 	origin: PhotoOrigin;
 	endpoint: string;
-}
-
-export function PhotoResult() {
-	const location = useLocation();
-	const result = () => new URLSearchParams(location.search).get('photo');
-	return (
-		<Show when={result() === 'saved' || result() === 'removed'}>
-			<p role="status">Speaker photo {result() === 'saved' ? 'saved' : 'removed'}.</p>
-		</Show>
-	);
 }
 
 function BackLinkText(origin: PhotoOrigin) {

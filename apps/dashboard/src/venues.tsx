@@ -2,8 +2,7 @@ import { createResource, For, Match, Show, Switch } from 'solid-js';
 import type { VenueOption } from '../../../src/dashboard/contracts';
 import { request } from './api';
 import { Breadcrumbs } from './layout';
-import { DashboardUnavailable } from './outcome';
-import '../../../src/dashboard/directory.css';
+import { DashboardUnavailable } from './components/outcome';
 
 export function Venues() {
 	const [venues] = createResource(() => request<VenueOption[]>('/api/venues'));

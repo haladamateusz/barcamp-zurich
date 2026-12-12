@@ -20,20 +20,28 @@ const test = base.extend({
 			.setExpirationTime('5m')
 			.sign(privateKey);
 
-		await withVotingWorker((worker) => use({ ...worker, token }), testInfo, {
-			vars: {
-				DASHBOARD_ACCESS_TEAM_DOMAIN: team,
-				DASHBOARD_ACCESS_AUD: audience,
-				DASHBOARD_HOST: 'localhost',
-				DASHBOARD_REDIRECT_LEGACY: String(redirectLegacyDashboard),
+		await withVotingWorker(
+			(worker) => {
+				const dashboard = new URL(worker.url);
+				dashboard.hostname = 'localhost';
+				return use({ ...worker, dashboard, token });
 			},
-			handlers: [
-				http.get(`${issuer}/cdn-cgi/access/certs`, () => HttpResponse.json({ keys: [key] })),
-				http.get(`${issuer}/cdn-cgi/access/get-identity`, () =>
-					HttpResponse.json({ email, name: 'Event Organizer' }),
-				),
-			],
-		});
+			testInfo,
+			{
+				vars: {
+					DASHBOARD_ACCESS_TEAM_DOMAIN: team,
+					DASHBOARD_ACCESS_AUD: audience,
+					DASHBOARD_HOST: 'localhost',
+					DASHBOARD_REDIRECT_LEGACY: String(redirectLegacyDashboard),
+				},
+				handlers: [
+					http.get(`${issuer}/cdn-cgi/access/certs`, () => HttpResponse.json({ keys: [key] })),
+					http.get(`${issuer}/cdn-cgi/access/get-identity`, () =>
+						HttpResponse.json({ email, name: 'Event Organizer' }),
+					),
+				],
+			},
+		);
 	},
 	organizer: async ({ browser, worker }, use) => {
 		const organizer = await browser.newPage({
@@ -41,7 +49,7 @@ const test = base.extend({
 		});
 		try {
 			await organizer.route('**/*', (route) =>
-				new URL(route.request().url()).origin === worker.url.origin
+				new URL(route.request().url()).origin === worker.dashboard.origin
 					? route.continue()
 					: route.abort(),
 			);
@@ -156,12 +164,12 @@ test.describe('dashboard redirects', () => {
 	});
 });
 
-test('runs an event from dashboard creation through attendee voting and final results', async ({
+test('runs an event from Solid dashboard creation through attendee voting and final results', async ({
 	page,
 	organizer,
 	worker,
 }) => {
-	const { url } = worker;
+	const { url, dashboard } = worker;
 	const eventTitle = 'Event-day Barcamp';
 	const talkTitle = 'How to build offline apps';
 	const today = new Intl.DateTimeFormat('en-CA', {
@@ -169,7 +177,7 @@ test('runs an event from dashboard creation through attendee voting and final re
 		dateStyle: 'short',
 	}).format(new Date());
 
-	await organizer.goto(new URL('/dashboard/events', url).href);
+	await organizer.goto(new URL('/events', dashboard).href);
 	await organizer.getByRole('link', { name: 'Create event' }).click();
 	await organizer.getByLabel('Event title').fill(eventTitle);
 	await organizer
@@ -177,7 +185,7 @@ test('runs an event from dashboard creation through attendee voting and final re
 		.selectOption({ label: 'LivingDocs · Tellstrasse 31, 8004 Zürich' });
 	await organizer.getByLabel('Start date and time').fill(`${today}T12:00`);
 	await organizer.getByRole('button', { name: 'Create event' }).click();
-	await organizer.getByRole('link', { name: new RegExp(eventTitle) }).click();
+	await expect(organizer.getByRole('heading', { name: eventTitle, exact: true })).toBeVisible();
 	await setVisibility(organizer, 'Public');
 	const submissions = organizer.getByRole('switch', { name: 'Talk submissions' });
 	await submissions.click();
@@ -196,9 +204,11 @@ test('runs an event from dashboard creation through attendee voting and final re
 	await voting.click();
 	await expect(voting).toBeChecked();
 
-	const votingPath = await organizer
+	const votingHref = await organizer
 		.getByRole('link', { name: 'Open voting page' })
 		.getAttribute('href');
+	const votingPath = new URL(votingHref).pathname;
+	expect(votingPath).toMatch(/^\/vote\/[a-f0-9-]{36}$/);
 	await page.goto(new URL(votingPath, url).href);
 	await page.getByRole('checkbox', { name: new RegExp(talkTitle) }).check();
 	await page.getByRole('button', { name: 'Vote', exact: true }).click();
@@ -249,7 +259,7 @@ test('removing a talk updates live rankings and leaves other votes intact', asyn
 	organizer,
 	worker,
 }) => {
-	const { url, db } = worker;
+	const { url, dashboard, db } = worker;
 	const { id: pollId } = await openPoll(db);
 	const [removedId, remainingId] = await addPollTalks(db, pollId, 'Removed talk', 'Remaining talk');
 	const { event_id: eventId } = await db
@@ -291,7 +301,7 @@ test('removing a talk updates live rankings and leaves other votes intact', asyn
 			await staleVoter.getByRole('checkbox', { name: new RegExp(title) }).check();
 		}
 
-		await organizer.goto(new URL(`/dashboard/events/${eventId}`, url).href);
+		await organizer.goto(new URL(`/events/${eventId}`, dashboard).href);
 		const card = organizer.getByRole('article').filter({ hasText: 'Removed talk' });
 		await card.hover();
 		await card.getByRole('link', { name: 'Remove talk' }).click();
@@ -336,7 +346,7 @@ test('unpublishing an open event hides its saved vote and results links', async 
 	organizer,
 	worker,
 }) => {
-	const { url, db } = worker;
+	const { url, dashboard, db } = worker;
 	const { id: pollId } = await openPoll(db, new Date(Date.now() + 86_400_000));
 	await addPollTalks(db, pollId, 'A talk in the open poll');
 	await addUpcomingEvent(db, 'Following Barcamp', '2099-03-01T17:00:00Z');
@@ -357,7 +367,7 @@ test('unpublishing an open event hides its saved vote and results links', async 
 	await expect(page.getByRole('heading', { name: 'Live voting results' })).toBeVisible();
 	expect((await page.request.get(live)).status()).toBe(200);
 
-	await organizer.goto(new URL(`/dashboard/events/${eventId}`, url).href);
+	await organizer.goto(new URL(`/events/${eventId}`, dashboard).href);
 	await setVisibility(organizer, 'Draft');
 	await expect(organizer.getByRole('switch', { name: 'Voting', exact: true })).toBeChecked();
 	await expect(page.getByRole('heading', { name: 'No poll to display' })).toBeVisible();

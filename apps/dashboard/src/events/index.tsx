@@ -14,17 +14,17 @@ import type {
 	EventsResponse,
 	EventSummary,
 	EventTalk,
-} from '../../../src/dashboard/contracts';
-import { watchEventTalks } from '../../../src/dashboard/live-talks';
+} from '../../../../src/dashboard/contracts';
+import { watchEventTalks } from '../../../../src/dashboard/live-talks';
 import { createStore, reconcile } from 'solid-js/store';
-import { EventIcon, TalkCard } from './talk-card';
-import { DashboardError, errorMessage, request } from './api';
-import { EventBreadcrumbs } from './layout';
-import { DashboardUnavailable } from './outcome';
-import { PhotoResult } from './speaker-photo';
+import { TalkCard } from './talk-card';
+import { EventIcon } from '../components/event-icon';
+import { errorMessage, request } from '../api';
+import { EventBreadcrumbs } from './event-breadcrumbs';
+import { EventUnavailable } from './event-unavailable';
+import { PhotoResult } from '../speakers/photo-result';
 import { Participation } from './participation';
-import { TalkList } from './talk-list';
-import '../../../src/dashboard/event-directory.css';
+import { TalkList } from '../components/talk-list';
 
 const eventDate = new Intl.DateTimeFormat('en-GB', {
 	timeZone: 'Europe/Zurich',
@@ -237,24 +237,6 @@ function Talks(props: { details: EventResponse }) {
 				</TalkList>
 			</Show>
 		</section>
-	);
-}
-
-export function EventUnavailable(props: { error: unknown }) {
-	return (
-		<>
-			<EventBreadcrumbs />
-			<DashboardUnavailable
-				title={
-					props.error instanceof DashboardError && props.error.status === 404
-						? 'Event not found'
-						: 'Event unavailable'
-				}
-				error={props.error}
-				message="The event could not be loaded."
-				back={{ href: '/events', label: 'Back to events' }}
-			/>
-		</>
 	);
 }
 
