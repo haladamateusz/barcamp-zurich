@@ -41,7 +41,7 @@
 		{ "tag": "v1", "new_sqlite_classes": ["VoteResults"] }
 	],
 	"vars": {
-		"DASHBOARD_HOST": "",
+		"DASHBOARD_HOST": "dash.barcamp.zuerich",
 		"DASHBOARD_WEBSITE_ORIGIN": "https://barcamp.zuerich",
 		"TURNSTILE_SITE_KEY": "0x4AAAAAAGY5eNGucpesTWng",
 		"TURNSTILE_HOSTNAME": "barcamp-zurich.haladamateusz.workers.dev,barcamp.zuerich"
