@@ -207,7 +207,10 @@ test('serves public Astro QR pages with stored images and respects participation
 		await expect(page.getByRole('link', { name: linkLabel })).toHaveCount(0);
 		for (const width of [1280, 390]) {
 			await page.setViewportSize({ width, height: 900 });
-			await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width);
+			// A stable scrollbar gutter can make the body narrower than the viewport.
+			await expect
+				.poll(() => page.locator('body').evaluate((body) => body.scrollWidth - body.clientWidth))
+				.toBe(0);
 			await page.screenshot({
 				path: test.info().outputPath(`${kind}-qr-${width}.png`),
 				fullPage: true,
