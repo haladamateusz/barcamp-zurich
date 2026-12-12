@@ -10,35 +10,6 @@ export interface SpeakerPhotoSource {
 	talkId: string;
 }
 
-type SpeakerPhotoOrigin = SpeakerPhotoSource | { speakerId: string };
-
-export function readSpeakerPhotoOrigin(
-	searchParams: URLSearchParams,
-	speakerId?: string,
-): SpeakerPhotoOrigin | undefined {
-	const eventId = searchParams.get('eventId');
-	const talkId = searchParams.get('talkId');
-	if (eventId && talkId) return { eventId, talkId };
-	if (speakerId && searchParams.get('from') === 'profile') return { speakerId };
-}
-
-export function speakerPhotoHref(speakerId: string, origin?: SpeakerPhotoOrigin, remove = false) {
-	const edit = `/dashboard/speakers/${encodeURIComponent(speakerId)}/edit`;
-	const path = remove ? `${edit}/remove` : edit;
-	if (!origin) return path;
-	const params = 'eventId' in origin ? new URLSearchParams({ ...origin }) : 'from=profile';
-	return `${path}?${params}`;
-}
-
-export function speakerPhotoReturnHref(origin?: SpeakerPhotoOrigin, result?: 'saved' | 'removed') {
-	const query = result ? `?photo=${result}` : '';
-	if (!origin) return `/dashboard/speakers${query}`;
-	if ('eventId' in origin) {
-		return `/dashboard/events/${encodeURIComponent(origin.eventId)}${query}#talks-heading`;
-	}
-	return `/dashboard/speakers/${encodeURIComponent(origin.speakerId)}${query}`;
-}
-
 export function speakerPhotoAction(talk?: {
 	speaker_photo_upload_allowed: 0 | 1;
 	speaker_photo_exists: boolean;

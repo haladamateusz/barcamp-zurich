@@ -20,16 +20,17 @@ export function isDashboardPage(pathname: string) {
 	);
 }
 
-export function legacyDashboardDestination(url: URL, dashboardHost: string) {
-	if (url.hostname === dashboardHost) return;
+export function legacyDashboardDestination(url: URL, dashboardHost: string, devOrigin?: string) {
+	if (!dashboardHost || url.hostname === dashboardHost) return;
 	const legacyPage = /^\/dashboard(?:\/(.*))?$/.exec(url.pathname);
 	if (!legacyPage) return;
 	const pathname = legacyPage[1] ? `/${legacyPage[1].replace(/\/$/, '')}` : '/events';
 	if (!isDashboardPage(pathname)) return;
 
-	const destination = new URL(url);
-	destination.hostname = dashboardHost;
+	const destination = new URL(devOrigin ?? url.origin);
+	if (!devOrigin) destination.hostname = dashboardHost;
 	destination.pathname = pathname;
+	destination.search = url.search;
 	if (pathname === '/events' && destination.searchParams.get('create') === '1') {
 		destination.pathname = '/events/new';
 		destination.searchParams.delete('create');

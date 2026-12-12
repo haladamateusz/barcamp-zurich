@@ -10,18 +10,18 @@ import { Venues } from './venues';
 
 // Keep the stylesheet order independent of how the route modules are imported.
 import '../../../src/styles/global.css';
-import '../../../src/dashboard/switch-track.css';
-import '../../../src/dashboard/talk-card.css';
+import './styles/switch-track.css';
+import './styles/talk-card.css';
 import '../../../src/styles/navbar.css';
-import '../../../src/dashboard/breadcrumbs.css';
+import './styles/breadcrumbs.css';
 import '../../../src/styles/confirmation.css';
-import '../../../src/dashboard/speaker-photo-form.css';
-import '../../../src/dashboard/event-directory.css';
-import '../../../src/dashboard/event-form.css';
-import '../../../src/dashboard/speaker-directory.css';
-import '../../../src/dashboard/speaker-profile.css';
-import '../../../src/dashboard/directory.css';
-import './styles.css';
+import './styles/speaker-photo-form.css';
+import './styles/event-directory.css';
+import './styles/event-form.css';
+import './styles/speaker-directory.css';
+import './styles/speaker-profile.css';
+import './styles/directory.css';
+import './styles/dashboard.css';
 
 function App() {
 	return (

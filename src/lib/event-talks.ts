@@ -56,16 +56,6 @@ export async function setTalkPresented(eventId: string, talkId: string, presente
 	return talk !== null;
 }
 
-export function loadTalkForRemoval(eventId: string, talkId: string) {
-	return env.DB.prepare(
-		`SELECT events.title AS event_title, events.starts_at, talks.title AS talk_title
-		 FROM events LEFT JOIN talks ON talks.event_id = events.id AND talks.id = ?2
-		 WHERE events.id = ?1`,
-	)
-		.bind(eventId, talkId)
-		.first<{ event_title: string; starts_at: number; talk_title: string | null }>();
-}
-
 export async function removeEventTalk(eventId: string, talkId: string) {
 	const [poll, , talk] = await env.DB.batch<{ id: string }>([
 		env.DB.prepare('SELECT id FROM polls WHERE event_id = ?1').bind(eventId),

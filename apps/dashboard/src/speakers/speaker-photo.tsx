@@ -2,7 +2,6 @@ import { A, useLocation, useNavigate, useParams } from '@solidjs/router';
 import { createResource, createSignal, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
 import type { SpeakerForPhoto } from '../../../../src/dashboard/contracts';
 import {
-	readSpeakerPhotoOrigin,
 	speakerPhotoAccept,
 	speakerPhotoUrl,
 	speakerPhotoWidthUrl,
@@ -11,7 +10,7 @@ import { attachPhotoInput } from '../../../../src/scripts/photo-input';
 import { errorMessage, request } from '../api';
 import { Breadcrumbs } from '../layout';
 import { DashboardOutcome } from '../components/outcome';
-import { photoEditorHref, photoReturnHref } from './photo-routes';
+import { photoEditorHref, photoReturnHref, readSpeakerPhotoOrigin } from './photo-routes';
 import { EventIcon } from '../components/event-icon';
 
 type PhotoOrigin = ReturnType<typeof readSpeakerPhotoOrigin>;

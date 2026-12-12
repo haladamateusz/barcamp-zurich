@@ -11,7 +11,6 @@ import {
 import { zurichDayBounds } from './zurich-day';
 
 const maxPhotoBytes = 5 * 1024 * 1024;
-export { speakerPhotoAccept } from './speaker-photos';
 
 const photoSourceFilter = '(?1 IS NULL OR (talks.event_id = ?1 AND talks.id = ?2))';
 

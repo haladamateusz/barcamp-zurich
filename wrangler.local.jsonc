@@ -36,6 +36,7 @@
 	],
 	"vars": {
 		"DASHBOARD_HOST": "dash.localhost",
+		"DASHBOARD_DEV_ORIGIN": "http://localhost:5173",
 		"DASHBOARD_WEBSITE_ORIGIN": "http://localhost:4321",
 		"DASHBOARD_LOCAL_AUTH": "true",
 		"TURNSTILE_SITE_KEY": "0x4AAAAAAGY5eNGucpesTWng",

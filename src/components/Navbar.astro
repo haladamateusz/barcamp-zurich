@@ -3,39 +3,12 @@ import '../styles/navbar.css';
 import SocialIcons from './SocialIcons.astro';
 import { linkedInUrl, meetupGroupUrl } from '../lib/site-links';
 
-interface Props {
-	variant?: 'public' | 'dashboard';
-	firstName?: string;
-}
-
-const { variant = 'public', firstName } = Astro.props;
-const dashboard = variant === 'dashboard';
 const publicLinks = [
 	{ label: 'How it works', href: '/#how-it-works' },
 	{ label: 'Location', href: '/#location' },
 	{ label: 'About', href: '/#about' },
 	{ label: 'FAQ', href: '/#faq' },
 ];
-const dashboardLinks = [
-	{ label: 'Events', href: '/dashboard/events' },
-	{ label: 'Speakers', href: '/dashboard/speakers' },
-	{ label: 'Venues', href: '/dashboard/venues' },
-];
-const pathname = Astro.url.pathname.replace(/\/$/, '');
-const links = (dashboard ? dashboardLinks : publicLinks).map((link) => {
-	let current: 'page' | 'location' | undefined;
-	if (dashboard) {
-		if (pathname === link.href) {
-			current =
-				link.label === 'Events' && Astro.url.searchParams.get('create') === '1'
-					? 'location'
-					: 'page';
-		} else if (pathname.startsWith(`${link.href}/`)) {
-			current = 'location';
-		}
-	}
-	return { ...link, current };
-});
 ---
 
 <header class="site-header">
@@ -57,28 +30,18 @@ const links = (dashboard ? dashboardLinks : publicLinks).map((link) => {
 		</svg>
 	</a>
 
-	<nav class="desktop-nav" aria-label={dashboard ? 'Dashboard navigation' : 'Main navigation'}>
+	<nav class="desktop-nav" aria-label="Main navigation">
 		<ul>
-			{links.map(({ label, href, current }) => (
+			{publicLinks.map(({ label, href }) => (
 				<li>
-					<a href={href} aria-current={current}>
-						{label}
-					</a>
+					<a href={href}>{label}</a>
 				</li>
 			))}
 		</ul>
 	</nav>
-	{dashboard ? (
-		firstName && (
-			<p class="desktop-first-name" title={firstName}>
-				{firstName}
-			</p>
-		)
-	) : (
-		<div class="desktop-socials">
-			<SocialIcons />
-		</div>
-	)}
+	<div class="desktop-socials">
+		<SocialIcons />
+	</div>
 
 	<details class="mobile-menu">
 		<summary aria-label="Navigation menu">
@@ -97,36 +60,23 @@ const links = (dashboard ? dashboardLinks : publicLinks).map((link) => {
 				<path class="menu-line-bottom" d="M4 16h16" />
 			</svg>
 		</summary>
-		<nav class="mobile-panel" aria-label={dashboard ? 'Dashboard navigation' : 'Mobile navigation'}>
+		<nav class="mobile-panel" aria-label="Mobile navigation">
 			<ul>
-				{links.map(({ label, href, current }) => (
+				{publicLinks.map(({ label, href }) => (
 					<li>
-						<a href={href} aria-current={current}>
-							{label}
-						</a>
+						<a href={href}>{label}</a>
 					</li>
 				))}
 			</ul>
-			{dashboard ? (
-				firstName && (
-					<>
-						<hr class="mobile-separator" />
-						<p class="mobile-first-name">{firstName}</p>
-					</>
-				)
-			) : (
-				<>
-					<hr class="mobile-separator" />
-					<ul class="mobile-socials" aria-label="Social platforms">
-						<li>
-							<a href={meetupGroupUrl}>Meetup</a>
-						</li>
-						<li>
-							<a href={linkedInUrl}>LinkedIn</a>
-						</li>
-					</ul>
-				</>
-			)}
+			<hr class="mobile-separator" />
+			<ul class="mobile-socials" aria-label="Social platforms">
+				<li>
+					<a href={meetupGroupUrl}>Meetup</a>
+				</li>
+				<li>
+					<a href={linkedInUrl}>LinkedIn</a>
+				</li>
+			</ul>
 		</nav>
 	</details>
 </header>

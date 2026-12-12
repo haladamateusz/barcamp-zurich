@@ -108,8 +108,8 @@ If Astro is already running when new migrations arrive, apply them with
 For another deployment, set `DASHBOARD_HOST` to its dashboard hostname and
 `DASHBOARD_WEBSITE_ORIGIN` to its public website origin. The Worker validates
 the Access audience before serving dashboard pages, assets, or API responses.
-Production uses `DASHBOARD_REDIRECT_LEGACY=true` to redirect old page links.
-Set it to `false` and redeploy to restore the Astro dashboard pages during rollout.
+Keep the legacy paths in the Access application so old page links can redirect
+after sign-in and existing photo URLs remain protected.
 
 ### Local setup
 
@@ -118,11 +118,9 @@ Set it to `false` and redeploy to restore the Astro dashboard pages during rollo
    with `npm run dev:local -- --background`. This selects `wrangler.local.jsonc`,
    which enables a fake maintainer identity for the Astro development server on a
    loopback hostname.
-3. Open `http://localhost:4321/dashboard`. It should redirect to `/dashboard/events`,
-   where the navbar shows your first name. The redirect needs no Cloudflare credentials.
-4. To check the denied state, stop that server with `npm run astro -- dev stop`,
-   start `npm run dev -- --background`, and revisit the same URL. It should return
-   HTTP 403. Use staging to test Cloudflare's actual sign-in flow.
+3. Start the Solid app with `npm run dev:dashboard`. Open `http://localhost:5173`.
+   The old local link `http://localhost:4321/dashboard` redirects to the Solid Events page.
+4. Use staging to test Cloudflare's actual sign-in flow.
 
 ## Talk voting
 

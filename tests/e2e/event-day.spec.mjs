@@ -4,8 +4,8 @@ import { http, HttpResponse } from 'msw';
 import { addPollTalks, openPoll, stubTurnstile, withVotingWorker } from './worker.mjs';
 
 const test = base.extend({
-	redirectLegacyDashboard: [false, { option: true }],
-	worker: async ({ redirectLegacyDashboard }, use, testInfo) => {
+	// eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for fixture dependencies.
+	worker: async ({}, use, testInfo) => {
 		const team = 'event-day-test.cloudflareaccess.com';
 		const issuer = `https://${team}`;
 		const audience = 'event-day-dashboard';
@@ -32,7 +32,6 @@ const test = base.extend({
 					DASHBOARD_ACCESS_TEAM_DOMAIN: team,
 					DASHBOARD_ACCESS_AUD: audience,
 					DASHBOARD_HOST: 'localhost',
-					DASHBOARD_REDIRECT_LEGACY: String(redirectLegacyDashboard),
 				},
 				handlers: [
 					http.get(`${issuer}/cdn-cgi/access/certs`, () => HttpResponse.json({ keys: [key] })),
@@ -85,83 +84,80 @@ function skipFonts(page) {
 	return page.route('https://fonts.googleapis.com/**', (route) => route.abort());
 }
 
-test.describe('dashboard redirects', () => {
-	test.use({ redirectLegacyDashboard: true });
+test('moves authenticated bookmarks to Solid and keeps legacy read endpoints working', async ({
+	page,
+	worker,
+}) => {
+	const { url, db, token } = worker;
+	const headers = { 'Cf-Access-Jwt-Assertion': token };
+	const dash = new URL(url);
+	dash.hostname = 'localhost';
 
-	test('moves authenticated page bookmarks to Solid and keeps legacy service requests working', async ({
-		page,
-		worker,
-	}) => {
-		const { url, db, token } = worker;
-		const headers = { 'Cf-Access-Jwt-Assertion': token };
-		const dash = new URL(url);
-		dash.hostname = 'localhost';
+	const { id: pollId } = await openPoll(db);
+	const [talkId] = await addPollTalks(db, pollId, 'A talk for the redirect test');
+	const { event_id: eventId, speaker_id: speakerId } = await db
+		.prepare('SELECT event_id, speaker_id FROM talks WHERE id = ?')
+		.bind(talkId)
+		.first();
+	const eventPath = `/events/${eventId}`;
+	const speakerPath = `/speakers/${speakerId}`;
 
-		const { id: pollId } = await openPoll(db);
-		const [talkId] = await addPollTalks(db, pollId, 'A talk for the redirect test');
-		const { event_id: eventId, speaker_id: speakerId } = await db
-			.prepare('SELECT event_id, speaker_id FROM talks WHERE id = ?')
-			.bind(talkId)
-			.first();
-		const eventPath = `/events/${eventId}`;
-		const speakerPath = `/speakers/${speakerId}`;
-
-		expect((await page.request.get(new URL('/dashboard', url).href)).status()).toBe(403);
-		for (const [legacy, target] of [
-			['/', '/events'],
-			['?events=past', '/events?events=past'],
-			['/events?create=1', '/events/new'],
-			['/events?create=1&events=past', '/events/new?events=past'],
-			[`${eventPath}/?photo=saved`, `${eventPath}?photo=saved`],
-			[`${eventPath}/edit`, `${eventPath}/edit`],
-			[`${eventPath}/remove`, `${eventPath}/remove`],
-			[`${eventPath}/talks/${talkId}/remove`, `${eventPath}/talks/${talkId}/remove`],
-			['/speakers', '/speakers'],
-			[speakerPath, speakerPath],
-			[`${speakerPath}/edit?from=profile`, `${speakerPath}/edit?from=profile`],
-			[`${speakerPath}/edit/remove`, `${speakerPath}/edit/remove`],
-			['/venues/', '/venues'],
-		]) {
-			const response = await page.request.get(new URL(`/dashboard${legacy}`, url).href, {
-				headers,
-				maxRedirects: 0,
-			});
-			expect(response.status(), legacy).toBe(307);
-			expect(response.headers()['location']).toBe(new URL(target, dash).href);
-			expect(response.headers()['cache-control']).toBe('private, no-store');
-		}
-
-		const head = await page.request.head(new URL('/dashboard/venues', url).href, {
+	expect((await page.request.get(new URL('/dashboard', url).href)).status()).toBe(403);
+	for (const [legacy, target] of [
+		['/', '/events'],
+		['?events=past', '/events?events=past'],
+		['/events?create=1', '/events/new'],
+		['/events?create=1&events=past', '/events/new?events=past'],
+		[`${eventPath}/?photo=saved`, `${eventPath}?photo=saved`],
+		[`${eventPath}/edit`, `${eventPath}/edit`],
+		[`${eventPath}/remove`, `${eventPath}/remove`],
+		[`${eventPath}/talks/${talkId}/remove`, `${eventPath}/talks/${talkId}/remove`],
+		['/speakers', '/speakers'],
+		[speakerPath, speakerPath],
+		[`${speakerPath}/edit?from=profile`, `${speakerPath}/edit?from=profile`],
+		[`${speakerPath}/edit/remove`, `${speakerPath}/edit/remove`],
+		['/venues/', '/venues'],
+	]) {
+		const response = await page.request.get(new URL(`/dashboard${legacy}`, url).href, {
 			headers,
 			maxRedirects: 0,
 		});
-		expect(head.status()).toBe(307);
-		expect(head.headers()['location']).toBe(new URL('/venues', dash).href);
+		expect(response.status(), legacy).toBe(307);
+		expect(response.headers()['location']).toBe(new URL(target, dash).href);
+		expect(response.headers()['cache-control']).toBe('private, no-store');
+	}
 
-		const update = await page.request.post(new URL(`/dashboard${eventPath}`, url).href, {
-			headers: { ...headers, Origin: url.origin },
-			form: { talk_id: talkId, presented: '1' },
-			maxRedirects: 0,
-		});
-		expect(update.status()).toBe(303);
-		const talks = await page.request.get(new URL(`/dashboard${eventPath}/talks`, url).href, {
-			headers,
-		});
-		expect(talks.status()).toBe(200);
-		expect(await talks.json()).toEqual([expect.objectContaining({ id: talkId, presented: 1 })]);
-		const photo = await page.request.get(
-			new URL(`/dashboard/speaker-photos/${speakerId}`, url).href,
-			{ headers, maxRedirects: 0 },
-		);
-		expect(photo.status()).toBe(404);
-
-		await page.context().setExtraHTTPHeaders(headers);
-		await skipFonts(page);
-		await page.goto(new URL(`/dashboard${eventPath}?photo=saved#talks-heading`, url).href);
-		await expect(page).toHaveURL(new URL(`${eventPath}?photo=saved#talks-heading`, dash).href);
-		await expect(page.getByRole('heading', { name: 'Talks', exact: true })).toBeFocused();
-		await expect(page.getByRole('status')).toHaveText('Speaker photo saved.');
+	const head = await page.request.head(new URL('/dashboard/venues', url).href, {
+		headers,
+		maxRedirects: 0,
 	});
+	expect(head.status()).toBe(307);
+	expect(head.headers()['location']).toBe(new URL('/venues', dash).href);
+
+	const retiredForm = await page.request.post(new URL(`/dashboard${eventPath}`, url).href, {
+		headers: { ...headers, Origin: url.origin },
+		form: { talk_id: talkId, presented: '1' },
+		maxRedirects: 0,
+	});
+	expect(retiredForm.status()).toBe(405);
+	expect(retiredForm.headers()['allow']).toBe('GET, HEAD');
+	const talks = await page.request.get(new URL(`/dashboard${eventPath}/talks`, url).href, {
+		headers,
+	});
+	expect(talks.status()).toBe(200);
+	expect(await talks.json()).toEqual([expect.objectContaining({ id: talkId, presented: 0 })]);
+	const photo = await page.request.get(
+		new URL(`/dashboard/speaker-photos/${speakerId}`, url).href,
+		{ headers, maxRedirects: 0 },
+	);
+	expect(photo.status()).toBe(404);
+
+	await page.context().setExtraHTTPHeaders(headers);
+	await skipFonts(page);
+	await page.goto(new URL(`/dashboard${eventPath}?photo=saved#talks-heading`, url).href);
+	await expect(page).toHaveURL(new URL(`${eventPath}?photo=saved#talks-heading`, dash).href);
+	await expect(page.getByRole('heading', { name: 'Talks', exact: true })).toBeFocused();
+	await expect(page.getByRole('status')).toHaveText('Speaker photo saved.');
 });
 
 test('runs an event from Solid dashboard creation through attendee voting and final results', async ({
@@ -469,13 +465,12 @@ test('serves the authenticated Solid event directory and deep links on the dashb
 	await expect(presented).not.toBeChecked();
 	const [, changed] = await Promise.all([
 		socket.waitForEvent('framereceived', { predicate: ({ payload }) => payload === 'refresh' }),
-		page.request.post(new URL(`/dashboard${liveEventPath}`, url).href, {
-			headers: { Origin: url.origin, 'Cf-Access-Jwt-Assertion': token },
-			form: { talk_id: talkId, presented: '1' },
-			maxRedirects: 0,
+		page.request.patch(new URL(`/api${liveEventPath}/talks/${talkId}`, dash).href, {
+			headers: { Origin: dash.origin, 'Cf-Access-Jwt-Assertion': token },
+			form: { presented: '1' },
 		}),
 	]);
-	expect(changed.status()).toBe(303);
+	expect(changed.status()).toBe(204);
 	await expect(presented).toBeChecked();
 
 	await liveTalk.hover();
@@ -616,6 +611,12 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 	await expect(voting).toBeChecked();
 	await expect(submissions).toBeChecked();
 
+	const [talkId] = await addPollTalks(db, pollId, 'Talk removed with the event');
+	await db
+		.prepare('INSERT INTO votes (poll_id, voter_hash, talk_id) VALUES (?, ?, ?)')
+		.bind(pollId, 'a'.repeat(64), talkId)
+		.run();
+
 	await page.getByRole('link', { name: 'Remove event' }).click();
 	await expect(
 		page.locator('strong').getByText('Edited Solid event', { exact: true }),
@@ -625,6 +626,10 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 	await expect(page.getByRole('link', { name: 'Edited Solid event' })).toHaveCount(0);
 	expect(await db.prepare('SELECT id FROM events WHERE id = ?').bind(id).first()).toBeNull();
 	expect(await db.prepare('SELECT id FROM polls WHERE id = ?').bind(pollId).first()).toBeNull();
+	expect(await db.prepare('SELECT id FROM talks WHERE id = ?').bind(talkId).first()).toBeNull();
+	expect(
+		await db.prepare('SELECT poll_id FROM votes WHERE poll_id = ?').bind(pollId).first(),
+	).toBeNull();
 });
 
 test('shares dashboard navigation and breadcrumbs across desktop and mobile', async ({
@@ -641,21 +646,33 @@ test('shares dashboard navigation and breadcrumbs across desktop and mobile', as
 	await page.goto(new URL('/events', dash).href);
 	const nav = page.getByRole('navigation', { name: 'Dashboard navigation' });
 	const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
+	const heading = page.getByRole('heading', { level: 1 });
+	await expect(heading).toHaveText('Events');
+	const eventsHeading = await heading.boundingBox();
 	await expect(nav.getByRole('link', { name: 'Events', exact: true })).toHaveAttribute(
 		'aria-current',
 		'page',
 	);
 	await expect(page.getByTitle('Event', { exact: true })).toBeVisible();
-	await expect(nav.getByRole('link', { name: 'Speakers' })).toHaveAttribute('href', '/speakers');
+	await nav.getByRole('link', { name: 'Speakers' }).click();
+	await expect(heading).toHaveText('Speakers');
+	const speakersHeading = await heading.boundingBox();
+	expect(speakersHeading.x).toBeCloseTo(eventsHeading.x, 0);
+	expect(speakersHeading.y).toBeCloseTo(eventsHeading.y, 0);
+	expect(speakersHeading.height).toBeCloseTo(eventsHeading.height, 0);
 	await nav.getByRole('link', { name: 'Venues', exact: true }).click();
 	await expect(page).toHaveURL(venues.href);
 	await expect(nav.getByRole('link', { name: 'Venues' })).toHaveAttribute('aria-current', 'page');
 	await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText('Venues');
 	await expect(page.getByText('LivingDocs', { exact: true })).toBeVisible();
+	const venuesHeading = await heading.boundingBox();
+	expect(venuesHeading.x).toBeCloseTo(eventsHeading.x, 0);
+	expect(venuesHeading.y).toBeCloseTo(eventsHeading.y, 0);
+	expect(venuesHeading.height).toBeCloseTo(eventsHeading.height, 0);
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'Venues' })).toBeVisible();
 
-	await page.setViewportSize({ width: 390, height: 844 });
+	await page.setViewportSize({ width: 320, height: 844 });
 	const menu = page.getByLabel('Navigation menu', { exact: true });
 	await expect(nav).toHaveCount(0);
 	await menu.click();
@@ -713,8 +730,32 @@ test('loads additional speakers in Solid and opens a profile with its assigned t
 	await page.goto(new URL('/speakers', dash).href);
 	await expect(page.getByRole('heading', { name: 'Speakers', exact: true })).toBeVisible();
 	await expect(page.locator('.speaker-grid li')).toHaveCount(30);
-	await page.getByRole('button', { name: 'Load more speakers' }).scrollIntoViewIfNeeded();
+	const grid = page.locator('.speaker-grid');
+	for (const [width, columns] of [
+		[1280, 5],
+		[560, 4],
+		[320, 3],
+	]) {
+		await page.setViewportSize({ width, height: 700 });
+		expect(
+			await grid.evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(' ')),
+		).toHaveLength(columns);
+		expect(await page.locator('body').evaluate((body) => body.scrollWidth - body.clientWidth)).toBe(
+			0,
+		);
+	}
+	await page.route(
+		(url) => url.pathname === '/api/speakers' && url.searchParams.has('afterId'),
+		(route) => route.fulfill({ status: 503 }),
+		{ times: 1 },
+	);
+	const more = page.getByRole('button', { name: 'Load more speakers' });
+	await more.scrollIntoViewIfNeeded();
+	await expect(page.getByRole('status')).toHaveText('Could not load more speakers. Try again.');
+	await expect(grid.locator('li')).toHaveCount(30);
+	await more.press('Enter');
 	await expect(page.locator('.speaker-grid li')).toHaveCount(32);
+	await expect(grid.locator('li').nth(30).getByRole('link')).toBeFocused();
 	await page.getByRole('link', { name: /Zoe Speaker/ }).click();
 	await expect(page).toHaveURL(new URL(`/speakers/${speaker.id}`, dash).href);
 	await expect(page.getByRole('heading', { name: 'Zoe Speaker' })).toBeVisible();
@@ -786,8 +827,18 @@ test('uploads, replaces, and removes a speaker photo in Solid', async ({ page, w
 	const first = await readPhoto();
 	const oldKey = `speakers/${speaker.id}/${first.photo_version}`;
 	expect(await speakerPhotos.head(oldKey)).not.toBeNull();
-	const image = new URL(`${first.photo_url}?v=${first.photo_version}&w=128`, dash);
-	expect((await page.request.get(image.href)).headers()['content-type']).toContain('image/webp');
+	for (const width of [64, 128, 192]) {
+		const path = `${first.photo_url}?v=${first.photo_version}&w=${width}`;
+		const solidImage = await page.request.get(new URL(path, dash).href);
+		const legacyImage = await page.request.get(new URL(path, url).href);
+		expect(solidImage.status()).toBe(200);
+		expect(legacyImage.status()).toBe(200);
+		expect(solidImage.headers()['content-type']).toContain('image/webp');
+		expect(await legacyImage.body()).toEqual(await solidImage.body());
+	}
+	expect((await page.request.get(new URL(`${first.photo_url}?w=999`, dash).href)).status()).toBe(
+		400,
+	);
 
 	await page.getByRole('link', { name: 'Change photo' }).click();
 	await expect(page.locator('[data-current-photo]')).toBeVisible();
