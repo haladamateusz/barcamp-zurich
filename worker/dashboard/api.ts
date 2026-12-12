@@ -18,7 +18,7 @@ import {
 	setTalkPresented,
 } from '../lib/event-talks';
 import { readUrlEncodedForm } from '../lib/read-form';
-import { ensurePollQrCodes, pollQrKey, removePollQrCodes } from '../lib/poll-qr-codes';
+import { ensurePollQrCodes, readPollQrCode, removePollQrCodes } from '../lib/poll-qr-codes';
 import {
 	broadcastSpeakerPhotoChange,
 	loadSpeakerForPhoto,
@@ -358,9 +358,9 @@ routes
 		if (!event?.poll_id) return jsonError('Poll not found.', 404);
 		const kind = c.req.param('kind');
 		if (kind !== 'vote' && kind !== 'submit-talk') return jsonError('QR code not found.', 404);
-		const object = await c.env.QR_CODES.get(pollQrKey(event.poll_id, kind));
-		if (!object) return jsonError('QR code not found. Generate the event QR codes first.', 404);
-		return new Response(object.body, {
+		const qr = await readPollQrCode(event.poll_id, kind);
+		if (!qr) return jsonError('QR code not found. Generate the event QR codes first.', 404);
+		return new Response(qr, {
 			headers: {
 				'Content-Type': 'image/svg+xml; charset=utf-8',
 				'Content-Disposition': `inline; filename="${kind}-${event.poll_id}.svg"`,

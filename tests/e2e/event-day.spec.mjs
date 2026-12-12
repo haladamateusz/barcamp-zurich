@@ -196,6 +196,7 @@ test('stores scannable participation QR codes on creation and repairs missing co
 			const context = canvas.getContext('2d');
 			context.drawImage(image, 0, 0);
 			const pixels = context.getImageData(0, 0, 600, 600);
+			const backgroundAlpha = pixels.data[3];
 			let logoPixels = 0;
 			for (let y = 270; y < 330; y++) {
 				for (let x = 270; x < 330; x++) {
@@ -203,9 +204,17 @@ test('stores scannable participation QR codes on creation and repairs missing co
 					if (pixels.data[offset + 2] > pixels.data[offset] + 100) logoPixels++;
 				}
 			}
-			return { target: window.jsQR(pixels.data, 600, 600)?.data, logoPixels };
+			const targets = ['#ffffff', '#0a0a0a'].map((background) => {
+				context.fillStyle = background;
+				context.fillRect(0, 0, 600, 600);
+				context.drawImage(image, 0, 0);
+				const { data } = context.getImageData(0, 0, 600, 600);
+				return window.jsQR(data, 600, 600)?.data;
+			});
+			return { targets, backgroundAlpha, logoPixels };
 		}, svg);
-		expect(decoded.target).toBe(target);
+		expect(decoded.targets).toEqual([target, target]);
+		expect(decoded.backgroundAlpha).toBe(0);
 		expect(decoded.logoPixels).toBeGreaterThan(100);
 		expect((await page.request.head(endpoint, { headers })).status()).toBe(200);
 		expect((await page.request.get(endpoint)).status()).toBe(403);
@@ -280,14 +289,46 @@ test('serves public Astro QR pages with stored images and respects participation
 			await expect
 				.poll(() => page.locator('body').evaluate((body) => body.scrollWidth - body.clientWidth))
 				.toBe(0);
-			await page.screenshot({
-				path: test.info().outputPath(`${kind}-qr-${width}.png`),
-				fullPage: true,
-			});
+			for (const colorScheme of ['light', 'dark']) {
+				await page.emulateMedia({ colorScheme });
+				await expect(page.locator('html')).toHaveCSS(
+					'background-color',
+					colorScheme === 'dark' ? 'rgb(10, 10, 10)' : 'rgb(255, 255, 255)',
+				);
+				await page.screenshot({
+					path: test.info().outputPath(`${kind}-qr-${width}-${colorScheme}.png`),
+					fullPage: true,
+				});
+			}
 		}
 		expect((await page.request.head(new URL(path, url).href)).status()).toBe(200);
 		expect((await page.request.post(new URL(path, url).href)).status()).toBe(405);
 	}
+	const voteKey = `polls/${pollId}/vote.svg`;
+	const currentVoteQr = await qrCodes.get(voteKey);
+	const currentSvg = await currentVoteQr.text();
+	const legacyQr = await qrCodes.put(
+		voteKey,
+		currentSvg.replace('fill="transparent"', 'fill="#ffffff"'),
+		{
+			customMetadata: { ...currentVoteQr.customMetadata, designHash: 'previous-design' },
+			httpMetadata: currentVoteQr.httpMetadata,
+		},
+	);
+	await page.goto(new URL(`/vote/${pollId}/qr`, url).href);
+	const updatedImage = page.getByRole('img', { name: 'Scan to vote · Test Barcamp' });
+	const updatedSrc = await updatedImage.getAttribute('src');
+	const updatedSvg = Buffer.from(updatedSrc.split(',')[1], 'base64').toString();
+	expect(updatedSvg).toContain('fill="transparent"');
+	expect((await qrCodes.head(voteKey)).version).toBe(legacyQr.version);
+	expect(
+		(
+			await page.request.post(new URL(`/api/events/${eventId}/qr-codes`, dashboard).href, {
+				headers: { 'Cf-Access-Jwt-Assertion': token, Origin: dashboard.origin },
+			})
+		).status(),
+	).toBe(200);
+	expect((await qrCodes.head(voteKey)).customMetadata).toEqual(currentVoteQr.customMetadata);
 	await db.prepare('UPDATE polls SET voting_open = 0 WHERE id = ?').bind(pollId).run();
 	await page.goto(new URL(`/vote/${pollId}/qr`, url).href);
 	await expect(page.getByRole('heading', { name: 'Voting is closed' })).toBeVisible();

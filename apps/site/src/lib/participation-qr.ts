@@ -1,6 +1,5 @@
-import { env } from 'cloudflare:workers';
 import { loadPoll, parsePollId } from '../../../../worker/lib/talk-voting';
-import { pollQrKey, type PollQrKind } from '../../../../worker/lib/poll-qr-codes';
+import { readPollQrCode, type PollQrKind } from '../../../../worker/lib/poll-qr-codes';
 
 export interface ParticipationQrPage {
 	status: number;
@@ -35,13 +34,13 @@ export async function loadParticipationQrPage(
 				icon: 'clock',
 			};
 		}
-		const object = await env.QR_CODES.get(pollQrKey(pollId, kind));
-		if (!object) return { ...unavailable, status: 503 };
+		const qr = await readPollQrCode(pollId, kind);
+		if (!qr) return { ...unavailable, status: 503 };
 		return {
 			status: 200,
 			heading: kind === 'vote' ? 'Scan to vote' : 'Scan to submit a talk',
 			eventTitle: poll.title,
-			qr: `data:image/svg+xml;base64,${btoa(await object.text())}`,
+			qr: `data:image/svg+xml;base64,${btoa(qr)}`,
 		};
 	} catch (error) {
 		console.error('Could not load participation QR code', error);

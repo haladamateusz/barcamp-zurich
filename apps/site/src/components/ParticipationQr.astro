@@ -9,7 +9,7 @@ interface Props {
 const { page } = Astro.props;
 ---
 
-<html lang="en" class:list={{ 'qr-document': page.qr }}>
+<html lang="en">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -63,14 +63,6 @@ const { page } = Astro.props;
 </html>
 
 <style>
-	.qr-document {
-		color-scheme: only light;
-		--color-page: #ffffff;
-		--color-text: #101010;
-		--color-action: #101010;
-		--color-action-text: #fafafa;
-	}
-
 	.participation-page {
 		padding-block: var(--space-2xl);
 	}
@@ -107,6 +99,5 @@ const { page } = Astro.props;
 		display: block;
 		inline-size: min(100%, 75dvh);
 		block-size: auto;
-		border-radius: var(--space-sm);
 	}
 </style>
