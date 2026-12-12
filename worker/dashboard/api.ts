@@ -18,6 +18,7 @@ import {
 	setTalkPresented,
 } from '../lib/event-talks';
 import { readUrlEncodedForm } from '../lib/read-form';
+import { ensurePollQrCodes, pollQrKey, removePollQrCodes } from '../lib/poll-qr-codes';
 import {
 	broadcastSpeakerPhotoChange,
 	loadSpeakerForPhoto,
@@ -48,7 +49,12 @@ import {
 const resourceId = new RegExp(`^${dashboardIdPattern}$`, 'i');
 type BackgroundContext = Pick<ExecutionContext, 'waitUntil'>;
 
-async function saveEvent(request: Request, context: BackgroundContext, id?: string) {
+async function saveEvent(
+	request: Request,
+	context: BackgroundContext,
+	websiteOrigin: string,
+	id?: string,
+) {
 	const form = await readUrlEncodedForm(request, 8192);
 	const requestId = id ?? form?.get('request_id') ?? null;
 	if (!id && !isEventRequestId(requestId))
@@ -65,6 +71,9 @@ async function saveEvent(request: Request, context: BackgroundContext, id?: stri
 	}
 	if (!requestId) return jsonError('The form could not be read. Try again.', 400);
 	await createDashboardEvent(requestId, details);
+	const created = await loadDashboardEvent(requestId);
+	if (!created?.poll_id) throw new Error('Created event has no poll.');
+	await ensurePollQrCodes(created.poll_id, websiteOrigin);
 	return Response.json({ id: requestId } satisfies EventSaved, {
 		status: 201,
 		headers: dashboardHeaders,
@@ -129,6 +138,13 @@ async function removeEvent(request: Request, id: string, context: BackgroundCont
 	const removed = await removeDashboardEvent(id);
 	if (!removed) return jsonError('Event not found.', 404);
 	refreshVoteResults(context, event.poll_id);
+	if (event.poll_id) {
+		context.waitUntil(
+			removePollQrCodes(event.poll_id).catch((error) => {
+				console.error('Could not remove poll QR codes', error);
+			}),
+		);
+	}
 	const past = removed.starts_at < Date.now() / 1000;
 	return Response.json({ past } satisfies EventRemoved, { headers: dashboardHeaders });
 }
@@ -297,12 +313,39 @@ routes
 		const events = await loadDashboardEvents(c.req.query('events') === 'past');
 		return c.json({ events, websiteOrigin: c.var.websiteOrigin } satisfies EventsResponse);
 	})
-	.post('/events', (c) => saveEvent(c.req.raw, c.executionCtx))
+	.post('/events', (c) => saveEvent(c.req.raw, c.executionCtx, c.var.websiteOrigin))
 	.all('/events', () => methodNotAllowed('GET, HEAD, POST'))
 	.get(eventPath, (c) => readEvent(c.req.param('eventId'), c.var.websiteOrigin))
-	.patch(eventPath, (c) => saveEvent(c.req.raw, c.executionCtx, c.req.param('eventId')))
+	.patch(eventPath, (c) =>
+		saveEvent(c.req.raw, c.executionCtx, c.var.websiteOrigin, c.req.param('eventId')),
+	)
 	.delete(eventPath, (c) => removeEvent(c.req.raw, c.req.param('eventId'), c.executionCtx))
 	.all(eventPath, () => methodNotAllowed('GET, HEAD, PATCH, DELETE'))
+	.post(`${eventPath}/qr-codes`, async (c) => {
+		const event = await loadDashboardEvent(c.req.param('eventId'));
+		if (!event) return jsonError('Event not found.', 404);
+		if (!event.poll_id) return jsonError('No poll attached to this event.', 409);
+		await ensurePollQrCodes(event.poll_id, c.var.websiteOrigin);
+		const base = `/api/events/${event.id}/qr-codes`;
+		return c.json({ vote: `${base}/vote`, submitTalk: `${base}/submit-talk` });
+	})
+	.all(`${eventPath}/qr-codes`, () => methodNotAllowed('POST'))
+	.get(`${eventPath}/qr-codes/:kind{vote|submit-talk}`, async (c) => {
+		const event = await loadDashboardEvent(c.req.param('eventId'));
+		if (!event?.poll_id) return jsonError('Poll not found.', 404);
+		const kind = c.req.param('kind');
+		if (kind !== 'vote' && kind !== 'submit-talk') return jsonError('QR code not found.', 404);
+		const object = await c.env.QR_CODES.get(pollQrKey(event.poll_id, kind));
+		if (!object) return jsonError('QR code not found. Generate the event QR codes first.', 404);
+		return new Response(object.body, {
+			headers: {
+				'Content-Type': 'image/svg+xml; charset=utf-8',
+				'Content-Disposition': `inline; filename="${kind}-${event.poll_id}.svg"`,
+				'X-Content-Type-Options': 'nosniff',
+			},
+		});
+	})
+	.all(`${eventPath}/qr-codes/:kind{vote|submit-talk}`, readOnly)
 	.get(`${eventPath}/talks`, (c) => readEvent(c.req.param('eventId'), c.var.websiteOrigin, true))
 	.all(`${eventPath}/talks`, readOnly)
 	.patch(`${eventPath}/settings`, (c) =>

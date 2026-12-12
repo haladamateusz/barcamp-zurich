@@ -1,0 +1,14 @@
+---
+import ParticipationQr from '../../../components/ParticipationQr.astro';
+import { loadParticipationQrPage } from '../../../lib/participation-qr';
+
+const headers = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' };
+if (Astro.request.method !== 'GET' && Astro.request.method !== 'HEAD') {
+	return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD' } });
+}
+const page = await loadParticipationQrPage(Astro.params.pollId ?? '', 'vote');
+Astro.response.status = page.status;
+for (const [name, value] of Object.entries(headers)) Astro.response.headers.set(name, value);
+---
+
+<ParticipationQr page={page} />

@@ -90,6 +90,27 @@ both frontends for the same Worker. The deploy workflow uses Astro's generated
 `dist/server/wrangler.json`. The Worker mounts Hono for the dashboard's `/api/*`
 routes and forwards live-talk WebSocket upgrades to the existing Durable Object.
 
+Event creation also generates two SVG QR codes using `qr-code-styling`: one for
+`/vote/<poll UUID>` and one for `/submit-talk/<poll UUID>`. Both use
+`DASHBOARD_WEBSITE_ORIGIN`, the brand blue, and the Barcamp lion. They are saved in
+the `QR_CODES` R2 binding under `polls/<poll UUID>/vote.svg` and
+`polls/<poll UUID>/submit-talk.svg`. Before deploying this feature, create the EU
+bucket with `npx wrangler r2 bucket create barcamp-zurich-qr-codes --jurisdiction eu`.
+Local development and tests use an emulated bucket.
+
+The dashboard QR icons open the public Astro pages `/vote/<poll UUID>/qr` and
+`/submit-talk/<poll UUID>/qr`. Each page displays its stored QR and a link to the
+participation form. The QR itself encodes the form URL without `/qr`. Draft events
+and closed participation controls do not expose a QR on these pages.
+
+Authenticated maintainers can `POST /api/events/<event UUID>/qr-codes` to generate
+missing codes for existing events or retry an interrupted generation. Existing
+codes with matching destinations are reused. The response contains links to
+`GET /api/events/<event UUID>/qr-codes/vote` and `.../submit-talk`, which serve the
+stored SVGs. Event creation only returns success after both objects are stored;
+retrying with the same `request_id` repairs a partial save without creating a new
+event or poll. Removing an event schedules deletion of its QR codes.
+
 The dashboard serves Swagger UI at `/api/docs` and the OpenAPI document at
 `/api/openapi.json`. Both use the existing Cloudflare Access session. For local
 development, open `http://localhost:5173/api/docs` while both dev servers are running.

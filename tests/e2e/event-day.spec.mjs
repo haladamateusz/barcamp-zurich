@@ -1,6 +1,7 @@
 import { expect, test as base } from '@playwright/test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { http, HttpResponse } from 'msw';
+import { fileURLToPath } from 'node:url';
 import { addPollTalks, openPoll, stubTurnstile, withVotingWorker } from './worker.mjs';
 
 const test = base.extend({
@@ -83,6 +84,162 @@ async function setVisibility(organizer, visibility) {
 function skipFonts(page) {
 	return page.route('https://fonts.googleapis.com/**', (route) => route.abort());
 }
+
+test('stores scannable participation QR codes on creation and repairs missing codes idempotently', async ({
+	page,
+	worker,
+}) => {
+	const { db, dashboard, token, qrCodes } = worker;
+	const headers = { 'Cf-Access-Jwt-Assertion': token, Origin: dashboard.origin };
+	const venueId = await db.prepare('SELECT id FROM venues LIMIT 1').first('id');
+	const id = crypto.randomUUID();
+	const form = {
+		request_id: id,
+		title: 'QR event',
+		starts_at: '2099-01-01T18:00',
+		venue_id: venueId,
+	};
+	const createUrl = new URL('/api/events', dashboard).href;
+	const created = await page.request.post(createUrl, { headers, form });
+	expect(created.status()).toBe(201);
+	const pollId = await db.prepare('SELECT id FROM polls WHERE event_id = ?').bind(id).first('id');
+	await page.addScriptTag({ path: fileURLToPath(import.meta.resolve('jsqr')) });
+	const versions = [];
+	for (const kind of ['vote', 'submit-talk']) {
+		const target = `https://barcamp.zuerich/${kind}/${pollId}`;
+		const stored = await qrCodes.get(`polls/${pollId}/${kind}.svg`);
+		expect(stored.customMetadata.target).toBe(target);
+		expect(stored.httpMetadata.contentType).toBe('image/svg+xml; charset=utf-8');
+		versions.push(stored.version);
+		const endpoint = new URL(`/api/events/${id}/qr-codes/${kind}`, dashboard).href;
+		const response = await page.request.get(endpoint, { headers });
+		expect(response.status()).toBe(200);
+		expect(response.headers()['cache-control']).toBe('private, no-store');
+		const svg = await response.text();
+		await test.info().attach(`${kind}.svg`, { body: svg, contentType: 'image/svg+xml' });
+		expect(svg).toContain('#258dd0');
+		const decoded = await page.evaluate(async (svg) => {
+			const image = new Image();
+			image.src = `data:image/svg+xml;base64,${btoa(svg)}`;
+			await image.decode();
+			const canvas = document.createElement('canvas');
+			canvas.width = canvas.height = 600;
+			const context = canvas.getContext('2d');
+			context.drawImage(image, 0, 0);
+			const pixels = context.getImageData(0, 0, 600, 600);
+			let logoPixels = 0;
+			for (let y = 270; y < 330; y++) {
+				for (let x = 270; x < 330; x++) {
+					const offset = (y * 600 + x) * 4;
+					if (pixels.data[offset + 2] > pixels.data[offset] + 100) logoPixels++;
+				}
+			}
+			return { target: window.jsQR(pixels.data, 600, 600)?.data, logoPixels };
+		}, svg);
+		expect(decoded.target).toBe(target);
+		expect(decoded.logoPixels).toBeGreaterThan(100);
+		expect((await page.request.head(endpoint, { headers })).status()).toBe(200);
+		expect((await page.request.get(endpoint)).status()).toBe(403);
+	}
+	const generateUrl = new URL(`/api/events/${id}/qr-codes`, dashboard).href;
+	expect(
+		(
+			await page.request.post(generateUrl, {
+				headers: { ...headers, Origin: 'https://elsewhere.test' },
+			})
+		).status(),
+	).toBe(403);
+	expect((await page.request.post(generateUrl, { headers })).status()).toBe(200);
+	expect((await qrCodes.head(`polls/${pollId}/vote.svg`)).version).toBe(versions[0]);
+	await qrCodes.delete(`polls/${pollId}/submit-talk.svg`);
+	expect((await page.request.post(createUrl, { headers, form })).status()).toBe(201);
+	expect(await qrCodes.head(`polls/${pollId}/submit-talk.svg`)).not.toBeNull();
+	expect(
+		await db
+			.prepare('SELECT COUNT(*) AS count FROM polls WHERE event_id = ?')
+			.bind(id)
+			.first('count'),
+	).toBe(1);
+	const missing = new URL(`/api/events/${crypto.randomUUID()}/qr-codes`, dashboard).href;
+	expect((await page.request.post(missing, { headers })).status()).toBe(404);
+	const unpolled = await addUpcomingEvent(db, 'No poll', '2099-01-01T18:00:00Z');
+	expect(
+		(
+			await page.request.post(new URL(`/api/events/${unpolled}/qr-codes`, dashboard).href, {
+				headers,
+			})
+		).status(),
+	).toBe(409);
+});
+
+test('serves public Astro QR pages with stored images and respects participation availability', async ({
+	page,
+	worker,
+}) => {
+	const { url, db, dashboard, token, qrCodes } = worker;
+	const { id: pollId } = await openPoll(db);
+	const eventId = await db
+		.prepare('SELECT event_id FROM polls WHERE id = ?')
+		.bind(pollId)
+		.first('event_id');
+	const generated = await page.request.post(
+		new URL(`/api/events/${eventId}/qr-codes`, dashboard).href,
+		{
+			headers: { 'Cf-Access-Jwt-Assertion': token, Origin: dashboard.origin },
+		},
+	);
+	expect(generated.status()).toBe(200);
+	await skipFonts(page);
+	for (const kind of ['vote', 'submit-talk']) {
+		const path = `/${kind}/${pollId}/qr`;
+		const heading = kind === 'vote' ? 'Scan to vote' : 'Scan to submit a talk';
+		const linkLabel = kind === 'vote' ? 'Open voting page' : 'Open talk submission page';
+		const response = await page.goto(new URL(path, url).href);
+		expect(response.status()).toBe(200);
+		expect(response.headers()['cache-control']).toBe('private, no-store');
+		await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+		const image = page.getByRole('img', { name: `${heading} · Test Barcamp` });
+		await expect(image).toHaveJSProperty('naturalWidth', 600);
+		const stored = await qrCodes.get(`polls/${pollId}/${kind}.svg`);
+		expect(await image.getAttribute('src')).toBe(
+			`data:image/svg+xml;base64,${Buffer.from(await stored.text()).toString('base64')}`,
+		);
+		await expect(page.getByRole('link', { name: linkLabel })).toHaveCount(0);
+		for (const width of [1280, 390]) {
+			await page.setViewportSize({ width, height: 900 });
+			await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width);
+			await page.screenshot({
+				path: test.info().outputPath(`${kind}-qr-${width}.png`),
+				fullPage: true,
+			});
+		}
+		expect((await page.request.head(new URL(path, url).href)).status()).toBe(200);
+		expect((await page.request.post(new URL(path, url).href)).status()).toBe(405);
+	}
+	await db.prepare('UPDATE polls SET voting_open = 0 WHERE id = ?').bind(pollId).run();
+	await page.goto(new URL(`/vote/${pollId}/qr`, url).href);
+	await expect(page.getByRole('heading', { name: 'Voting is closed' })).toBeVisible();
+	await expect(page.locator('.participation-qr-image')).toHaveCount(0);
+	await db.prepare('UPDATE events SET talk_submissions_open = 0 WHERE id = ?').bind(eventId).run();
+	await page.goto(new URL(`/submit-talk/${pollId}/qr`, url).href);
+	await expect(page.getByRole('heading', { name: 'Talk submissions are closed' })).toBeVisible();
+	await db.prepare('UPDATE events SET public = 0 WHERE id = ?').bind(eventId).run();
+	for (const kind of ['vote', 'submit-talk']) {
+		expect((await page.goto(new URL(`/${kind}/${pollId}/qr`, url).href)).status()).toBe(404);
+		await expect(page.locator('.participation-qr-image')).toHaveCount(0);
+		expect((await page.request.get(new URL(`/${kind}/invalid/qr`, url).href)).status()).toBe(400);
+		expect(
+			(await page.request.get(new URL(`/${kind}/${crypto.randomUUID()}/qr`, url).href)).status(),
+		).toBe(404);
+	}
+	await db
+		.prepare('UPDATE events SET public = 1, talk_submissions_open = 1 WHERE id = ?')
+		.bind(eventId)
+		.run();
+	await qrCodes.delete(`polls/${pollId}/submit-talk.svg`);
+	expect((await page.goto(new URL(`/submit-talk/${pollId}/qr`, url).href)).status()).toBe(503);
+	await expect(page.getByRole('heading', { name: 'QR code unavailable' })).toBeVisible();
+});
 
 test('moves authenticated bookmarks to Solid and keeps legacy read endpoints working', async ({
 	page,
@@ -189,9 +346,12 @@ test('runs an event from Solid dashboard creation through attendee voting and fi
 
 	await skipFonts(page);
 	await stubTurnstile(page);
-	const submissionLink = organizer.getByRole('link', { name: 'Open talk submission page' });
-	await expect(submissionLink).toHaveAttribute('href', /\/submit-talk\/[a-f0-9-]{36}$/);
-	const submissionPath = new URL(await submissionLink.getAttribute('href')).pathname;
+	const submissionLink = organizer.getByRole('link', { name: 'Open talk submission QR code' });
+	await expect(submissionLink).toHaveAttribute('href', /\/submit-talk\/[a-f0-9-]{36}\/qr$/);
+	const submissionQrPath = new URL(await submissionLink.getAttribute('href')).pathname;
+	const submissionPath = submissionQrPath.replace(/\/qr$/, '');
+	await page.goto(new URL(submissionQrPath, url).href);
+	await expect(page.getByRole('heading', { name: 'Scan to submit a talk' })).toBeVisible();
 	await page.goto(new URL(submissionPath, url).href);
 	await page.getByRole('textbox', { name: 'Talk title' }).fill(talkTitle);
 	await page.getByRole('textbox', { name: 'Speaker name' }).fill('Attendee Speaker');
@@ -204,11 +364,14 @@ test('runs an event from Solid dashboard creation through attendee voting and fi
 	await expect(voting).toBeChecked();
 
 	const votingHref = await organizer
-		.getByRole('link', { name: 'Open voting page' })
+		.getByRole('link', { name: 'Open voting QR code' })
 		.getAttribute('href');
-	const votingPath = new URL(votingHref).pathname;
+	const votingQrPath = new URL(votingHref).pathname;
+	const votingPath = votingQrPath.replace(/\/qr$/, '');
 	expect(votingPath).toMatch(/^\/vote\/[a-f0-9-]{36}$/);
 	expect(submissionPath).toBe(votingPath.replace('/vote/', '/submit-talk/'));
+	await page.goto(new URL(votingQrPath, url).href);
+	await expect(page.getByRole('heading', { name: 'Scan to vote' })).toBeVisible();
 	await page.goto(new URL(votingPath, url).href);
 	await page.getByRole('checkbox', { name: new RegExp(talkTitle) }).check();
 	await page.getByRole('button', { name: 'Vote', exact: true }).click();
@@ -585,6 +748,12 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 	expect(visibility).toBe(0);
 
 	const voting = page.getByRole('switch', { name: 'Voting', exact: true });
+	const participation = page.getByRole('region', { name: 'Participation controls' });
+	await participation.locator('.participation-label').filter({ hasText: 'Voting' }).click();
+	await expect(voting).not.toBeChecked();
+	const votingQr = participation.getByRole('link', { name: 'Open voting QR code' });
+	await expect(votingQr).toHaveAttribute('aria-disabled', 'true');
+	await expect(votingQr).not.toHaveAttribute('href');
 	const wrongOrigin = await page.request.patch(new URL(`/api/events/${id}/settings`, dash).href, {
 		headers: { Origin: url.origin },
 		form: { voting_open: '1' },
@@ -630,15 +799,16 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 		settingsReady.resolve();
 	}
 	await expect(voting).toBeChecked();
-	await expect(page.getByRole('link', { name: 'Open voting page' })).toHaveAttribute(
+	await expect(page.getByRole('link', { name: 'Open voting QR code' })).toHaveAttribute(
 		'href',
-		`https://barcamp.zuerich/vote/${pollId}`,
+		`https://barcamp.zuerich/vote/${pollId}/qr`,
 	);
 	await submissions.click();
 	await expect(submissions).toBeChecked();
 	await page.reload();
 	await expect(voting).toBeChecked();
 	await expect(submissions).toBeChecked();
+	await participation.screenshot({ path: test.info().outputPath('participation-mobile.png') });
 
 	const [talkId] = await addPollTalks(db, pollId, 'Talk removed with the event');
 	await db
@@ -655,6 +825,9 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 	await expect(page.getByRole('link', { name: 'Edited Solid event' })).toHaveCount(0);
 	expect(await db.prepare('SELECT id FROM events WHERE id = ?').bind(id).first()).toBeNull();
 	expect(await db.prepare('SELECT id FROM polls WHERE id = ?').bind(pollId).first()).toBeNull();
+	await expect
+		.poll(async () => (await worker.qrCodes.list({ prefix: `polls/${pollId}/` })).objects.length)
+		.toBe(0);
 	expect(await db.prepare('SELECT id FROM talks WHERE id = ?').bind(talkId).first()).toBeNull();
 	expect(
 		await db.prepare('SELECT poll_id FROM votes WHERE poll_id = ?').bind(pollId).first(),

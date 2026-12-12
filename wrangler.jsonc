@@ -28,6 +28,11 @@
 	],
 	"r2_buckets": [
 		{
+			"binding": "QR_CODES",
+			"bucket_name": "barcamp-zurich-qr-codes",
+			"jurisdiction": "eu"
+		},
+		{
 			"binding": "SPEAKER_PHOTOS",
 			"bucket_name": "barcamp-zurich-speaker-photos",
 			"jurisdiction": "eu"

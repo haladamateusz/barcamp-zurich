@@ -111,7 +111,7 @@ export const dashboardOpenApi = {
 			},
 			post: {
 				tags: ['Events'],
-				summary: 'Create an event and a closed poll',
+				summary: 'Create an event, a closed poll, and both participation QR codes in R2',
 				requestBody: form(
 					object(
 						{
@@ -122,6 +122,44 @@ export const dashboardOpenApi = {
 					),
 				),
 				responses: { 201: json('Event created.', ref('EventSaved')), 400: invalid, ...errors },
+			},
+		},
+		'/events/{eventId}/qr-codes': {
+			parameters: [eventId],
+			post: {
+				tags: ['Events'],
+				summary: 'Generate missing participation QR codes and store them in R2',
+				description:
+					'Uses the poll UUID and configured public website origin. Existing matching codes are reused. Also runs automatically when creating an event.',
+				responses: {
+					200: json('Links to the stored SVGs.', object({ vote: string, submitTalk: string })),
+					404: missing,
+					409: json('No poll attached to this event.', ref('ApiError')),
+					...errors,
+				},
+			},
+		},
+		'/events/{eventId}/qr-codes/{kind}': {
+			parameters: [
+				eventId,
+				{
+					name: 'kind',
+					in: 'path',
+					required: true,
+					schema: { type: 'string', enum: ['vote', 'submit-talk'] },
+				},
+			],
+			get: {
+				tags: ['Events'],
+				summary: 'Read a stored participation QR code',
+				responses: {
+					200: {
+						description: 'Blue rounded QR code with the Barcamp lion.',
+						content: { 'image/svg+xml': { schema: string } },
+					},
+					404: missing,
+					...errors,
+				},
 			},
 		},
 		'/events/{eventId}': {

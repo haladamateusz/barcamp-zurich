@@ -7,9 +7,9 @@ const switches = [
 		setting: 'talk_submissions_open',
 		label: 'Talk submissions',
 		path: '/submit-talk',
-		linkLabel: 'Open talk submission page',
+		linkLabel: 'Open talk submission QR code',
 	},
-	{ setting: 'voting_open', label: 'Voting', path: '/vote', linkLabel: 'Open voting page' },
+	{ setting: 'voting_open', label: 'Voting', path: '/vote', linkLabel: 'Open voting QR code' },
 ] as const;
 
 export function Participation(props: {
@@ -23,7 +23,7 @@ export function Participation(props: {
 	const participationLink = ({ setting, path }: (typeof switches)[number]) => {
 		const event = props.event;
 		return event.public === 1 && event.poll_id && (values()[setting] ?? event[setting]) === 1
-			? new URL(`${path}/${event.poll_id}`, props.websiteOrigin).href
+			? new URL(`${path}/${event.poll_id}/qr`, props.websiteOrigin).href
 			: undefined;
 	};
 
@@ -53,7 +53,8 @@ export function Participation(props: {
 			</Show>
 			<div class="participation-switches">
 				<For each={switches}>
-					{({ setting, label }) => {
+					{(control) => {
+						const { setting, label } = control;
 						const value = () => values()[setting] ?? props.event[setting];
 						const reason = () =>
 							!props.canChange
@@ -64,26 +65,56 @@ export function Participation(props: {
 						const reasonId = `${setting}-reason`;
 						return (
 							<div>
-								<button
-									type="button"
-									role="switch"
-									aria-checked={value() === 1}
-									aria-label={label}
-									aria-disabled={reason() || pending() ? true : undefined}
-									data-saving={!reason() && pending() ? '' : undefined}
-									aria-describedby={reason() ? reasonId : undefined}
-									onClick={() => {
-										if (!reason()) void toggle(setting, value() !== 1);
-									}}
-								>
-									<span aria-hidden="true">
+								<div class="participation-row">
+									<span class="participation-label">
 										{label}
 										<span class="switch-state">
 											{value() === null ? 'No poll attached' : value() === 1 ? 'Open' : 'Closed'}
 										</span>
 									</span>
-									<span class="switch-track" aria-hidden="true"></span>
-								</button>
+									<Show
+										when={participationLink(control)}
+										fallback={
+											<span
+												class="participation-qr"
+												aria-disabled="true"
+												role="link"
+												aria-label={control.linkLabel}
+												title={`${label} is unavailable`}
+											>
+												<QrIcon />
+											</span>
+										}
+									>
+										{(link) => (
+											<a
+												class="participation-qr"
+												href={link()}
+												target="_blank"
+												rel="noopener noreferrer"
+												aria-label={control.linkLabel}
+												title={control.linkLabel}
+											>
+												<QrIcon />
+											</a>
+										)}
+									</Show>
+									<button
+										class="participation-toggle"
+										type="button"
+										role="switch"
+										aria-checked={value() === 1}
+										aria-label={label}
+										aria-disabled={reason() || pending() ? true : undefined}
+										data-saving={!reason() && pending() ? '' : undefined}
+										aria-describedby={reason() ? reasonId : undefined}
+										onClick={() => {
+											if (!reason()) void toggle(setting, value() !== 1);
+										}}
+									>
+										<span class="switch-track" aria-hidden="true"></span>
+									</button>
+								</div>
 								<Show when={reason() && value() !== null}>
 									<p class="switch-state" id={reasonId}>
 										{reason()}
@@ -99,17 +130,27 @@ export function Participation(props: {
 					}}
 				</For>
 			</div>
-			<For each={switches}>
-				{(control) => (
-					<Show when={participationLink(control)}>
-						{(link) => (
-							<a class="dashboard-action dashboard-action--secondary" href={link()}>
-								{control.linkLabel}
-							</a>
-						)}
-					</Show>
-				)}
-			</For>
 		</section>
+	);
+}
+
+function QrIcon() {
+	return (
+		<svg
+			width="20"
+			height="20"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.75"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<rect x="3" y="3" width="6" height="6" rx="1" />
+			<rect x="15" y="3" width="6" height="6" rx="1" />
+			<rect x="3" y="15" width="6" height="6" rx="1" />
+			<path d="M15 15h2v2h-2zM21 15v3M15 21h3v-2h3v2M12 3v3M3 12h3M12 9v3h3M9 12v3M12 18v3M18 12h3" />
+		</svg>
 	);
 }

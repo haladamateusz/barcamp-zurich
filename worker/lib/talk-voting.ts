@@ -28,13 +28,14 @@ interface Poll {
 	title: string;
 	starts_at: number;
 	voting_open: number;
+	talk_submissions_open: number;
 }
 
 export function loadPoll(pollId: string) {
 	return env.DB.prepare(
 		`
 		SELECT polls.id, polls.legacy_voter_day, polls.event_id, events.title, events.starts_at,
-			polls.voting_open
+			polls.voting_open, events.talk_submissions_open
 		FROM polls
 		JOIN events ON events.id = polls.event_id
 		WHERE polls.id = ?1 AND events.public = 1
