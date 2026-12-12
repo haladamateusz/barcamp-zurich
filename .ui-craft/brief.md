@@ -22,6 +22,8 @@ Default page background with left-aligned headline and explanation on the left, 
 
 ## Learned constraints
 
+- **2026-12-12** — Use the Astro homepage’s [Google Maps link in Next event](../apps/site/src/components/NextEvent.astro) as the pattern for text links across the public site and dashboard. Use the brand link color with no underline, a color change on hover, and a visible keyboard focus outline. For external links and links that open in a new tab, place the same arrow-out-of-a-square icon immediately after the label.
+
 - **2026-12-12** — Keep the Next event location link icon immediately after the final word of the address, including when the address wraps, so it follows “Zürich” on the last line.
 
 - **2026-12-09** — Use the Voting closed pattern for full-page unavailable states. Render `Confirmation` inside `.content-container--outcome` to center the status icon and heading beneath the navbar. Use the clock for closed voting and the circled X for unavailable content. Include a short explanation when it adds context and at most one action leading to a useful destination, such as Back to events. Omit retry controls. This keeps unavailable states recognizable and gives users a clear way onward.

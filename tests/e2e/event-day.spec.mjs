@@ -821,6 +821,12 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 
 	const voting = page.getByRole('switch', { name: 'Voting', exact: true });
 	const participation = page.getByRole('region', { name: 'Participation controls' });
+	const votingForm = participation.getByRole('link', { name: 'Voting (opens in a new tab)' });
+	const submissionsForm = participation.getByRole('link', {
+		name: 'Talk submissions (opens in a new tab)',
+	});
+	await expect(votingForm).toHaveCount(0);
+	await expect(submissionsForm).toHaveCount(0);
 	await participation.locator('.participation-label').filter({ hasText: 'Voting' }).click();
 	await expect(voting).not.toBeChecked();
 	const votingQr = participation.getByRole('link', { name: 'Open voting QR code' });
@@ -867,20 +873,37 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 			await expect(control.locator('.switch-track')).toHaveCSS('opacity', '1');
 		}
 		await expect(voting).not.toBeChecked();
+		await expect(votingForm).toHaveCount(0);
 	} finally {
 		settingsReady.resolve();
 	}
 	await expect(voting).toBeChecked();
+	await expect(votingForm).toHaveAttribute('href', `https://barcamp.zuerich/vote/${pollId}`);
+	await expect(votingForm).toHaveAttribute('target', '_blank');
 	await expect(page.getByRole('link', { name: 'Open voting QR code' })).toHaveAttribute(
 		'href',
 		`https://barcamp.zuerich/vote/${pollId}/qr`,
 	);
 	await submissions.click();
 	await expect(submissions).toBeChecked();
+	await expect(submissionsForm).toHaveAttribute(
+		'href',
+		`https://barcamp.zuerich/submit-talk/${pollId}`,
+	);
+	await expect(submissionsForm).toHaveAttribute('target', '_blank');
 	await page.reload();
 	await expect(voting).toBeChecked();
 	await expect(submissions).toBeChecked();
 	await participation.screenshot({ path: test.info().outputPath('participation-mobile.png') });
+	await voting.click();
+	await expect(votingForm).toHaveCount(0);
+	await expect(
+		participation
+			.locator('.participation-label')
+			.filter({ hasText: 'Voting' })
+			.locator('.participation-form-icon'),
+	).toBeVisible();
+	await expect(submissionsForm).toBeVisible();
 
 	const [talkId] = await addPollTalks(db, pollId, 'Talk removed with the event');
 	await db

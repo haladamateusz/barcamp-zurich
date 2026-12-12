@@ -20,13 +20,6 @@ export function Participation(props: {
 	const [values, setValues] = createSignal<Partial<DashboardEvent>>({});
 	const [pending, setPending] = createSignal('');
 	const [error, setError] = createSignal('');
-	const participationLink = ({ setting, path }: (typeof switches)[number]) => {
-		const event = props.event;
-		return event.public === 1 && event.poll_id && (values()[setting] ?? event[setting]) === 1
-			? new URL(`${path}/${event.poll_id}/qr`, props.websiteOrigin).href
-			: undefined;
-	};
-
 	async function toggle(setting: (typeof switches)[number]['setting'], enabled: boolean) {
 		if (pending()) return;
 		setPending(setting);
@@ -54,8 +47,14 @@ export function Participation(props: {
 			<div class="participation-switches">
 				<For each={switches}>
 					{(control) => {
-						const { setting, label } = control;
+						const { setting, label, path } = control;
 						const value = () => values()[setting] ?? props.event[setting];
+						const formLink = () => {
+							const event = props.event;
+							return event.public === 1 && event.poll_id && value() === 1
+								? new URL(`${path}/${event.poll_id}`, props.websiteOrigin).href
+								: undefined;
+						};
 						const reason = () =>
 							!props.canChange
 								? `${label} can’t be changed for past events.`
@@ -67,13 +66,34 @@ export function Participation(props: {
 							<div>
 								<div class="participation-row">
 									<span class="participation-label">
-										{label}
+										<Show
+											when={formLink()}
+											fallback={
+												<>
+													{label}
+													<FormLinkIcon />
+												</>
+											}
+										>
+											{(link) => (
+												<a
+													class="participation-form-link"
+													href={link()}
+													target="_blank"
+													rel="noopener noreferrer"
+												>
+													{label}
+													<FormLinkIcon />
+													<span class="visually-hidden"> (opens in a new tab)</span>
+												</a>
+											)}
+										</Show>
 										<span class="switch-state">
 											{value() === null ? 'No poll attached' : value() === 1 ? 'Open' : 'Closed'}
 										</span>
 									</span>
 									<Show
-										when={participationLink(control)}
+										when={formLink()}
 										fallback={
 											<span
 												class="participation-qr"
@@ -89,7 +109,7 @@ export function Participation(props: {
 										{(link) => (
 											<a
 												class="participation-qr"
-												href={link()}
+												href={`${link()}/qr`}
 												target="_blank"
 												rel="noopener noreferrer"
 												aria-label={control.linkLabel}
@@ -131,6 +151,27 @@ export function Participation(props: {
 				</For>
 			</div>
 		</section>
+	);
+}
+
+function FormLinkIcon() {
+	return (
+		<svg
+			class="participation-form-icon"
+			width="18"
+			height="18"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.75"
+			aria-hidden="true"
+		>
+			<path
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				d="M13.5 6H18m0 0v4.5M18 6l-7.5 7.5M10.5 7.5H7.125A1.125 1.125 0 0 0 6 8.625v8.25A1.125 1.125 0 0 0 7.125 18h8.25a1.125 1.125 0 0 0 1.125-1.125V13.5"
+			/>
+		</svg>
 	);
 }
 
