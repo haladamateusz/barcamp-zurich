@@ -11,16 +11,20 @@ try {
 		console.log(`Removed ${results[index].meta.changes} rows from local ${table}.`);
 	}
 
-	const bucket = env.SPEAKER_PHOTOS;
-	let deleted = 0;
-	// After deleting a page, list from the start again to get the remaining objects.
-	while (true) {
-		const { objects } = await bucket.list({ limit: 1000 });
-		if (objects.length === 0) break;
-		await bucket.delete(objects.map(({ key }) => key));
-		deleted += objects.length;
+	for (const [bucket, label] of [
+		[env.SPEAKER_PHOTOS, 'speaker photo'],
+		[env.QR_CODES, 'QR code'],
+	]) {
+		let deleted = 0;
+		// After deleting a page, list from the start again to get the remaining objects.
+		while (true) {
+			const { objects } = await bucket.list({ limit: 1000 });
+			if (objects.length === 0) break;
+			await bucket.delete(objects.map(({ key }) => key));
+			deleted += objects.length;
+		}
+		console.log(`Removed ${deleted} objects from the local ${label} bucket.`);
 	}
-	console.log(`Removed ${deleted} objects from the local speaker photo bucket.`);
 } finally {
 	await dispose();
 }

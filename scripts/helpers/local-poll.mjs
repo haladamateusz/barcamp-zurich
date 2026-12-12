@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getPlatformProxy } from 'wrangler';
 
@@ -14,9 +15,18 @@ export const day = new Intl.DateTimeFormat('en-CA', {
 }).format(new Date());
 
 export function d1Local(args, stdio = 'inherit') {
+	const persistPath = process.env.BARCAMP_LOCAL_PERSIST_PATH;
 	return execFileSync(
 		process.execPath,
-		[wrangler, 'd1', ...args, '--local', '--config', seedConfigPath],
+		[
+			wrangler,
+			'd1',
+			...args,
+			'--local',
+			'--config',
+			seedConfigPath,
+			...(persistPath ? ['--persist-to', persistPath] : []),
+		],
 		{
 			cwd: root,
 			encoding: 'utf8',
@@ -26,7 +36,13 @@ export function d1Local(args, stdio = 'inherit') {
 }
 
 export function openLocalStorage() {
-	return getPlatformProxy({ configPath: seedConfigPath, remoteBindings: false });
+	const persistPath = process.env.BARCAMP_LOCAL_PERSIST_PATH;
+	return getPlatformProxy({
+		configPath: seedConfigPath,
+		remoteBindings: false,
+		// Wrangler adds v3 to --persist-to; getPlatformProxy needs it explicitly.
+		...(persistPath ? { persist: { path: resolve(root, persistPath, 'v3') } } : {}),
+	});
 }
 
 export function sqlString(value) {

@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
-	// The Node seed opens the same local D1 database and R2 bucket as Astro.
+	// The Node seed opens the same local D1 database and R2 buckets as Astro.
 	"name": "barcamp-zurich",
 	"compatibility_date": "2026-11-23",
 	"d1_databases": [
@@ -10,5 +10,9 @@
 			"database_id": "0bb542d1-00f6-4a8d-9f9b-5c9dc1ba1d1d",
 		},
 	],
-	"r2_buckets": [{ "binding": "SPEAKER_PHOTOS", "bucket_name": "barcamp-zurich-speaker-photos" }],
+	"r2_buckets": [
+		{ "binding": "SPEAKER_PHOTOS", "bucket_name": "barcamp-zurich-speaker-photos" },
+		{ "binding": "QR_CODES", "bucket_name": "barcamp-zurich-qr-codes" }
+	],
+	"vars": { "DASHBOARD_WEBSITE_ORIGIN": "http://localhost:4321" },
 }

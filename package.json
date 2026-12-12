@@ -15,6 +15,7 @@
     "format": "prettier --write apps worker shared scripts tests '*.mjs'",
     "format:check": "prettier --check apps worker shared scripts tests '*.mjs'",
     "test:e2e": "npm run build && playwright test",
+    "test:local-data": "node --test tests/local-data.test.mjs",
     "preview": "npm run preview --workspace apps/site --",
     "astro": "npm exec --workspace apps/site -- astro",
     "seed-local": "node scripts/seed-local.mjs",

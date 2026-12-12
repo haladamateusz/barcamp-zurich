@@ -5,6 +5,7 @@ import { dayInZurich, parseZurichDateTime, zurichDayBounds } from '../shared/zur
 import { demoVenues, fillDemoVenues, insertDemoVenues } from './helpers/demo-venues.mjs';
 import { d1Local, day, sqlString } from './helpers/local-poll.mjs';
 import { seedSpeakerPhotos } from './helpers/seed-speaker-photos.mjs';
+import { seedPollQrCodes } from './helpers/seed-poll-qr-codes.mjs';
 
 const [todayVenue, upcomingVenue, ...pastVenues] = faker.helpers
 	.arrayElements(demoVenues, 5)
@@ -278,5 +279,6 @@ const statements = [
 
 // Wrangler runs the local statements in a single D1 batch.
 d1Local(['execute', 'DB', '--command', statements.join(';\n')]);
+await seedPollQrCodes();
 await seedSpeakerPhotos(todayStart);
 console.log(`Local poll data is ready for ${day} and ${tomorrow}.`);

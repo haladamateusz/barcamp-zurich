@@ -23,10 +23,11 @@ All commands are run from the root of the project, from a terminal:
 | :------------------------ | :----------------------------------------------- |
 | `npm install`             | Installs dependencies                            |
 | `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run seed-local`      | Seeds local D1 voting data and R2 speaker photos  |
-| `npm run purge-local`     | Deletes local events, talks, polls, votes, speakers, and speaker photos |
+| `npm run seed-local`      | Seeds local D1 voting data, R2 speaker photos, and participation QR codes |
+| `npm run purge-local`     | Deletes local events, talks, polls, votes, speakers, speaker photos, and QR codes |
 | `npm run build`           | Build your production site to `./dist/`          |
 | `npm run test:e2e`        | Run the voting flow in Chromium against a fresh local Worker |
+| `npm run test:local-data` | Verify seed, QR recovery, and purge against isolated local storage |
 | `npm run preview`         | Preview your build locally, before deploying     |
 | `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
 | `npm run astro -- --help` | Get help using the Astro CLI                     |
@@ -162,6 +163,13 @@ eight talks, a closed poll, and sample votes. Demo events get randomized venue n
 Rerunning the seed reuses the past events and the upcoming event for the same date,
 and replaces any fixture's original `Test venue` placeholder.
 
+The seed also generates both participation QR codes for every local poll with an
+event, including previously created polls. It uses the same generator as the Worker
+and stores the SVGs in the local `QR_CODES` bucket. The codes link to
+`http://localhost:4321/vote/<poll UUID>` and
+`http://localhost:4321/submit-talk/<poll UUID>`, using `DASHBOARD_WEBSITE_ORIGIN` in
+`wrangler.seed.jsonc`. Repeated runs reuse matching codes and repair missing ones.
+
 New demo talks get randomized consent for talk and photo publication. The seed
 fetches Pravatar portraits for consenting speakers from past demo events into local R2
 and leaves one consenting speaker per newly seeded past event without a photo. Today's generated lineup
@@ -172,8 +180,12 @@ consent on today's talk for their photo to appear.
 
 Run `npm run purge-local && npm run seed-local` for a fresh demo lineup. The purge
 deletes all local events, including manually created ones, along with talks, polls,
-votes, speakers, and the contents of the local speaker photo bucket. It keeps venues
+votes, speakers, and the contents of both local R2 buckets (speaker photos and QR codes). It keeps venues
 and the database schema.
+
+To run either script against isolated storage, set `BARCAMP_LOCAL_PERSIST_PATH` to
+a separate directory. Both the D1 commands and R2 bindings use that directory;
+omitting it keeps the normal shared local storage.
 
 For production, the Worker binds to the private R2 bucket
 `barcamp-zurich-speaker-photos` in the EU jurisdiction. The seed writes only to local R2.
