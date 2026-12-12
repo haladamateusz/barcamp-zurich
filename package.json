@@ -22,8 +22,10 @@
     "astro": "npm exec --workspace apps/site -- astro",
     "seed-local": "node scripts/seed-local.mjs",
     "purge-local": "node scripts/purge-local.mjs",
+    "reset:development": "node scripts/seed-local.mjs --reset-development",
     "generate-types": "wrangler types",
-    "dev:dashboard": "npm run dev --workspace apps/dashboard"
+    "dev:dashboard": "npm run dev --workspace apps/dashboard",
+    "build:development": "CLOUDFLARE_ENV=dev npm run build"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.9",

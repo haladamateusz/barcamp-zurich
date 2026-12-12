@@ -1,0 +1,55 @@
+name: Deploy development
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-development
+  queue: max
+
+jobs:
+  quality:
+    name: Quality checks
+    uses: ./.github/workflows/quality.yml
+
+  e2e:
+    name: End-to-end tests
+    uses: ./.github/workflows/e2e.yml
+
+  deploy:
+    name: Deploy development to Cloudflare
+    needs: [quality, e2e]
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: development
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.ENVIRONMENT_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Build Astro site
+        env:
+          CLOUDFLARE_ENV: dev
+        run: npm run build:site
+      - name: Build SolidJS dashboard
+        run: npm run build:dash
+      - name: Apply development migrations
+        run: npx wrangler d1 migrations apply DB --remote --env dev --config wrangler.jsonc
+      - name: Deploy development Worker
+        run: npx wrangler deploy --config dist/server/wrangler.json
+      - name: Purge and seed development data
+        if: github.event_name == 'workflow_dispatch'
+        run: npm run reset:development

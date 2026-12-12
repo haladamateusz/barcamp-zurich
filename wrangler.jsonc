@@ -7,48 +7,124 @@
 	"assets": {
 		"directory": "./dist/client",
 		"binding": "ASSETS",
-		"run_worker_first": ["/__dash", "/__dash/*"]
+		"run_worker_first": ["/__dash", "/__dash/*"],
 	},
 	"observability": {
-		"enabled": true
+		"enabled": true,
 	},
 	"ratelimits": [
 		{
 			"name": "TALK_SUBMISSION_RATE_LIMIT",
 			"namespace_id": "1002",
-			"simple": { "limit": 5, "period": 60 }
-		}
+			"simple": {
+				"limit": 5,
+				"period": 60,
+			},
+		},
 	],
 	"d1_databases": [
 		{
 			"binding": "DB",
 			"database_name": "barcamp-zurich",
-			"database_id": "0bb542d1-00f6-4a8d-9f9b-5c9dc1ba1d1d"
-		}
+			"database_id": "0bb542d1-00f6-4a8d-9f9b-5c9dc1ba1d1d",
+		},
 	],
 	"r2_buckets": [
 		{
 			"binding": "QR_CODES",
 			"bucket_name": "barcamp-zurich-qr-codes",
-			"jurisdiction": "eu"
+			"jurisdiction": "eu",
 		},
 		{
 			"binding": "SPEAKER_PHOTOS",
 			"bucket_name": "barcamp-zurich-speaker-photos",
-			"jurisdiction": "eu"
-		}
+			"jurisdiction": "eu",
+		},
 	],
-	"images": { "binding": "IMAGES" },
+	"images": {
+		"binding": "IMAGES",
+	},
 	"durable_objects": {
-		"bindings": [{ "name": "VOTE_RESULTS", "class_name": "VoteResults" }]
+		"bindings": [
+			{
+				"name": "VOTE_RESULTS",
+				"class_name": "VoteResults",
+			},
+		],
 	},
 	"migrations": [
-		{ "tag": "v1", "new_sqlite_classes": ["VoteResults"] }
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["VoteResults"],
+		},
 	],
 	"vars": {
 		"DASHBOARD_HOST": "dash.barcamp.zuerich",
 		"DASHBOARD_WEBSITE_ORIGIN": "https://barcamp.zuerich",
 		"TURNSTILE_SITE_KEY": "0x4AAAAAAGY5eNGucpesTWng",
-		"TURNSTILE_HOSTNAME": "barcamp-zurich.haladamateusz.workers.dev,barcamp.zuerich"
-	}
+		"TURNSTILE_HOSTNAME": "barcamp-zurich.haladamateusz.workers.dev,barcamp.zuerich",
+	},
+	"env": {
+		"dev": {
+			"name": "barcamp-zurich-dev",
+			"workers_dev": false,
+			"preview_urls": false,
+			"routes": [
+				{
+					"pattern": "dev.barcamp.zuerich",
+					"custom_domain": true,
+				},
+				{
+					"pattern": "dev.dash.barcamp.zuerich",
+					"custom_domain": true,
+				},
+			],
+			"ratelimits": [
+				{
+					"name": "TALK_SUBMISSION_RATE_LIMIT",
+					"namespace_id": "1003",
+					"simple": {
+						"limit": 5,
+						"period": 60,
+					},
+				},
+			],
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "barcamp-zurich-dev",
+					"database_id": "22142886-a182-4e79-b05c-b62b752dcdc3",
+				},
+			],
+			"r2_buckets": [
+				{
+					"binding": "QR_CODES",
+					"bucket_name": "barcamp-zurich-dev-qr-codes",
+					"jurisdiction": "eu",
+				},
+				{
+					"binding": "SPEAKER_PHOTOS",
+					"bucket_name": "barcamp-zurich-dev-speaker-photos",
+					"jurisdiction": "eu",
+				},
+			],
+			"images": {
+				"binding": "IMAGES",
+			},
+			"durable_objects": {
+				"bindings": [
+					{
+						"name": "VOTE_RESULTS",
+						"class_name": "VoteResults",
+					},
+				],
+			},
+			"vars": {
+				"DASHBOARD_HOST": "dev.dash.barcamp.zuerich",
+				"DASHBOARD_WEBSITE_ORIGIN": "https://dev.barcamp.zuerich",
+				"TURNSTILE_SITE_KEY": "0x4AAAAAAGsaFVvnu5W2UFSE",
+				"TURNSTILE_HOSTNAME": "dev.barcamp.zuerich",
+			},
+		},
+	},
 }

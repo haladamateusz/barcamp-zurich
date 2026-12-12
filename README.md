@@ -23,9 +23,10 @@ All commands are run from the root of the project, from a terminal:
 | :------------------------ | :----------------------------------------------- |
 | `npm install`             | Installs dependencies                            |
 | `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run seed-local`      | Seeds local D1 voting data, R2 speaker photos, and participation QR codes |
-| `npm run purge-local`     | Deletes local events, talks, polls, votes, speakers, speaker photos, and QR codes |
+| `npm run seed-local`      | Seeds local demo venues, voting data, R2 speaker photos, and participation QR codes |
+| `npm run purge-local`     | Deletes local events, venues, talks, polls, votes, speakers, speaker photos, and QR codes |
 | `npm run build`           | Build your production site to `./dist/`          |
+| `npm run build:development` | Build the deployed development environment to `./dist/` |
 | `npm run test:e2e`        | Run the voting flow in Chromium against a fresh local Worker |
 | `npm run test:local-data` | Verify seed, QR recovery, and purge against isolated local storage |
 | `npm run preview`         | Preview your build locally, before deploying     |
@@ -75,9 +76,71 @@ to their Solid equivalents after sign-in.
    Check that an unlisted account is denied and that the public homepage remains
    reachable without signing in.
 
-If you deploy a staging Worker, configure the same two bindings there with the
-staging Access application's audience. Keep the production dashboard and staging
-as separate Access applications so each Worker accepts only its own audience.
+The development and production Workers share one Access application and its
+maintainer policy. Configure both Workers with the same team domain and audience.
+Separate Access applications remain an option if the environments later need
+different authentication settings or audiences.
+
+### Deployed development environment
+
+The `dev` environment in `wrangler.jsonc` deploys a separate Worker,
+`barcamp-zurich-dev`, serving `https://dev.barcamp.zuerich` and
+`https://dev.dash.barcamp.zuerich`. Its `DB`, `SPEAKER_PHOTOS`, and `QR_CODES`
+bindings point to the development D1 database and EU R2 buckets. The
+`VOTE_RESULTS` Durable Objects and talk submission rate limiter also use separate
+development storage and a separate rate limit namespace. Local development still
+uses `wrangler.local.jsonc`.
+
+Complete these account settings before using the deployed dashboard:
+
+1. Add `dev.dash.barcamp.zuerich`, `dev.barcamp.zuerich/dashboard`, and
+   `dev.barcamp.zuerich/dashboard/*` to the existing production Cloudflare Access
+   application, keeping its current production entries and maintainer policy.
+   Use that application's team domain and audience tag for the dev Worker too.
+2. Create a separate Turnstile widget named `barcamp-zurich-dev`, using Managed
+   mode and `dev.barcamp.zuerich` as its hostname. Its public site key is configured
+   in `env.dev.vars.TURNSTILE_SITE_KEY`. Use the widget's matching secret on the
+   dev Worker. The dashboard
+   uses Cloudflare Access and does not need a Turnstile hostname entry.
+3. Configure the development secrets (these commands prompt for values):
+
+   ```sh
+   npx wrangler secret put DASHBOARD_ACCESS_TEAM_DOMAIN --env dev
+   npx wrangler secret put DASHBOARD_ACCESS_AUD --env dev
+   npx wrangler secret put TURNSTILE_SECRET_KEY --env dev
+   ```
+
+To deploy manually from the repository root:
+
+```sh
+npm run build:development
+npx wrangler d1 migrations apply DB --remote --env dev --config wrangler.jsonc
+npx wrangler deploy --config dist/server/wrangler.json
+```
+
+Select the environment at build time. The generated
+`dist/server/wrangler.json` is already configured for development, so deploy it
+without `--env dev`. A plain `npm run build` regenerates production output.
+Custom Domains provision DNS and certificates for both dev hostnames. The dev
+Worker disables its `workers.dev` hostname and version preview URLs.
+
+For GitHub Actions, create a GitHub environment named `development` with the
+`ENVIRONMENT_ACCOUNT_ID` variable and `CLOUDFLARE_API_TOKEN` secret. The token needs
+Worker deployment, D1 migration, and Custom Domain permissions for the intended
+account and zone. Pushes to `develop` run quality checks and browser tests before
+building the dev Worker, applying pending D1 migrations, and deploying to Cloudflare.
+Pushes to `main` deploy production through the production workflow.
+
+You can also run **Deploy development** from the Actions tab and select a branch.
+The manual run resets demo data after deployment. It deletes existing dev events,
+venues, talks, polls, votes, speakers, and the contents of both dev R2 buckets,
+then seeds fresh demo data. Old QR codes and event links stop working after a reset.
+GitHub shows the manual trigger once the workflow is on the default branch.
+
+Verify that the public dev homepage opens, the dev dashboard requires Access
+authentication, and a test event's photos and QR codes appear only in the dev R2
+buckets. To run the same reset after a manual deployment, use
+`npm run reset:development` with Wrangler authenticated to the dev account.
 
 ### Solid dashboard
 
@@ -179,16 +242,16 @@ today's event, a speaker needs a talk from a previous Zürich calendar day as we
 consent on today's talk for their photo to appear.
 
 Run `npm run purge-local && npm run seed-local` for a fresh demo lineup. The purge
-deletes all local events, including manually created ones, along with talks, polls,
-votes, speakers, and the contents of both local R2 buckets (speaker photos and QR codes). It keeps venues
-and the database schema.
+deletes all local events and venues, including manually created ones, along with
+talks, polls, votes, speakers, and the contents of both local R2 buckets (speaker
+photos and QR codes). The seed recreates the demo venues before assigning them to events.
 
 To run either script against isolated storage, set `BARCAMP_LOCAL_PERSIST_PATH` to
 a separate directory. Both the D1 commands and R2 bindings use that directory;
 omitting it keeps the normal shared local storage.
 
 For production, the Worker binds to the private R2 bucket
-`barcamp-zurich-speaker-photos` in the EU jurisdiction. The seed writes only to local R2.
+`barcamp-zurich-speaker-photos` in the EU jurisdiction.
 Maintainers can add or replace a speaker’s photo from **Upload photo** on an eligible
 dashboard talk card. The form accepts JPEG, PNG and WebP files up to 5 MB and stores
 a WebP version in R2. The photo follows the speaker across talks that meet the

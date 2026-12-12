@@ -3,10 +3,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { demoVenues } from '../scripts/helpers/demo-venues.mjs';
 import { openLocalStorage } from '../scripts/helpers/local-poll.mjs';
 
 test(
-	'local seed repairs QR codes without replacing matching files, and purge empties both buckets',
+	'local seed repairs QR codes and recreates demo venues after purge',
 	{ timeout: 60_000 },
 	async (t) => {
 		const directory = await mkdtemp(join(tmpdir(), 'barcamp-local-data-'));
@@ -33,7 +34,6 @@ test(
 		await import('../scripts/seed-local.mjs?initial');
 		let versions;
 		let repairedKey;
-		let venues;
 		{
 			const { env, dispose } = await openLocalStorage();
 			try {
@@ -53,7 +53,6 @@ test(
 				assert.ok((await env.SPEAKER_PHOTOS.list()).objects.length > 0);
 				repairedKey = objects[0].key;
 				await env.QR_CODES.delete(repairedKey);
-				venues = await env.DB.prepare('SELECT COUNT(*) AS count FROM venues').first('count');
 			} finally {
 				await dispose();
 			}
@@ -79,7 +78,7 @@ test(
 		await import('../scripts/purge-local.mjs');
 		const { env, dispose } = await openLocalStorage();
 		try {
-			for (const table of ['events', 'polls', 'talks', 'votes', 'speakers']) {
+			for (const table of ['events', 'polls', 'talks', 'votes', 'speakers', 'venues']) {
 				assert.equal(
 					await env.DB.prepare(`SELECT COUNT(*) AS count FROM ${table}`).first('count'),
 					0,
@@ -87,12 +86,27 @@ test(
 			}
 			assert.equal((await env.QR_CODES.list()).objects.length, 0);
 			assert.equal((await env.SPEAKER_PHOTOS.list()).objects.length, 0);
-			assert.equal(
-				await env.DB.prepare('SELECT COUNT(*) AS count FROM venues').first('count'),
-				venues,
-			);
 		} finally {
 			await dispose();
+		}
+
+		await import('../scripts/seed-local.mjs?after-purge');
+		const storage = await openLocalStorage();
+		try {
+			const { results: venues } = await storage.env.DB.prepare(
+				'SELECT title FROM venues ORDER BY title',
+			).all();
+			assert.deepEqual(
+				venues.map(({ title }) => title),
+				demoVenues.map(({ title }) => title).sort(),
+			);
+			const { results: events } = await storage.env.DB.prepare(
+				'SELECT events.id, venues.id AS venue_id FROM events LEFT JOIN venues ON events.venue_id = venues.id',
+			).all();
+			assert.ok(events.length > 0);
+			assert.ok(events.every(({ venue_id }) => venue_id));
+		} finally {
+			await storage.dispose();
 		}
 	},
 );

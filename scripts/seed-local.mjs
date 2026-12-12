@@ -3,8 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { speakerPhotoPath } from '../shared/speaker-photos.ts';
 import { dayInZurich, parseZurichDateTime, zurichDayBounds } from '../shared/zurich-day.ts';
 import { demoVenues, fillDemoVenues, insertDemoVenues } from './helpers/demo-venues.mjs';
-import { d1Local, day, sqlString } from './helpers/local-poll.mjs';
+import { d1Local, day, openLocalStorage, sqlString } from './helpers/local-poll.mjs';
 import { seedSpeakerPhotos } from './helpers/seed-speaker-photos.mjs';
+import { openDevelopmentStorage } from './helpers/development-storage.mjs';
+import { purgeDemoData } from './helpers/purge-demo-data.mjs';
 import { seedPollQrCodes } from './helpers/seed-poll-qr-codes.mjs';
 
 const [todayVenue, upcomingVenue, ...pastVenues] = faker.helpers
@@ -171,18 +173,7 @@ function samplePoll(todayStart, todayEnd) {
 	];
 }
 
-function pastPolls(todayStart) {
-	const output = d1Local(
-		[
-			'execute',
-			'DB',
-			'--json',
-			'--command',
-			`SELECT starts_at FROM events WHERE starts_at < ${todayStart}`,
-		],
-		['inherit', 'pipe', 'inherit'],
-	);
-	const [{ results }] = JSON.parse(output);
+function pastPolls(todayStart, results) {
 	const occupied = new Set(results.map((row) => dayInZurich.format(row.starts_at * 1000)));
 	const candidate = new Date(`${day}T00:00:00Z`);
 	return [
@@ -235,15 +226,28 @@ const numberedUpcomingDemo = `${isZurichVenue} AND events.title LIKE ${sqlString
 const upcomingDemo = `events.starts_at = ${upcomingStart} AND (${numberedUpcomingDemo}
   OR (${isZurichVenue} AND events.title = ${sqlString(upcomingTitle)}))`;
 const [todayStart, todayEnd] = zurichDayBounds(new Date(`${day}T00:00:00Z`));
-d1Local(['migrations', 'apply', 'DB']);
+const resetDevelopment = process.argv.includes('--reset-development');
+if (!resetDevelopment) d1Local(['migrations', 'apply', 'DB']);
 
-const linkedPoll = 'SELECT 1 FROM polls JOIN events ON events.id = polls.event_id';
-const needsCleanup = `NOT EXISTS (${linkedPoll} WHERE events.starts_at >= ${todayStart} AND events.starts_at < ${todayEnd})`;
-const statements = [
-	...fillDemoVenues,
-	...insertDemoVenues,
-	// Remove dependents first so the cleanup works with foreign keys enabled.
-	`DELETE FROM votes WHERE ${needsCleanup} AND (
+const { env, dispose } = await (resetDevelopment ? openDevelopmentStorage() : openLocalStorage());
+try {
+	if (resetDevelopment) {
+		// Check both remote buckets before deleting database rows.
+		await Promise.all([env.SPEAKER_PHOTOS.list({ limit: 1 }), env.QR_CODES.list({ limit: 1 })]);
+		await purgeDemoData(env);
+	}
+	const { results: pastEvents } = await env.DB.prepare(
+		'SELECT starts_at FROM events WHERE starts_at < ?',
+	)
+		.bind(todayStart)
+		.all();
+	const linkedPoll = 'SELECT 1 FROM polls JOIN events ON events.id = polls.event_id';
+	const needsCleanup = `NOT EXISTS (${linkedPoll} WHERE events.starts_at >= ${todayStart} AND events.starts_at < ${todayEnd})`;
+	const statements = [
+		...fillDemoVenues,
+		...insertDemoVenues,
+		// Remove dependents first so the cleanup works with foreign keys enabled.
+		`DELETE FROM votes WHERE ${needsCleanup} AND (
      NOT EXISTS (${linkedPoll} WHERE polls.id = votes.poll_id)
      OR NOT EXISTS (
        SELECT 1 FROM talks
@@ -252,33 +256,35 @@ const statements = [
        WHERE talks.id = votes.talk_id
      )
    )`,
-	`DELETE FROM talks WHERE ${needsCleanup}
+		`DELETE FROM talks WHERE ${needsCleanup}
      AND NOT EXISTS (
        SELECT 1 FROM events WHERE id = talks.event_id AND (starts_at < ${todayStart} OR (${upcomingDemo}))
      )
      AND NOT EXISTS (${linkedPoll} WHERE polls.event_id = talks.event_id)`,
-	`DELETE FROM polls WHERE ${needsCleanup}
+		`DELETE FROM polls WHERE ${needsCleanup}
      AND NOT EXISTS (SELECT 1 FROM events WHERE events.id = polls.event_id)`,
-	`DELETE FROM events WHERE ${needsCleanup} AND starts_at >= ${todayStart}
+		`DELETE FROM events WHERE ${needsCleanup} AND starts_at >= ${todayStart}
      AND NOT (${upcomingDemo})
      AND NOT EXISTS (SELECT 1 FROM polls WHERE polls.event_id = events.id)`,
-	...pastPolls(todayStart),
-	...samplePoll(todayStart, todayEnd),
-	`UPDATE events SET title = ${numberedTitle}
+		...pastPolls(todayStart, pastEvents),
+		...samplePoll(todayStart, todayEnd),
+		`UPDATE events SET title = ${numberedTitle}
      WHERE ${upcomingDemo} AND title = ${sqlString(upcomingTitle)}`,
-	replaceTestVenue(upcomingVenue, upcomingDemo),
-	`INSERT INTO events (title, starts_at, venue_id, public)
+		replaceTestVenue(upcomingVenue, upcomingDemo),
+		`INSERT INTO events (title, starts_at, venue_id, public)
      SELECT ${numberedTitle}, ${upcomingStart}, ${demoVenueId(upcomingVenue)}, 1
      WHERE NOT EXISTS (SELECT 1 FROM events WHERE ${upcomingDemo})`,
-	`INSERT INTO polls (event_id)
+		`INSERT INTO polls (event_id)
      SELECT events.id FROM events
      WHERE ${upcomingDemo}
        AND NOT EXISTS (SELECT 1 FROM polls WHERE event_id = events.id)
      ORDER BY events.id LIMIT 1`,
-];
+	];
 
-// Wrangler runs the local statements in a single D1 batch.
-d1Local(['execute', 'DB', '--command', statements.join(';\n')]);
-await seedPollQrCodes();
-await seedSpeakerPhotos(todayStart);
-console.log(`Local poll data is ready for ${day} and ${tomorrow}.`);
+	await env.DB.batch(statements.map((statement) => env.DB.prepare(statement)));
+	await seedPollQrCodes(env);
+	await seedSpeakerPhotos(env, todayStart);
+	console.log(`Demo poll data is ready for ${day} and ${tomorrow}.`);
+} finally {
+	await dispose();
+}
