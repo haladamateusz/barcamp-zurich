@@ -85,6 +85,75 @@ function skipFonts(page) {
 	return page.route('https://fonts.googleapis.com/**', (route) => route.abort());
 }
 
+test('rejects invalid dashboard settings writes without changing the event', async ({
+	request,
+	worker,
+}) => {
+	const { db, dashboard, token } = worker;
+	const eventId = await addUpcomingEvent(db, 'Settings validation', '2099-01-01T18:00:00Z');
+	const endpoint = new URL(`/api/events/${eventId}/settings`, dashboard).href;
+	const auth = { 'Cf-Access-Jwt-Assertion': token };
+	const headers = {
+		...auth,
+		Origin: dashboard.origin,
+		'Content-Type': 'application/x-www-form-urlencoded',
+	};
+	const enabled = 'talk_submissions_open=1';
+	const readSetting = () =>
+		db
+			.prepare('SELECT talk_submissions_open FROM events WHERE id = ?')
+			.bind(eventId)
+			.first('talk_submissions_open');
+
+	const missingOrigin = await request.patch(endpoint, {
+		headers: auth,
+		form: { talk_submissions_open: '1' },
+	});
+	expect(missingOrigin.status()).toBe(403);
+	expect(await missingOrigin.json()).toEqual({ error: 'Submit this request from the dashboard.' });
+
+	for (const [label, data] of [
+		['duplicate switch', `${enabled}&talk_submissions_open=0`],
+		['unknown switch', 'public=1'],
+		['invalid value', 'talk_submissions_open=true'],
+		['oversized body', `${enabled}${'&'.repeat(256)}`],
+	]) {
+		const rejected = await request.patch(endpoint, { headers, data });
+		expect(rejected.status(), label).toBe(400);
+		expect(await rejected.json(), label).toEqual({
+			error: 'The switch could not be saved. Try again.',
+		});
+	}
+	expect(await readSetting()).toBe(0);
+
+	const accepted = await request.patch(endpoint, { headers, data: enabled });
+	expect(accepted.status()).toBe(204);
+	expect(await readSetting()).toBe(1);
+});
+
+test('scopes dashboard talk updates and removal to the event in the URL', async ({
+	request,
+	worker,
+}) => {
+	const { db, dashboard, token } = worker;
+	const { id: pollId } = await openPoll(db);
+	const [talkId] = await addPollTalks(db, pollId, 'Talk in another event');
+	const otherEventId = await addUpcomingEvent(db, 'Other event', '2099-01-01T18:00:00Z');
+	const endpoint = new URL(`/api/events/${otherEventId}/talks/${talkId}`, dashboard).href;
+	const headers = { 'Cf-Access-Jwt-Assertion': token, Origin: dashboard.origin };
+
+	const update = await request.patch(endpoint, { headers, form: { presented: '1' } });
+	expect(update.status()).toBe(404);
+	expect(await update.json()).toEqual({ error: 'Talk not found.' });
+
+	const removal = await request.delete(endpoint, { headers, form: { confirm: talkId } });
+	expect(removal.status()).toBe(404);
+	expect(await removal.json()).toEqual({ error: 'Talk not found.' });
+	expect(
+		await db.prepare('SELECT presented FROM talks WHERE id = ?').bind(talkId).first('presented'),
+	).toBe(0);
+});
+
 test('stores scannable participation QR codes on creation and repairs missing codes idempotently', async ({
 	page,
 	worker,
