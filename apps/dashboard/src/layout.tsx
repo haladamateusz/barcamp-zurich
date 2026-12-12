@@ -10,7 +10,6 @@ function DashboardNavbar() {
 		request<DashboardSession>('/api/session').catch(() => undefined),
 	);
 	const firstName = () => session()?.firstName;
-	const websiteOrigin = () => session()?.websiteOrigin;
 
 	let menu!: HTMLDetailsElement;
 	onMount(() => onCleanup(attachMobileMenu(menu)));
@@ -59,7 +58,7 @@ function DashboardNavbar() {
 	return (
 		<>
 			<header class="site-header">
-				<a class="brand" href={websiteOrigin() ?? '/events'} aria-label="barcamp Zürich home">
+				<A class="brand" href="/" aria-label="barcamp Zürich dashboard home" end>
 					<svg
 						class="brand-logo"
 						viewBox="22 342 1876 432"
@@ -80,7 +79,7 @@ function DashboardNavbar() {
 							height="1080"
 						/>
 					</svg>
-				</a>
+				</A>
 				<nav class="desktop-nav" aria-label="Dashboard navigation">
 					<MenuItems />
 				</nav>
