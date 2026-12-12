@@ -37,7 +37,7 @@ jobs:
       - name: Build Astro site
         run: npm run build:site
       - name: Build SolidJS dashboard
-        run: npm run build:dash
+        run: npm run build:dashboard
       - name: Deploy the current main commit
         shell: bash
         env:

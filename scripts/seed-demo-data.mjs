@@ -1,12 +1,12 @@
 import { faker } from '@faker-js/faker';
 import { randomUUID } from 'node:crypto';
+import { parseArgs } from 'node:util';
 import { speakerPhotoPath } from '../shared/speaker-photos.ts';
 import { dayInZurich, parseZurichDateTime, zurichDayBounds } from '../shared/zurich-day.ts';
 import { demoVenues, fillDemoVenues, insertDemoVenues } from './helpers/demo-venues.mjs';
 import { d1Local, day, openLocalStorage, sqlString } from './helpers/local-poll.mjs';
 import { seedSpeakerPhotos } from './helpers/seed-speaker-photos.mjs';
 import { openDevelopmentStorage } from './helpers/development-storage.mjs';
-import { purgeDemoData } from './helpers/purge-demo-data.mjs';
 import { seedPollQrCodes } from './helpers/seed-poll-qr-codes.mjs';
 
 const [todayVenue, upcomingVenue, ...pastVenues] = faker.helpers
@@ -226,16 +226,13 @@ const numberedUpcomingDemo = `${isZurichVenue} AND events.title LIKE ${sqlString
 const upcomingDemo = `events.starts_at = ${upcomingStart} AND (${numberedUpcomingDemo}
   OR (${isZurichVenue} AND events.title = ${sqlString(upcomingTitle)}))`;
 const [todayStart, todayEnd] = zurichDayBounds(new Date(`${day}T00:00:00Z`));
-const resetDevelopment = process.argv.includes('--reset-development');
-if (!resetDevelopment) d1Local(['migrations', 'apply', 'DB']);
+const {
+	values: { development },
+} = parseArgs({ options: { development: { type: 'boolean' } } });
+if (!development) d1Local(['migrations', 'apply', 'DB']);
 
-const { env, dispose } = await (resetDevelopment ? openDevelopmentStorage() : openLocalStorage());
+const { env, dispose } = await (development ? openDevelopmentStorage() : openLocalStorage());
 try {
-	if (resetDevelopment) {
-		// Check both remote buckets before deleting database rows.
-		await Promise.all([env.SPEAKER_PHOTOS.list({ limit: 1 }), env.QR_CODES.list({ limit: 1 })]);
-		await purgeDemoData(env);
-	}
 	const { results: pastEvents } = await env.DB.prepare(
 		'SELECT starts_at FROM events WHERE starts_at < ?',
 	)

@@ -31,7 +31,7 @@ test(
 			);
 		});
 
-		await import('../scripts/seed-local.mjs?initial');
+		await import('../scripts/seed-demo-data.mjs?initial');
 		let versions;
 		let repairedKey;
 		{
@@ -58,7 +58,7 @@ test(
 			}
 		}
 
-		await import('../scripts/seed-local.mjs?repeat');
+		await import('../scripts/seed-demo-data.mjs?repeat');
 		{
 			const { env, dispose } = await openLocalStorage();
 			try {
@@ -75,7 +75,7 @@ test(
 			}
 		}
 
-		await import('../scripts/purge-local.mjs');
+		await import('../scripts/purge-demo-data.mjs');
 		const { env, dispose } = await openLocalStorage();
 		try {
 			for (const table of ['events', 'polls', 'talks', 'votes', 'speakers', 'venues']) {
@@ -90,7 +90,7 @@ test(
 			await dispose();
 		}
 
-		await import('../scripts/seed-local.mjs?after-purge');
+		await import('../scripts/seed-demo-data.mjs?after-purge');
 		const storage = await openLocalStorage();
 		try {
 			const { results: venues } = await storage.env.DB.prepare(

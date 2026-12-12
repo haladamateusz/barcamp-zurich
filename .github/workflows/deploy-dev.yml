@@ -45,11 +45,11 @@ jobs:
           CLOUDFLARE_ENV: dev
         run: npm run build:site
       - name: Build SolidJS dashboard
-        run: npm run build:dash
+        run: npm run build:dashboard
       - name: Apply development migrations
         run: npx wrangler d1 migrations apply DB --remote --env dev --config wrangler.jsonc
       - name: Deploy development Worker
         run: npx wrangler deploy --config dist/server/wrangler.json
       - name: Purge and seed development data
         if: github.event_name == 'workflow_dispatch'
-        run: npm run reset:development
+        run: npm run data:reset:development

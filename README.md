@@ -22,10 +22,11 @@ All commands are run from the root of the project, from a terminal:
 | Command                   | Action                                           |
 | :------------------------ | :----------------------------------------------- |
 | `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run seed-local`      | Seeds local demo venues, voting data, R2 speaker photos, and participation QR codes |
-| `npm run purge-local`     | Deletes local events, venues, talks, polls, votes, speakers, speaker photos, and QR codes |
-| `npm run build`           | Build your production site to `./dist/`          |
+| `npm run dev -- --background` | Applies local D1 migrations and starts the Worker at `localhost:4321` |
+| `npm run dev:dashboard`    | Starts the dashboard at `localhost:5173` |
+| `npm run data:seed:local`  | Seeds local demo venues, voting data, R2 speaker photos, and participation QR codes |
+| `npm run data:purge:local` | Deletes local events, venues, talks, polls, votes, speakers, speaker photos, and QR codes |
+| `npm run build`           | Builds the production site and dashboard to `./dist/` |
 | `npm run build:development` | Build the deployed development environment to `./dist/` |
 | `npm run test:e2e`        | Run the voting flow in Chromium against a fresh local Worker |
 | `npm run test:local-data` | Verify seed, QR recovery, and purge against isolated local storage |
@@ -140,7 +141,9 @@ GitHub shows the manual trigger once the workflow is on the default branch.
 Verify that the public dev homepage opens, the dev dashboard requires Access
 authentication, and a test event's photos and QR codes appear only in the dev R2
 buckets. To run the same reset after a manual deployment, use
-`npm run reset:development` with Wrangler authenticated to the dev account.
+`npm run data:reset:development` with Wrangler authenticated to the dev account.
+This runs `npm run data:purge:development` and, after the purge succeeds,
+`npm run data:seed:development`.
 
 ### Solid dashboard
 
@@ -179,7 +182,7 @@ The dashboard serves Swagger UI at `/api/docs` and the OpenAPI document at
 `/api/openapi.json`. Both use the existing Cloudflare Access session. For local
 development, open `http://localhost:5173/api/docs` while both dev servers are running.
 
-For local development, start the Worker with `npm run dev:local -- --background`.
+For local development, start the Worker with `npm run dev -- --background`.
 This applies pending migrations to the local D1 database before Astro starts.
 Then run `npm run dev:dashboard` and open `http://localhost:5173`. Vite forwards
 dashboard API requests to the local Worker, which uses the same local D1 data as Astro.
@@ -196,7 +199,7 @@ after sign-in and existing photo URLs remain protected.
 
 1. Use the Node version in `.node-version` and install dependencies with `npm ci`.
 2. If Astro is already running, stop it with `npm run astro -- dev stop`. Start it
-   with `npm run dev:local -- --background`. This selects `wrangler.local.jsonc`,
+   with `npm run dev -- --background`. This selects `wrangler.local.jsonc`,
    which enables a fake maintainer identity for the Astro development server on a
    loopback hostname.
 3. Start the Solid app with `npm run dev:dashboard`. Open `http://localhost:5173`.
@@ -211,7 +214,7 @@ Previously shared links using `?poll=<poll-uuid>` redirect to the new pages. The
 chart shows all talks from the start and updates over WebSockets after each vote.
 The same Worker deploys the `VOTE_RESULTS` Durable Object binding and keeps polls in D1.
 
-Run `npm run seed-local` to apply local D1 migrations. If there is no poll for any of
+Run `npm run data:seed:local` to apply local D1 migrations. If there is no poll for any of
 today's Zürich events, the command removes current and upcoming events without polls
 while preserving tomorrow's demo event. It also removes
 polls without events, talks without a past or poll-backed event, and votes with missing
@@ -241,7 +244,7 @@ missing ones. The dashboard serves 64, 128, and 192px WebP versions on demand. F
 today's event, a speaker needs a talk from a previous Zürich calendar day as well as
 consent on today's talk for their photo to appear.
 
-Run `npm run purge-local && npm run seed-local` for a fresh demo lineup. The purge
+Run `npm run data:purge:local && npm run data:seed:local` for a fresh demo lineup. The purge
 deletes all local events and venues, including manually created ones, along with
 talks, polls, votes, speakers, and the contents of both local R2 buckets (speaker
 photos and QR codes). The seed recreates the demo venues before assigning them to events.
@@ -260,7 +263,7 @@ from all of the speaker’s talks.
 
 The poll and results each show five talks at a time in a scrollable list.
 
-Start Astro with `npm run dev:local -- --background` and turn on **Voting** for today's
+Start Astro with `npm run dev -- --background` and turn on **Voting** for today's
 demo event in the dashboard. Open the voting and results links in separate tabs and
 cast a vote to check that the chart updates without a reload.
 
@@ -313,7 +316,7 @@ Talk submissions are available on the event's calendar day in Europe/Zurich. The
 ### Local development
 
 1. Run `npx wrangler d1 migrations apply DB --local`. In the local dashboard, publish an event scheduled for today and turn on **Talk submissions**.
-2. Start the app with `npm run dev:local -- --background` and follow **Open talk submission page** from the dashboard event. The dev server uses [Cloudflare's Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) by default. Develop against local D1 and use a separate D1 database for any deployed preview that needs sample data.
+2. Start the app with `npm run dev -- --background` and follow **Open talk submission page** from the dashboard event. The dev server uses [Cloudflare's Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) by default. Develop against local D1 and use a separate D1 database for any deployed preview that needs sample data.
 
 ### Production
 
