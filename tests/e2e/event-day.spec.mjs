@@ -309,6 +309,7 @@ test('serves the authenticated Solid event directory and deep links on the dashb
 
 	await page.context().setExtraHTTPHeaders({ 'Cf-Access-Jwt-Assertion': token });
 	await skipFonts(page);
+	await page.setViewportSize({ width: 1440, height: 900 });
 	const response = await page.goto(events.href);
 	expect(response.status()).toBe(200);
 	expect(response.headers()['cache-control']).toBe('private, no-store');
@@ -340,7 +341,12 @@ test('serves the authenticated Solid event directory and deep links on the dashb
 	expect((await page.request.get(url.href)).status()).toBe(200);
 
 	const { id: pollId } = await openPoll(db);
-	const [talkId] = await addPollTalks(db, pollId, 'Live preview talk');
+	const [talkId] = await addPollTalks(
+		db,
+		pollId,
+		'Live preview talk',
+		...Array.from({ length: 5 }, (_, index) => `Other talk ${index + 1}`),
+	);
 	const liveEventId = await db
 		.prepare('SELECT event_id FROM polls WHERE id = ?')
 		.bind(pollId)
@@ -353,6 +359,20 @@ test('serves the authenticated Solid event directory and deep links on the dashb
 		),
 		page.goto(new URL(liveEventPath, dash).href),
 	]);
+	const talks = page.getByRole('region', { name: 'Talks assigned to this event' });
+	await expect(talks).toHaveAttribute('tabindex', '0');
+	await expect(talks.getByRole('listitem')).toHaveCount(6);
+	await expect(page.getByRole('link', { name: 'Voting results' })).toHaveAttribute(
+		'href',
+		`https://barcamp.zuerich/vote/${pollId}/results`,
+	);
+	const lastTalk = talks.getByText('Other talk 5');
+	await expect(lastTalk).not.toBeInViewport();
+	await talks.focus();
+	await page.keyboard.press('PageDown');
+	await expect(lastTalk).toBeInViewport();
+	await page.keyboard.press('Home');
+
 	const liveTalk = page.getByRole('listitem').filter({ hasText: 'Live preview talk' });
 	await expect(liveTalk).toBeVisible();
 	const presented = liveTalk.getByRole('switch', { name: 'Presented' });
@@ -382,17 +402,44 @@ test('serves the authenticated Solid event directory and deep links on the dashb
 			.run();
 	}
 	await liveTalk.hover();
-	await liveTalk.getByRole('button', { name: 'Remove talk' }).click();
-	const confirm = page.getByRole('dialog', { name: 'Remove talk' });
-	await expect(confirm).toBeVisible();
-	await confirm.getByRole('button', { name: 'Remove talk' }).click();
+	await liveTalk.getByRole('link', { name: 'Remove talk' }).click();
+	const removalUrl = new URL(`${liveEventPath}/talks/${talkId}/remove`, dash).href;
+	await expect(page).toHaveURL(removalUrl);
+	expect((await page.reload()).status()).toBe(200);
+	await expect(page.getByRole('heading', { name: 'Remove talk' })).toBeVisible();
+	await expect(page.getByText('This also deletes any votes for this talk.')).toBeVisible();
+	await page.getByRole('link', { name: 'Cancel' }).click();
+	await expect(page.getByRole('heading', { name: 'Talks', exact: true })).toBeFocused();
+	await expect(liveTalk).toBeVisible();
+	await page.goto(removalUrl);
+	await page.getByRole('button', { name: 'Remove talk' }).click();
+	await expect(page).toHaveURL(new URL(`${liveEventPath}#talks-heading`, dash).href);
+	await expect(page.getByRole('heading', { name: 'Talks', exact: true })).toBeFocused();
 	await expect(liveTalk).toHaveCount(0);
+	await expect(talks).not.toHaveAttribute('tabindex', '0');
 	expect(
 		await db
 			.prepare('SELECT COUNT(*) AS count FROM votes WHERE talk_id = ?')
 			.bind(talkId)
 			.first('count'),
 	).toBe(0);
+	await page.goto(removalUrl);
+	await expect(page.getByRole('heading', { name: 'Talk not found' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Back to event' })).toHaveAttribute(
+		'href',
+		`${liveEventPath}#talks-heading`,
+	);
+
+	await page.route(
+		new URL(`/api/events/${eventId}`, dash).href,
+		(route) => route.fulfill({ status: 503, json: { error: 'Dashboard unavailable. Try again.' } }),
+		{ times: 1 },
+	);
+	await page.goto(new URL(`/events/${eventId}/edit`, dash).href);
+	await expect(page.getByRole('heading', { name: 'Event unavailable' })).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveText('Dashboard unavailable. Try again.');
+	await page.getByRole('link', { name: 'Back to events' }).click();
+	await expect(page.getByRole('heading', { name: 'Events', exact: true })).toBeVisible();
 });
 
 test('creates, edits, controls and removes an event from Solid', async ({ page, worker }) => {
@@ -557,12 +604,19 @@ test('loads additional speakers in Solid and opens a profile with its assigned t
 			"INSERT INTO speakers (name, company, social) VALUES ('Zoe Speaker', 'Example Studio', 'https://example.test/zoe') RETURNING id",
 		)
 		.first();
-	await db
-		.prepare(
-			"INSERT INTO talks (event_id, speaker_id, title, allow_photo_publication) VALUES (?, ?, 'A past talk', 1)",
-		)
-		.bind(eventId, speaker.id)
-		.run();
+	await db.batch(
+		[
+			'A past talk',
+			'A particularly long title that wraps when there is less room for the assigned talk list on a narrow mobile screen',
+			...Array.from({ length: 4 }, (_, index) => `Talk ${index + 3}`),
+		].map((title) =>
+			db
+				.prepare(
+					'INSERT INTO talks (event_id, speaker_id, title, allow_photo_publication) VALUES (?, ?, ?, 1)',
+				)
+				.bind(eventId, speaker.id, title),
+		),
+	);
 	await page.context().setExtraHTTPHeaders({ 'Cf-Access-Jwt-Assertion': token });
 	await skipFonts(page);
 	await page.setViewportSize({ width: 390, height: 700 });
@@ -576,9 +630,21 @@ test('loads additional speakers in Solid and opens a profile with its assigned t
 	await expect(page.getByRole('heading', { name: 'Zoe Speaker' })).toBeVisible();
 	await expect(page.getByText('Example Studio')).toBeVisible();
 	await expect(page.getByRole('link', { name: 'https://example.test/zoe' })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'Talks assigned to this speaker' })).toContainText(
-		'A past talk',
-	);
+	const talks = page.getByRole('region', { name: 'Talks assigned to this speaker' });
+	await expect(talks).toContainText('A past talk');
+	await expect(talks).toHaveAttribute('tabindex', '0');
+	await expect
+		.poll(() =>
+			talks.evaluate((region) => {
+				const rows = region.querySelectorAll('li');
+				const bottom = region.getBoundingClientRect().bottom;
+				return (
+					rows[4].getBoundingClientRect().bottom <= bottom &&
+					rows[5].getBoundingClientRect().top > bottom
+				);
+			}),
+		)
+		.toBe(true);
 	await expect(page.getByRole('link', { name: 'Change photo' })).toHaveAttribute(
 		'href',
 		`/speakers/${speaker.id}/edit?from=profile`,

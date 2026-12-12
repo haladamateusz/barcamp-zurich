@@ -16,12 +16,12 @@ import type {
 	EventSaved,
 	VenueOption,
 } from '../../../src/dashboard/contracts';
-import { eventIconPaths } from '../../../src/lib/event-icons';
 import { eventTitleMaxLength, formatEventDateTime } from '../../../src/lib/dashboard-event-form';
 import { errorMessage, request, submitValues } from './api';
+import { EventUnavailable } from './events';
 import { EventBreadcrumbs } from './layout';
+import { DashboardOutcome } from './outcome';
 import '../../../src/dashboard/event-form.css';
-import '../../../src/styles/confirmation.css';
 
 function EventForm(props: { event?: DashboardEvent }) {
 	const navigate = useNavigate();
@@ -177,37 +177,17 @@ function RemoveEventForm(props: { event: DashboardEvent }) {
 	return (
 		<>
 			<EventBreadcrumbs event={props.event} action="Remove" />
-			<section class="confirmation dashboard-removal" aria-labelledby="remove-heading">
-				<svg
-					class="destructive-icon"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.4"
-					aria-hidden="true"
-				>
-					<circle cx="12" cy="12" r="10" />
-					<path
-						d={eventIconPaths.trash}
-						transform="translate(6 6) scale(.5)"
-						stroke-width="2.4"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
-				<h1 class="page-heading" id="remove-heading">
-					Remove event
-				</h1>
+			<DashboardOutcome title="Remove event" destructive>
 				<p>
 					Remove <strong>{props.event.title}</strong> and its talks, poll, and votes?
 				</p>
-				<form class="event-form" onSubmit={remove}>
+				<form onSubmit={remove}>
 					<Show when={error()}>
 						<p class="form-error" role="alert">
 							{error()}
 						</p>
 					</Show>
-					<div class="form-actions">
+					<div class="confirmation-actions">
 						<A
 							class="dashboard-action dashboard-action--secondary"
 							href={`/events/${props.event.id}`}
@@ -223,7 +203,7 @@ function RemoveEventForm(props: { event: DashboardEvent }) {
 						</button>
 					</div>
 				</form>
-			</section>
+			</DashboardOutcome>
 		</>
 	);
 }
@@ -240,7 +220,7 @@ function ExistingEvent(props: { remove?: boolean }) {
 				<p role="status">Loading event…</p>
 			</Match>
 			<Match when={data.error}>
-				<p role="alert">{errorMessage(data.error, 'The event could not be loaded.')}</p>
+				<EventUnavailable error={data.error} />
 			</Match>
 			<Match when={data()}>
 				{(result) =>

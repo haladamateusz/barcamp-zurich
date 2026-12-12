@@ -183,17 +183,13 @@ export function EventBreadcrumbs(props: { event?: EventSummary; action?: string 
 export function DashboardLayout(props: ParentProps) {
 	const location = useLocation();
 	const details = () => /^\/events\/[0-9a-f-]{36}\/?$/i.test(location.pathname);
-	const removal = () => /^\/events\/[0-9a-f-]{36}\/remove\/?$/i.test(location.pathname);
 	return (
 		<>
 			<DashboardNavbar />
 			<main
 				id="main"
 				class="content-container content-container--narrow content-container--below-navbar"
-				classList={{
-					'dashboard-content--wide': details(),
-					'content-container--outcome dashboard-outcome': removal(),
-				}}
+				classList={{ 'dashboard-content--wide': details() }}
 				tabIndex={-1}
 			>
 				{props.children}

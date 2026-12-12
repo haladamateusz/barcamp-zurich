@@ -66,7 +66,10 @@ export async function connectEventTalks(request: Request, url: URL, eventId: str
 }
 
 const eventIdPattern = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
-const eventPage = new RegExp(`^/events/(?:new|${eventIdPattern}(?:/(?:edit|remove))?)/?$`, 'i');
+const eventPage = new RegExp(
+	`^/events/(?:new|${eventIdPattern}(?:/(?:edit|remove|talks/${eventIdPattern}/remove))?)/?$`,
+	'i',
+);
 const eventApi = new RegExp(`^/api/events/(${eventIdPattern})(?:/(talks|settings))?$`, 'i');
 
 const talkApi = new RegExp(`^/api/events/(${eventIdPattern})/talks/(${eventIdPattern})$`, 'i');

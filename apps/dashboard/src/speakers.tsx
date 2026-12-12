@@ -16,10 +16,12 @@ import {
 	speakerPhotoWidths,
 	speakerPhotoWidthUrl,
 } from '../../../src/lib/speaker-photos';
-import { errorMessage, request } from './api';
+import { DashboardError, errorMessage, request } from './api';
 import { Breadcrumbs } from './layout';
+import { DashboardUnavailable } from './outcome';
 import { photoEditorHref } from './photo-routes';
 import { PhotoResult } from './speaker-photo';
+import { TalkList } from './talk-list';
 import '../../../src/dashboard/speaker-directory.css';
 import '../../../src/dashboard/speaker-profile.css';
 
@@ -112,74 +114,80 @@ export function Speakers() {
 	return (
 		<>
 			<Breadcrumbs items={[{ label: 'Speakers' }]} />
-			<section class="speaker-directory" aria-labelledby="speakers-heading">
-				<h1 class="page-heading page-heading--dashboard-section" id="speakers-heading">
-					Speakers
-				</h1>
-				<PhotoResult />
-				<Switch>
-					<Match when={initial.loading}>
-						<p class="speaker-empty" role="status">
-							Loading speakers…
-						</p>
-					</Match>
-					<Match when={initial.error}>
-						<p class="speaker-empty" role="alert">
-							{errorMessage(initial.error, 'Speakers could not be loaded.')}
-						</p>
-					</Match>
-					<Match when={initial()?.speakers.length === 0}>
-						<p class="speaker-empty">No speakers yet.</p>
-					</Match>
-					<Match when={initial()}>
-						<ul
-							class="speaker-grid"
-							role="list"
-							ref={(element) => {
-								grid = element;
-							}}
-						>
-							<For each={speakers()}>
-								{(speaker) => (
-									<li class="speaker-card">
-										<A class="speaker-card-link" href={`/speakers/${speaker.id}`}>
-											<SpeakerImage
-												photo={
-													speaker.photo_url
-														? speakerPhotoUrl(speaker.photo_url, speaker.photo_version)
-														: null
-												}
-											/>
-											<div class="speaker-info">
-												<h2>{speaker.name}</h2>
-												<p>
-													{speaker.talk_count} {speaker.talk_count === 1 ? 'talk' : 'talks'}
-												</p>
-											</div>
-										</A>
-									</li>
-								)}
-							</For>
-						</ul>
-						<div class="speaker-pagination">
-							<p role="status">{status()}</p>
-							<Show when={next()}>
-								<button
-									type="button"
-									class="dashboard-action dashboard-action--secondary"
-									aria-disabled={loading()}
-									ref={(element) => {
-										more = element;
-									}}
-									onClick={loadMore}
-								>
-									Load more speakers
-								</button>
-							</Show>
-						</div>
-					</Match>
-				</Switch>
-			</section>
+			<Show
+				when={!initial.error}
+				fallback={
+					<DashboardUnavailable
+						title="Speakers unavailable"
+						error={initial.error}
+						message="Speakers could not be loaded."
+					/>
+				}
+			>
+				<section class="speaker-directory" aria-labelledby="speakers-heading">
+					<h1 class="page-heading page-heading--dashboard-section" id="speakers-heading">
+						Speakers
+					</h1>
+					<PhotoResult />
+					<Switch>
+						<Match when={initial.loading}>
+							<p class="speaker-empty" role="status">
+								Loading speakers…
+							</p>
+						</Match>
+						<Match when={initial()?.speakers.length === 0}>
+							<p class="speaker-empty">No speakers yet.</p>
+						</Match>
+						<Match when={initial()}>
+							<ul
+								class="speaker-grid"
+								role="list"
+								ref={(element) => {
+									grid = element;
+								}}
+							>
+								<For each={speakers()}>
+									{(speaker) => (
+										<li class="speaker-card">
+											<A class="speaker-card-link" href={`/speakers/${speaker.id}`}>
+												<SpeakerImage
+													photo={
+														speaker.photo_url
+															? speakerPhotoUrl(speaker.photo_url, speaker.photo_version)
+															: null
+													}
+												/>
+												<div class="speaker-info">
+													<h2>{speaker.name}</h2>
+													<p>
+														{speaker.talk_count} {speaker.talk_count === 1 ? 'talk' : 'talks'}
+													</p>
+												</div>
+											</A>
+										</li>
+									)}
+								</For>
+							</ul>
+							<div class="speaker-pagination">
+								<p role="status">{status()}</p>
+								<Show when={next()}>
+									<button
+										type="button"
+										class="dashboard-action dashboard-action--secondary"
+										aria-disabled={loading()}
+										ref={(element) => {
+											more = element;
+										}}
+										onClick={loadMore}
+									>
+										Load more speakers
+									</button>
+								</Show>
+							</div>
+						</Match>
+					</Switch>
+				</section>
+			</Show>
 		</>
 	);
 }
@@ -196,7 +204,17 @@ export function SpeakerDetails() {
 				<p role="status">Loading speaker…</p>
 			</Match>
 			<Match when={profile.error}>
-				<p role="alert">{errorMessage(profile.error, 'The speaker could not be loaded.')}</p>
+				<Breadcrumbs items={[{ label: 'Speakers', href: '/speakers' }, { label: 'Speaker' }]} />
+				<DashboardUnavailable
+					title={
+						profile.error instanceof DashboardError && profile.error.status === 404
+							? 'Speaker not found'
+							: 'Speaker unavailable'
+					}
+					error={profile.error}
+					message="The speaker could not be loaded."
+					back={{ href: '/speakers', label: 'Back to speakers' }}
+				/>
 			</Match>
 			<Match when={profile()}>
 				{(result) => {
@@ -245,23 +263,18 @@ export function SpeakerDetails() {
 									when={result().talks.length}
 									fallback={<p>No talks have been assigned to this speaker yet.</p>}
 								>
-									<div
-										class="speaker-talk-list"
-										role="region"
-										aria-label="Talks assigned to this speaker"
-										tabIndex={0}
-									>
-										<ol role="list">
-											<For each={result().talks}>
-												{(talk) => (
-													<li class="speaker-talk">
+									<TalkList count={result().talks.length} label="Talks assigned to this speaker">
+										<For each={result().talks}>
+											{(talk) => (
+												<li>
+													<div class="speaker-talk">
 														<h3>{talk.title}</h3>
 														<p>{talk.event_title}</p>
-													</li>
-												)}
-											</For>
-										</ol>
-									</div>
+													</div>
+												</li>
+											)}
+										</For>
+									</TalkList>
 								</Show>
 							</section>
 						</>

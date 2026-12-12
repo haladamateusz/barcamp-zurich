@@ -4,6 +4,7 @@ import '../../../src/styles/global.css';
 import { EditEvent, NewEvent, RemoveEvent } from './event-forms';
 import { EventDetails, Events } from './events';
 import { DashboardLayout } from './layout';
+import { RemoveTalk } from './remove-talk';
 import { SpeakerPhoto } from './speaker-photo';
 import { SpeakerDetails, Speakers } from './speakers';
 import { Venues } from './venues';
@@ -26,6 +27,7 @@ function App() {
 				<Route path="/events/:eventId" component={EventDetails} />
 				<Route path="/events/:eventId/edit" component={EditEvent} />
 				<Route path="/events/:eventId/remove" component={RemoveEvent} />
+				<Route path="/events/:eventId/talks/:talkId/remove" component={RemoveTalk} />
 			</Router>
 		</>
 	);

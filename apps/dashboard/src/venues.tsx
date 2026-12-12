@@ -1,7 +1,8 @@
-import { createResource, For, Match, Switch } from 'solid-js';
+import { createResource, For, Match, Show, Switch } from 'solid-js';
 import type { VenueOption } from '../../../src/dashboard/contracts';
-import { errorMessage, request } from './api';
+import { request } from './api';
 import { Breadcrumbs } from './layout';
+import { DashboardUnavailable } from './outcome';
 import '../../../src/dashboard/directory.css';
 
 export function Venues() {
@@ -10,7 +11,9 @@ export function Venues() {
 	return (
 		<>
 			<Breadcrumbs items={[{ label: 'Venues' }]} />
-			<h1 class="page-heading page-heading--dashboard-section">Venues</h1>
+			<Show when={!venues.error}>
+				<h1 class="page-heading page-heading--dashboard-section">Venues</h1>
+			</Show>
 			<Switch>
 				<Match when={venues.loading}>
 					<p class="directory" role="status">
@@ -18,9 +21,11 @@ export function Venues() {
 					</p>
 				</Match>
 				<Match when={venues.error}>
-					<p class="directory" role="alert">
-						{errorMessage(venues.error, 'Venues could not be loaded.')}
-					</p>
+					<DashboardUnavailable
+						title="Venues unavailable"
+						error={venues.error}
+						message="Venues could not be loaded."
+					/>
 				</Match>
 				<Match when={venues()?.length === 0}>
 					<p class="directory">No venues yet.</p>

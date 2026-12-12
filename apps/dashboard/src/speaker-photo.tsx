@@ -1,16 +1,6 @@
 import { A, useLocation, useNavigate, useParams } from '@solidjs/router';
-import {
-	createResource,
-	createSignal,
-	Match,
-	onCleanup,
-	onMount,
-	Show,
-	Switch,
-	type ParentProps,
-} from 'solid-js';
+import { createResource, createSignal, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
 import type { SpeakerForPhoto } from '../../../src/dashboard/contracts';
-import { eventIconPaths } from '../../../src/lib/event-icons';
 import {
 	readSpeakerPhotoOrigin,
 	speakerPhotoAccept,
@@ -20,10 +10,10 @@ import {
 import { attachPhotoInput } from '../../../src/scripts/photo-input';
 import { errorMessage, request } from './api';
 import { Breadcrumbs } from './layout';
+import { DashboardOutcome } from './outcome';
 import { photoEditorHref, photoReturnHref } from './photo-routes';
 import { EventIcon } from './talk-card';
 import '../../../src/dashboard/speaker-photo-form.css';
-import '../../../src/styles/confirmation.css';
 
 type PhotoOrigin = ReturnType<typeof readSpeakerPhotoOrigin>;
 
@@ -36,11 +26,6 @@ interface PhotoProps {
 export function PhotoResult() {
 	const location = useLocation();
 	const result = () => new URLSearchParams(location.search).get('photo');
-	onMount(() => {
-		if (result() && location.hash === '#talks-heading') {
-			document.getElementById('talks-heading')?.scrollIntoView();
-		}
-	});
 	return (
 		<Show when={result() === 'saved' || result() === 'removed'}>
 			<p role="status">Speaker photo {result() === 'saved' ? 'saved' : 'removed'}.</p>
@@ -54,34 +39,6 @@ function BackLinkText(origin: PhotoOrigin) {
 		: origin
 			? 'Back to speaker'
 			: 'Back to speakers';
-}
-
-function PhotoOutcome(props: ParentProps<{ title: string; destructive?: boolean }>) {
-	return (
-		<section class="confirmation photo-outcome" aria-labelledby="photo-outcome-heading">
-			<svg
-				classList={{ 'destructive-icon': props.destructive }}
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.4"
-				aria-hidden="true"
-			>
-				<circle cx="12" cy="12" r="10" />
-				<path
-					d={props.destructive ? eventIconPaths.trash : 'm8 8 8 8m0-8-8 8'}
-					transform={props.destructive ? 'translate(6 6) scale(.5)' : undefined}
-					stroke-width={props.destructive ? '2.4' : undefined}
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				/>
-			</svg>
-			<h1 class="page-heading" id="photo-outcome-heading">
-				{props.title}
-			</h1>
-			{props.children}
-		</section>
-	);
 }
 
 function PhotoUpload(props: PhotoProps) {
@@ -210,7 +167,7 @@ function PhotoRemoval(props: PhotoProps) {
 	}
 
 	return (
-		<PhotoOutcome title="Remove photo" destructive>
+		<DashboardOutcome title="Remove photo" destructive>
 			<p>
 				Permanently remove the photo of <strong>{props.speaker.name}</strong>? It will be removed
 				from all of this speaker’s talks.
@@ -218,7 +175,7 @@ function PhotoRemoval(props: PhotoProps) {
 			<Show when={error()}>
 				<p role="alert">{error()}</p>
 			</Show>
-			<form class="photo-confirm-actions" onSubmit={remove}>
+			<form class="confirmation-actions" onSubmit={remove}>
 				<A
 					class="dashboard-action dashboard-action--secondary"
 					href={photoReturnHref(props.origin)}
@@ -233,7 +190,7 @@ function PhotoRemoval(props: PhotoProps) {
 					Remove photo
 				</button>
 			</form>
-		</PhotoOutcome>
+		</DashboardOutcome>
 	);
 }
 
@@ -245,7 +202,7 @@ function PhotoUnavailable(props: PhotoProps) {
 				? 'The speaker did not give photo publication consent for this talk.'
 				: 'No talks for this speaker have photo publication consent.';
 	return (
-		<PhotoOutcome title="Photo unavailable">
+		<DashboardOutcome title="Photo unavailable">
 			<p>{reason()}</p>
 			<Show
 				when={props.speaker.photo_url}
@@ -262,7 +219,7 @@ function PhotoUnavailable(props: PhotoProps) {
 					Remove photo
 				</A>
 			</Show>
-		</PhotoOutcome>
+		</DashboardOutcome>
 	);
 }
 
@@ -283,12 +240,12 @@ export function SpeakerPhoto(props: { remove?: boolean }) {
 			</Match>
 			<Match when={data.error}>
 				<Breadcrumbs items={[{ label: 'Speakers', href: '/speakers' }, { label: 'Photo' }]} />
-				<PhotoOutcome title="Photo unavailable">
+				<DashboardOutcome title="Photo unavailable">
 					<p role="alert">{errorMessage(data.error, 'The speaker photo could not be loaded.')}</p>
 					<A class="dashboard-action" href={photoReturnHref(origin())}>
 						{BackLinkText(origin())}
 					</A>
-				</PhotoOutcome>
+				</DashboardOutcome>
 			</Match>
 			<Match when={data()} keyed>
 				{(speaker) => (
@@ -305,11 +262,11 @@ export function SpeakerPhoto(props: { remove?: boolean }) {
 							<Show
 								when={speaker.photo_url}
 								fallback={
-									<PhotoOutcome title="No photo to remove">
+									<DashboardOutcome title="No photo to remove">
 										<A class="dashboard-action" href={photoReturnHref(origin())}>
 											{BackLinkText(origin())}
 										</A>
-									</PhotoOutcome>
+									</DashboardOutcome>
 								}
 							>
 								<PhotoRemoval speaker={speaker} origin={origin()} endpoint={endpoint()} />

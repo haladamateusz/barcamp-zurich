@@ -31,33 +31,25 @@ export function TalkCard(props: {
 	talk: EventTalk;
 	eventId: string;
 	onPresented: (presented: 0 | 1) => void;
-	onRemove: () => void;
 }) {
 	const [busy, setBusy] = createSignal(false);
 	const [error, setError] = createSignal('');
-	let confirmation!: HTMLDialogElement;
-	const endpoint = () => `/api/events/${props.eventId}/talks/${props.talk.id}`;
+	const talkPath = () => `/events/${props.eventId}/talks/${props.talk.id}`;
 	const titleId = () => `talk-title-${props.talk.id}`;
 	const sources = () => speakerPhotoSources(props.talk.speaker_photo_url);
 	const photoAction = () => speakerPhotoAction(props.talk);
 	const uploadLink = () =>
 		photoEditorHref(props.talk.speaker_id, { eventId: props.eventId, talkId: props.talk.id });
 
-	async function save(method: 'PATCH' | 'DELETE') {
+	async function togglePresented() {
 		if (busy()) return;
 		setBusy(true);
 		setError('');
 		const presented = props.talk.presented ? 0 : 1;
 		try {
-			const fields = new URLSearchParams([
-				method === 'PATCH' ? ['presented', String(presented)] : ['confirm', props.talk.id],
-			]);
-			await request<void>(endpoint(), method, fields);
-			if (method === 'PATCH') props.onPresented(presented);
-			else {
-				confirmation.close();
-				props.onRemove();
-			}
+			const fields = new URLSearchParams({ presented: String(presented) });
+			await request<void>(`/api${talkPath()}`, 'PATCH', fields);
+			props.onPresented(presented);
 		} catch (cause) {
 			setError(errorMessage(cause, 'The talk could not be updated. Try again.'));
 		} finally {
@@ -112,7 +104,7 @@ export function TalkCard(props: {
 							aria-checked={props.talk.presented === 1}
 							aria-describedby={titleId()}
 							disabled={busy()}
-							onClick={() => save('PATCH')}
+							onClick={togglePresented}
 						>
 							Presented <span class="switch-track" aria-hidden="true"></span>
 						</button>
@@ -141,59 +133,20 @@ export function TalkCard(props: {
 								<EventIcon name="photo" />
 							</A>
 						</Show>
-						<button
+						<A
 							class="talk-icon-button talk-icon-button--danger"
-							type="button"
+							href={`${talkPath()}/remove`}
 							aria-label="Remove talk"
 							title="Remove talk"
-							disabled={busy()}
-							onClick={() => {
-								setError('');
-								confirmation.showModal();
-							}}
 						>
 							<EventIcon name="trash" />
-						</button>
+						</A>
 					</div>
 				</div>
 			</article>
 			<Show when={error()}>
 				<p role="alert">{error()}</p>
 			</Show>
-			<dialog
-				ref={(element) => {
-					confirmation = element;
-				}}
-				class="talk-confirmation"
-				aria-labelledby={`remove-${props.talk.id}`}
-			>
-				<h2 id={`remove-${props.talk.id}`}>Remove talk</h2>
-				<p>
-					Permanently remove <strong>{props.talk.title}</strong>? This also deletes any votes for
-					this talk.
-				</p>
-				<Show when={error()}>
-					<p role="alert">{error()}</p>
-				</Show>
-				<div class="form-actions">
-					<button
-						class="dashboard-action dashboard-action--secondary"
-						type="button"
-						autofocus
-						onClick={() => confirmation.close()}
-					>
-						Cancel
-					</button>
-					<button
-						class="dashboard-action dashboard-action--danger"
-						type="button"
-						disabled={busy()}
-						onClick={() => save('DELETE')}
-					>
-						Remove talk
-					</button>
-				</div>
-			</dialog>
 		</li>
 	);
 }

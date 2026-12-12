@@ -1,5 +1,14 @@
 import { A, useLocation, useParams } from '@solidjs/router';
-import { createEffect, createResource, For, Match, onCleanup, Switch } from 'solid-js';
+import {
+	createEffect,
+	createResource,
+	For,
+	Match,
+	onCleanup,
+	onMount,
+	Show,
+	Switch,
+} from 'solid-js';
 import type {
 	EventResponse,
 	EventsResponse,
@@ -9,10 +18,12 @@ import type {
 import { watchEventTalks } from '../../../src/dashboard/live-talks';
 import { createStore, reconcile } from 'solid-js/store';
 import { EventIcon, TalkCard } from './talk-card';
-import { errorMessage, request } from './api';
+import { DashboardError, errorMessage, request } from './api';
 import { EventBreadcrumbs } from './layout';
+import { DashboardUnavailable } from './outcome';
 import { PhotoResult } from './speaker-photo';
 import { Participation } from './participation';
+import { TalkList } from './talk-list';
 import '../../../src/dashboard/event-directory.css';
 
 const eventDate = new Intl.DateTimeFormat('en-GB', {
@@ -163,8 +174,15 @@ export function Events() {
 }
 
 function Talks(props: { details: EventResponse }) {
+	const location = useLocation();
 	let heading!: HTMLHeadingElement;
 	const [state, setState] = createStore<{ talks: EventTalk[] }>({ talks: [] });
+	const pollId = () => props.details.event.poll_id;
+	onMount(() => {
+		if (location.hash !== '#talks-heading') return;
+		heading.focus({ preventScroll: true });
+		heading.scrollIntoView();
+	});
 	createEffect(() => {
 		const { event, talks, liveUntil } = props.details;
 		setState('talks', reconcile(talks));
@@ -177,35 +195,66 @@ function Talks(props: { details: EventResponse }) {
 		}
 	});
 	return (
-		<section aria-labelledby="talks-heading">
-			<h2
-				ref={(element) => {
-					heading = element;
-				}}
-				id="talks-heading"
-				tabIndex={-1}
-			>
-				Talks
-			</h2>
-			<PhotoResult />
-			<ol class="event-list" role="list">
-				<For each={state.talks} fallback={<li>No talks yet</li>}>
-					{(talk) => (
-						<TalkCard
-							talk={talk}
-							eventId={props.details.event.id}
-							onPresented={(presented) =>
-								setState('talks', (item) => item.id === talk.id, 'presented', presented)
-							}
-							onRemove={() => {
-								setState('talks', (items) => items.filter((item) => item.id !== talk.id));
-								heading.focus();
-							}}
-						/>
+		<section class="event-talks" aria-labelledby="talks-heading">
+			<header class="talks-header">
+				<h2
+					ref={(element) => {
+						heading = element;
+					}}
+					id="talks-heading"
+					tabIndex={-1}
+				>
+					Talks
+				</h2>
+				<Show when={props.details.event.public === 1 && state.talks.length > 0 && pollId()}>
+					{(id) => (
+						<a
+							class="dashboard-action dashboard-action--secondary"
+							href={new URL(`/vote/${id()}/results`, props.details.websiteOrigin).href}
+						>
+							Voting results
+						</a>
 					)}
-				</For>
-			</ol>
+				</Show>
+			</header>
+			<PhotoResult />
+			<Show
+				when={state.talks.length}
+				fallback={<p>No talks have been assigned to this event yet.</p>}
+			>
+				<TalkList count={state.talks.length} label="Talks assigned to this event">
+					<For each={state.talks}>
+						{(talk) => (
+							<TalkCard
+								talk={talk}
+								eventId={props.details.event.id}
+								onPresented={(presented) =>
+									setState('talks', (item) => item.id === talk.id, 'presented', presented)
+								}
+							/>
+						)}
+					</For>
+				</TalkList>
+			</Show>
 		</section>
+	);
+}
+
+export function EventUnavailable(props: { error: unknown }) {
+	return (
+		<>
+			<EventBreadcrumbs />
+			<DashboardUnavailable
+				title={
+					props.error instanceof DashboardError && props.error.status === 404
+						? 'Event not found'
+						: 'Event unavailable'
+				}
+				error={props.error}
+				message="The event could not be loaded."
+				back={{ href: '/events', label: 'Back to events' }}
+			/>
+		</>
 	);
 }
 
@@ -222,7 +271,7 @@ export function EventDetails() {
 					<p role="status">Loading event…</p>
 				</Match>
 				<Match when={data.error}>
-					<ErrorMessage error={data.error} message="The event could not be loaded." />
+					<EventUnavailable error={data.error} />
 				</Match>
 				<Match when={data()}>
 					{(result) => (
@@ -258,19 +307,6 @@ export function EventDetails() {
 										canChange={result().canChangeParticipation}
 										websiteOrigin={result().websiteOrigin}
 									/>
-								</div>
-								<div class="event-talk-actions">
-									{result().event.public === 1 && result().event.poll_id && (
-										<a
-											class="dashboard-action dashboard-action--secondary"
-											href={
-												new URL(`/vote/${result().event.poll_id}/results`, result().websiteOrigin)
-													.href
-											}
-										>
-											Voting results
-										</a>
-									)}
 								</div>
 								<Talks details={result()} />
 							</section>

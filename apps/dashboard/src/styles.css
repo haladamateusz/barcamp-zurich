@@ -9,12 +9,21 @@ main section > p {
 	margin-block: var(--space-sm);
 }
 
-.event-list {
+.dashboard-talk-list > ul {
 	display: grid;
-	gap: var(--space-md);
+	gap: var(--space-sm);
+	margin: 0;
 	padding: 0;
 	list-style: none;
-	margin-block: var(--space-lg);
+}
+
+.dashboard-talk-list--scroll {
+	overflow-y: auto;
+	scrollbar-gutter: stable;
+}
+
+.dashboard-talk-list:focus-visible {
+	outline-offset: 2px;
 }
 
 .dashboard-card {
@@ -173,12 +182,30 @@ main section > p {
 	background: color-mix(in srgb, var(--color-danger) 84%, var(--color-page));
 }
 
-.event-talk-actions {
+.event-talks {
+	margin-block-start: var(--space-2xl);
+	padding-block-end: var(--space-xl);
+}
+
+.event-talks > p {
+	color: var(--color-muted);
+	font-size: 0.875rem;
+}
+
+.talks-header {
 	display: flex;
+	align-items: center;
 	flex-wrap: wrap;
-	justify-content: flex-end;
+	justify-content: space-between;
 	gap: var(--space-sm);
-	margin-block-start: var(--space-md);
+	margin-block-end: var(--space-md);
+}
+
+.talks-header h2 {
+	margin: 0;
+	font-size: 1.5rem;
+	font-weight: 600;
+	letter-spacing: -0.03em;
 }
 
 .participation-controls h2 {
@@ -251,66 +278,26 @@ main section > p {
 	cursor: default;
 }
 
-.talk-confirmation {
-	inline-size: min(calc(100% - 2 * var(--space-lg)), 33rem);
-	padding: var(--space-lg);
-	border: 1px solid var(--color-border);
-	border-radius: 0.75rem;
-	background: var(--color-surface);
-	color: var(--color-text);
-}
-
-.talk-confirmation::backdrop {
-	background: rgb(0 0 0 / 0.45);
-}
-
-.talk-confirmation h2 {
-	margin-block-start: 0;
-}
-
-.talk-confirmation .form-actions {
-	display: flex;
-	justify-content: flex-end;
-	flex-wrap: wrap;
-	gap: var(--space-sm);
-}
-
-@media (max-width: 40rem) {
-	.talk-confirmation .form-actions {
-		justify-content: center;
-	}
-}
-
-.dashboard-outcome {
-	grid-template-rows: auto 1fr;
-}
-
-.dashboard-removal {
-	align-self: center;
-	justify-self: stretch;
-	min-inline-size: 0;
-}
-
-.dashboard-removal .event-form {
-	margin-block-start: 0;
-}
-
-main:has(> .photo-outcome) {
+main:has(> .dashboard-outcome) {
 	display: grid;
 	grid-template-rows: auto 1fr;
 	min-block-size: 100dvh;
 }
 
-.photo-outcome {
+.dashboard-outcome {
 	align-self: center;
+	min-inline-size: 0;
 	margin-block: var(--space-lg);
-}
-
-.photo-outcome strong {
 	overflow-wrap: anywhere;
 }
 
-.photo-confirm-actions {
+@media (min-width: 64rem) {
+	main:has(> .dashboard-outcome) {
+		padding-block-end: calc(var(--space-xl) + 30dvh);
+	}
+}
+
+.confirmation-actions {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
