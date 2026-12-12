@@ -89,20 +89,7 @@ export function TalkCard(props: {
 						</button>
 					</div>
 					<div class="talk-actions">
-						<Show
-							when={!photoAction().disabled}
-							fallback={
-								<button
-									class="talk-icon-button"
-									type="button"
-									disabled
-									aria-label={photoAction().label}
-									title={photoAction().label}
-								>
-									<EventIcon name="photo" />
-								</button>
-							}
-						>
+						<Show when={!photoAction().disabled}>
 							<A
 								class="talk-icon-button"
 								href={uploadLink()}

@@ -1170,6 +1170,8 @@ test('uploads, replaces, and removes a speaker photo in Solid', async ({ page, w
 	await page.goto(new URL(eventPath, dash).href);
 	const card = page.getByRole('article').filter({ hasText: 'Photo talk' });
 	await card.hover();
+	const presented = card.getByRole('switch', { name: 'Presented' });
+	const presentedX = await presented.evaluate((element) => element.getBoundingClientRect().x);
 	await card.getByRole('link', { name: 'Manage photo' }).click();
 	await expect(page.getByRole('heading', { name: 'Photo unavailable' })).toBeVisible();
 	await expect(
@@ -1182,4 +1184,15 @@ test('uploads, replaces, and removes a speaker photo in Solid', async ({ page, w
 	await expect(page.getByRole('status')).toHaveText('Speaker photo removed.');
 	expect(await readPhoto()).toEqual({ photo_url: null, photo_version: null });
 	expect(await speakerPhotos.head(newKey)).toBeNull();
+	await expect(card.getByRole('img', { name: 'Do not publish the speaker’s photo' })).toBeVisible();
+	await expect(
+		card.getByRole('link', { name: /change speaker photo|manage photo/i, includeHidden: true }),
+	).toHaveCount(0);
+	await expect(
+		card.getByRole('button', {
+			name: 'Speaker refused permission to post their photo',
+			includeHidden: true,
+		}),
+	).toHaveCount(0);
+	expect(await presented.evaluate((element) => element.getBoundingClientRect().x)).toBe(presentedX);
 });

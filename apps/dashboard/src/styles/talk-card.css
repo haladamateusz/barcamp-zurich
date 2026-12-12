@@ -63,10 +63,16 @@
 }
 
 .talk-actions {
+	--talk-action-size: 2.75rem;
 	--event-icon-size: 1.25rem;
 
-	display: flex;
+	display: grid;
+	grid-template-columns: repeat(2, var(--talk-action-size));
 	gap: var(--space-sm);
+}
+
+.talk-actions > .talk-icon-button--danger {
+	grid-column: 2;
 }
 
 .talk-controls {

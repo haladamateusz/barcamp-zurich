@@ -301,8 +301,8 @@ main section > p {
 .talk-icon-button {
 	display: inline-grid;
 	place-items: center;
-	min-inline-size: 2.75rem;
-	min-block-size: 2.75rem;
+	min-inline-size: var(--talk-action-size);
+	min-block-size: var(--talk-action-size);
 	padding: 0;
 	border: 1px solid var(--color-border);
 	border-radius: 0.375rem;
@@ -318,11 +318,6 @@ main section > p {
 
 .talk-icon-button--danger {
 	color: var(--color-danger);
-}
-
-.talk-icon-button:disabled {
-	opacity: 0.55;
-	cursor: default;
 }
 
 main:has(> .dashboard-outcome) {
