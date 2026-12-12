@@ -6,6 +6,12 @@ export default defineConfig(({ command }) => ({
 	base: command === 'build' ? '/__dash/' : '/',
 	plugins: [solid()],
 	publicDir: '../../public',
+	// Keep public logo URLs at the site root so Cloudflare serves dist/client copies.
+	experimental: {
+		renderBuiltUrl(filename, { type }) {
+			if (type === 'public') return `/${filename}`;
+		},
+	},
 	build: {
 		// Astro creates this asset tree before the workspace build runs.
 		outDir: '../../dist/client/__dash',

@@ -97,13 +97,13 @@ function DashboardNavbar() {
 					>
 						<image
 							class="logo-light"
-							href="/logo%20horizontal%20light%20mode.svg"
+							href="/logo-horizontal-light-mode.svg"
 							width="1920"
 							height="1080"
 						/>
 						<image
 							class="logo-dark"
-							href="/logo%20horizontal%20dark%20mode.svg"
+							href="/logo-horizontal-dark-mode.svg"
 							width="1920"
 							height="1080"
 						/>
