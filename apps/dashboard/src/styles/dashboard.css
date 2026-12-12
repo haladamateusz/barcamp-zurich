@@ -173,6 +173,24 @@ main section > p {
 	color: var(--color-brand);
 }
 
+.dashboard-action--icon {
+	justify-content: center;
+	min-inline-size: 2.75rem;
+	min-block-size: 2.75rem;
+	padding: 0;
+	border: 1px solid var(--color-border);
+	border-radius: 0.375rem;
+	line-height: 1.5rem;
+}
+
+.dashboard-action--icon.dashboard-action--secondary {
+	color: var(--color-brand);
+}
+
+.dashboard-action--icon.dashboard-action--secondary:is(:hover, :focus-visible) {
+	background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
 .dashboard-action--danger {
 	background: var(--color-danger);
 	color: var(--color-page);

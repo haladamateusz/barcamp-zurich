@@ -269,16 +269,20 @@ export function EventDetails() {
 											<h2 id="details-heading">Event details</h2>
 											<div class="event-actions">
 												<A
-													class="dashboard-action dashboard-action--secondary"
+													class="dashboard-action dashboard-action--secondary dashboard-action--icon"
 													href={`/events/${result().event.id}/edit`}
+													aria-label="Edit event"
+													title="Edit event"
 												>
-													Edit event
+													<EventIcon name="edit" />
 												</A>
 												<A
-													class="dashboard-action dashboard-action--secondary"
+													class="dashboard-action dashboard-action--danger-outline dashboard-action--icon"
 													href={`/events/${result().event.id}/remove`}
+													aria-label="Remove event"
+													title="Remove event"
 												>
-													Remove event
+													<EventIcon name="trash" />
 												</A>
 											</div>
 										</header>

@@ -592,7 +592,14 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 	expect(wrongOrigin.status()).toBe(403);
 	await expect(voting).not.toBeChecked();
 
-	await page.getByRole('link', { name: 'Edit event' }).click();
+	const editEvent = page.getByRole('link', { name: 'Edit event' });
+	const removeEvent = page.getByRole('link', { name: 'Remove event' });
+	for (const action of [editEvent, removeEvent]) {
+		await expect(action.locator('svg')).toBeVisible();
+		await expect(action).toHaveText('');
+	}
+
+	await editEvent.click();
 	await expect(page.getByRole('heading', { name: 'Edit event' })).toBeVisible();
 	await expect(page.getByLabel('Venue')).toHaveValue(
 		await db.prepare('SELECT venue_id FROM events WHERE id = ?').bind(id).first('venue_id'),
@@ -621,7 +628,7 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 		.bind(pollId, 'a'.repeat(64), talkId)
 		.run();
 
-	await page.getByRole('link', { name: 'Remove event' }).click();
+	await removeEvent.click();
 	await expect(
 		page.locator('strong').getByText('Edited Solid event', { exact: true }),
 	).toBeVisible();
