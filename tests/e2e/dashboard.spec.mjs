@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { withVotingWorker } from './worker.mjs';
 
 test('validates Access assertions on Solid and only returns the verified maintainer’s first name', async ({
+	page,
 	request,
 }, testInfo) => {
 	const team = 'dashboard-test.cloudflareaccess.com';
@@ -103,6 +104,50 @@ test('validates Access assertions on Solid and only returns the verified maintai
 			expect(unmatched.status()).toBe(404);
 			expect(await unmatched.text()).toBe('Not found');
 			expect(unmatched.headers()['cache-control']).toBe('private, no-store');
+
+			for (const path of [
+				'/api/docs',
+				'/api/openapi.json',
+				'/api/docs/swagger-ui.js',
+				'/api/docs/swagger-ui.css',
+				'/api/docs/init.js',
+			]) {
+				const denied = await request.get(new URL(path, dashboard).href);
+				expect(denied.status(), path).toBe(403);
+				const publicResponse = await request.get(new URL(path, url).href, { headers });
+				expect(publicResponse.status(), path).toBe(404);
+			}
+
+			const spec = await request.get(new URL('/api/openapi.json', dashboard).href, { headers });
+			expect(spec.status()).toBe(200);
+			expect(spec.headers()['cache-control']).toBe('private, no-store');
+			const document = await spec.json();
+			expect(document.openapi).toBe('3.1.0');
+			expect(
+				document.paths['/events/{eventId}/talks/{talkId}'].delete.responses[204],
+			).toBeDefined();
+			expect(
+				document.paths['/speakers/{speakerId}/photo'].put.requestBody.content[
+					'multipart/form-data'
+				],
+			).toBeDefined();
+
+			await page.context().setExtraHTTPHeaders(headers);
+			const docs = await page.goto(new URL('/api/docs', dashboard).href);
+			expect(docs.status()).toBe(200);
+			expect(docs.headers()['cache-control']).toBe('private, no-store');
+			await expect(
+				page.getByRole('heading', { name: /Barcamp Zürich dashboard API/ }),
+			).toBeVisible();
+			const listEvents = page.locator('.opblock').filter({ hasText: 'List events' });
+			await listEvents.getByRole('button', { name: /List events/ }).click();
+			await listEvents.getByRole('button', { name: 'Try it out' }).click();
+			const [events] = await Promise.all([
+				page.waitForResponse((response) => new URL(response.url()).pathname === '/api/events'),
+				listEvents.getByRole('button', { name: 'Execute' }).click(),
+			]);
+			expect(events.status()).toBe(200);
+			expect(await events.json()).toMatchObject({ events: [] });
 		},
 		testInfo,
 		{

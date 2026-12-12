@@ -35,6 +35,8 @@ import type {
 	EventSaved,
 	EventsResponse,
 } from '../../shared/dashboard-contracts';
+import { docsInitializer, swaggerPage, swaggerScript, swaggerStylesheet } from './docs';
+import { dashboardOpenApi } from './openapi';
 import { dashboardIdPattern } from './pages';
 import {
 	dashboardHeaders,
@@ -253,6 +255,19 @@ const speakerPath = `/speakers/:speakerId{${dashboardIdPattern}}` as const;
 const talkPath = `${eventPath}/talks/:talkId{${dashboardIdPattern}}` as const;
 const readOnly = () => methodNotAllowed('GET, HEAD');
 const routes = dashboardApi.basePath('/api');
+
+routes
+	.get('/docs', swaggerPage)
+	.get('/docs/swagger-ui.css', swaggerStylesheet)
+	.get('/docs/swagger-ui.js', swaggerScript)
+	.get(
+		'/docs/init.js',
+		() =>
+			new Response(docsInitializer, {
+				headers: { 'Content-Type': 'text/javascript; charset=utf-8' },
+			}),
+	)
+	.get('/openapi.json', (c) => c.json(dashboardOpenApi));
 
 routes
 	.get('/session', async (c) => {

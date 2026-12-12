@@ -29,6 +29,7 @@
     "astro": "^7.4.11",
     "hono": "^5.0.1",
     "jose": "^6.3.1",
+    "swagger-ui-dist": "^5.36.0",
     "wrangler": "^4.172.1"
   },
   "devDependencies": {

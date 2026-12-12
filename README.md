@@ -90,6 +90,10 @@ both frontends for the same Worker. The deploy workflow uses Astro's generated
 `dist/server/wrangler.json`. The Worker mounts Hono for the dashboard's `/api/*`
 routes and forwards live-talk WebSocket upgrades to the existing Durable Object.
 
+The dashboard serves Swagger UI at `/api/docs` and the OpenAPI document at
+`/api/openapi.json`. Both use the existing Cloudflare Access session. For local
+development, open `http://localhost:5173/api/docs` while both dev servers are running.
+
 For local development, start the Worker with `npm run dev:local -- --background`.
 This applies pending migrations to the local D1 database before Astro starts.
 Then run `npm run dev:dashboard` and open `http://localhost:5173`. Vite forwards
