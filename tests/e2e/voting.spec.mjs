@@ -145,7 +145,6 @@ test('accepts talks only for an existing open event on the Zürich calendar day'
 	worker,
 }) => {
 	const { url, db } = worker;
-	const submission = new URL('/submit-talk', url).href;
 	const form = page.locator('#talk-form');
 	const now = Math.floor(Date.now() / 1000);
 	const closedHeading = page.getByRole('heading', {
@@ -154,7 +153,7 @@ test('accepts talks only for an existing open event on the Zürich calendar day'
 	});
 	await skipExternalFonts(page);
 	await stubTurnstile(page);
-	await page.goto(submission);
+	await page.goto(new URL(`/submit-talk/${crypto.randomUUID()}`, url).href);
 	await expectCenteredOutcome(page, closedHeading);
 	expect(await db.prepare('SELECT COUNT(*) AS count FROM events').first()).toEqual({ count: 0 });
 
@@ -175,10 +174,15 @@ test('accepts talks only for an existing open event on the Zürich calendar day'
 		.bind(now - 172_800, now + 172_800, now, venue.id)
 		.all();
 	const today = events.find(({ title }) => title === 'Today').id;
+	const { results: polls } = await db
+		.prepare('INSERT INTO polls (event_id) SELECT id FROM events RETURNING id, event_id')
+		.all();
+	const todayPoll = polls.find(({ event_id }) => event_id === today);
+	const submission = new URL(`/submit-talk/${todayPoll.id}`, url).href;
 	const setOpen = (open) =>
 		db.prepare('UPDATE events SET talk_submissions_open = ? WHERE id = ?').bind(open, today).run();
 
-	await page.reload();
+	await page.goto(submission);
 	await expect(closedHeading).toBeVisible();
 	await expect(form).toHaveCount(0);
 
@@ -187,20 +191,21 @@ test('accepts talks only for an existing open event on the Zürich calendar day'
 	await expect(form.locator('[name="event_id"]')).toHaveValue(today);
 	const staleForm = await form.evaluate((element) => Object.fromEntries(new FormData(element)));
 	const endpoint = new URL('/api/submissions', url);
-	const submit = (eventId) =>
+	const submit = ({ id, event_id }) =>
 		page.request.post(endpoint.href, {
 			headers: { Origin: endpoint.origin },
 			form: {
 				...staleForm,
-				event_id: eventId,
+				event_id,
+				poll_id: id,
 				title: 'A talk for today',
 				speaker: 'Test Speaker',
 				'cf-turnstile-response': 'test-' + staleForm.submission_key,
 			},
 		});
 
-	for (const { id } of events.filter(({ id }) => id !== today)) {
-		expect((await submit(id)).status()).toBe(409);
+	for (const poll of polls.filter(({ event_id }) => event_id !== today)) {
+		expect((await submit(poll)).status()).toBe(409);
 	}
 	await setOpen(0);
 	expect((await submitTalk(page, 'A talk for today')).status()).toBe(409);
@@ -209,11 +214,63 @@ test('accepts talks only for an existing open event on the Zürich calendar day'
 	await expectCenteredOutcome(page, closedHeading);
 	expect(await db.prepare('SELECT COUNT(*) AS count FROM talks').first()).toEqual({ count: 0 });
 	await setOpen(1);
-	expect((await submit(today)).status()).toBe(201);
+	expect((await submit(todayPoll)).status()).toBe(201);
 	expect(await db.prepare('SELECT event_id FROM talks').all()).toMatchObject({
 		results: [{ event_id: today }],
 	});
 	expect(await db.prepare('SELECT COUNT(*) AS count FROM events').first()).toEqual({ count: 4 });
+});
+
+test('submits to the event in the poll link when two events are open', async ({ page, worker }) => {
+	const { url, db } = worker;
+	const startsAt = new Date();
+	const firstPoll = await openPoll(db, startsAt);
+	const targetPoll = await openPoll(db, startsAt);
+	await db.prepare('UPDATE polls SET voting_open = 0 WHERE id = ?').bind(targetPoll.id).run();
+	const eventId = (poll) =>
+		db.prepare('SELECT event_id FROM polls WHERE id = ?').bind(poll.id).first('event_id');
+	const targetEvent = await eventId(targetPoll);
+	const path = `/submit-talk/${targetPoll.id}`;
+
+	await skipExternalFonts(page);
+	await stubTurnstile(page);
+	expect((await page.goto(new URL('/submit-talk', url).href))?.status()).toBe(404);
+	await expect(page.locator('#talk-form')).toHaveCount(0);
+	await page.goto(new URL(path, url).href);
+	const form = page.locator('#talk-form');
+	await expect(form.locator('[name="event_id"]')).toHaveValue(targetEvent);
+	const submission = await form.evaluate((element) => Object.fromEntries(new FormData(element)));
+	const submit = (form) =>
+		page.request.post(new URL('/api/submissions', url).href, {
+			headers: { Origin: url.origin },
+			form: {
+				...form,
+				title: 'An invalid talk submission',
+				speaker: 'Test Speaker',
+				'cf-turnstile-response': `test-${submission.submission_key}`,
+			},
+		});
+	const withoutPoll = { ...submission };
+	delete withoutPoll.poll_id;
+	expect((await submit(withoutPoll)).status()).toBe(400);
+	expect((await submit({ ...submission, event_id: await eventId(firstPoll) })).status()).toBe(409);
+
+	expect((await submitTalk(page, 'A talk for the second event')).status()).toBe(201);
+	await expect(page.getByRole('link', { name: 'Submit another talk' })).toHaveAttribute(
+		'href',
+		path,
+	);
+	expect((await db.prepare('SELECT event_id FROM talks').all()).results).toEqual([
+		{ event_id: targetEvent },
+	]);
+
+	await db
+		.prepare('UPDATE events SET talk_submissions_open = 0 WHERE id = ?')
+		.bind(targetEvent)
+		.run();
+	expect((await page.reload())?.status()).toBe(404);
+	await expect(page.getByRole('heading', { name: 'Talk submissions are closed' })).toBeVisible();
+	await expect(form).toHaveCount(0);
 });
 
 test('centers empty and unavailable poll and submission pages', async ({ page, worker }) => {
@@ -241,7 +298,12 @@ test('centers empty and unavailable poll and submission pages', async ({ page, w
 
 	await db.prepare('ALTER TABLE events RENAME TO unavailable_events').run();
 	await expectOutcome(`/vote/${missingPoll}`, 503, 'Voting has closed', 'M12 6.5V12l3.5 2');
-	await expectOutcome('/submit-talk', 503, 'Talk submissions are closed', 'm8 8 8 8m0-8-8 8');
+	await expectOutcome(
+		`/submit-talk/${missingPoll}`,
+		503,
+		'Talk submissions are closed',
+		'm8 8 8 8m0-8-8 8',
+	);
 	await expectOutcome(
 		`/vote/${missingPoll}/results`,
 		503,
@@ -305,8 +367,11 @@ test('reuses the speaker ID for concurrent talk submissions and preserves retrie
 	worker,
 }) => {
 	const { url, db } = worker;
-	await openPoll(db);
-	const { event_id } = await db.prepare('SELECT event_id FROM polls').first();
+	const { id: pollId } = await openPoll(db);
+	const { event_id } = await db
+		.prepare('SELECT event_id FROM polls WHERE id = ?')
+		.bind(pollId)
+		.first();
 	const endpoint = new URL('/api/submissions', url);
 	const firstKey = crypto.randomUUID();
 	const secondKey = crypto.randomUUID();
@@ -315,6 +380,7 @@ test('reuses the speaker ID for concurrent talk submissions and preserves retrie
 			headers: { Origin: endpoint.origin },
 			form: {
 				event_id,
+				poll_id: pollId,
 				submission_key: key,
 				title,
 				speaker,
@@ -359,10 +425,10 @@ test('reuses the speaker ID for concurrent talk submissions and preserves retrie
 
 test('saves both publication choices independently in D1', async ({ page, worker }) => {
 	const { url, db } = worker;
-	await openPoll(db);
+	const { id: pollId } = await openPoll(db);
 	await skipExternalFonts(page);
 	await stubTurnstile(page);
-	const submission = new URL('/submit-talk', url).href;
+	const submission = new URL(`/submit-talk/${pollId}`, url).href;
 	const titlePermission = page.getByRole('checkbox', { name: /feature my talk title and name/ });
 	const photoPermission = page.getByRole('checkbox', { name: /post a photo of me/ });
 
@@ -397,12 +463,12 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 	worker,
 }) => {
 	const { url, db } = worker;
-	const submission = new URL('/submit-talk', url).href;
 	const rankings = page.getByRole('region', { name: 'Talk rankings' });
 	const rows = rankings.getByRole('listitem');
 	const promotedRow = rows.filter({ hasText: promoted });
 	const total = page.locator('[data-total]');
 	let poll;
+	let submission;
 	let socket;
 	await skipExternalFonts(page);
 
@@ -412,6 +478,7 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 		await expect(page.getByRole('link', { name: 'View voting results' })).toHaveCount(0);
 		const { id } = await openPoll(db);
 		poll = new URL(`/vote/${id}`, url).href;
+		submission = new URL(`/submit-talk/${id}`, url).href;
 		await page.goto(poll);
 		await expect(page.getByText('There are no talks to vote for yet.')).toBeVisible();
 	});
@@ -672,7 +739,7 @@ test('records one ballot per browser and rejects a mixed-event ballot atomically
 
 test('confirms a talk on retry when its successful response was lost', async ({ page, worker }) => {
 	const { url, db } = worker;
-	await openPoll(db);
+	const { id: pollId } = await openPoll(db);
 	await skipExternalFonts(page);
 	await stubTurnstile(page);
 	const submission = new URL('/api/submissions', url).href;
@@ -689,7 +756,7 @@ test('confirms a talk on retry when its successful response was lost', async ({ 
 		{ times: 1 },
 	);
 
-	await page.goto(new URL('/submit-talk', url).href);
+	await page.goto(new URL(`/submit-talk/${pollId}`, url).href);
 	await page.getByRole('textbox', { name: 'Talk title' }).fill(title);
 	await page.getByRole('textbox', { name: 'Speaker name' }).fill('Test Speaker');
 	const submit = page.getByRole('button', { name: 'Submit talk', exact: true });

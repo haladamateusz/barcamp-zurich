@@ -210,14 +210,14 @@ ORDER BY votes DESC, talks.rowid;
 
 ## Talk submissions
 
-`/submit-talk` sends the talk title, speaker name, optional company name, one optional HTTPS link, and two optional website publication permissions to `POST /api/submissions`. The Worker validates the form and verifies the Turnstile token before writing to D1. The same form can be retried without creating a second talk. The form collects no email address.
+`/submit-talk/<poll-uuid>` sends the talk title, speaker name, optional company name, one optional HTTPS link, and two optional website publication permissions to `POST /api/submissions`. The Worker validates the form and verifies the Turnstile token before writing to D1. The same form can be retried without creating a second talk. The form collects no email address.
 
-Talk submissions are available on the event's calendar day in Europe/Zurich. The form saves each talk under an existing published event with `talk_submissions_open = 1`. If several events qualify on the same day, the earliest is selected.
+Talk submissions are available on the event's calendar day in Europe/Zurich. The form URL and API submission both require the poll UUID. The form saves talks to that poll's published event while its **Talk submissions** switch is on.
 
 ### Local development
 
 1. Run `npx wrangler d1 migrations apply DB --local`. In the local dashboard, publish an event scheduled for today and turn on **Talk submissions**.
-2. Start the app with `npm run dev:local -- --background` and open `/submit-talk` on localhost. The dev server uses [Cloudflare's Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) by default. Develop against local D1 and use a separate D1 database for any deployed preview that needs sample data.
+2. Start the app with `npm run dev:local -- --background` and follow **Open talk submission page** from the dashboard event. The dev server uses [Cloudflare's Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) by default. Develop against local D1 and use a separate D1 database for any deployed preview that needs sample data.
 
 ### Production
 

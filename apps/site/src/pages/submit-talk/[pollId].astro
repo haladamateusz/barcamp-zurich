@@ -1,23 +1,26 @@
 ---
-import '../../../../shared/styles/global.css';
+import '../../../../../shared/styles/global.css';
 import type { HTMLAttributes } from 'astro/types';
-import ActionButton from '../components/ActionButton.astro';
-import Confirmation from '../components/Confirmation.astro';
-import Navbar from '../components/Navbar.astro';
-import Notice from '../components/Notice.astro';
+import { parsePollId } from '../../../../../worker/lib/talk-voting';
+import ActionButton from '../../components/ActionButton.astro';
+import Confirmation from '../../components/Confirmation.astro';
+import Navbar from '../../components/Navbar.astro';
+import Notice from '../../components/Notice.astro';
 import {
 	loadSubmissionEvent,
 	loadSubmissionSettings,
 	submissionAction,
-} from '../lib/talk-submissions';
+} from '../../lib/talk-submissions';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 Astro.response.headers.set('Referrer-Policy', 'same-origin');
 
 let event: Awaited<ReturnType<typeof loadSubmissionEvent>> = null;
 let siteKey = '';
+const pollId = parsePollId(Astro.params.pollId ?? '');
 try {
-	event = await loadSubmissionEvent();
+	if (pollId) event = await loadSubmissionEvent(pollId);
+	if (!event) Astro.response.status = 404;
 	if (event) siteKey = loadSubmissionSettings(Astro.url.hostname)?.siteKey ?? '';
 	if (event && !siteKey) Astro.response.status = 503;
 } catch (error) {
@@ -103,6 +106,7 @@ const fields = [
 				<>
 					<form id="talk-form" class="talk-form" method="post" action="/api/submissions">
 						<input type="hidden" name="event_id" value={event?.id} />
+						<input type="hidden" name="poll_id" value={pollId} />
 						<input type="hidden" name="submission_key" value={crypto.randomUUID()} />
 						<div id="talk-fields">
 							{fields.map(({ name, label, type, max, required, autocomplete, placeholder }) => (
@@ -167,7 +171,7 @@ const fields = [
 					<Confirmation
 						id="talk-success"
 						heading="Talk Submitted"
-						actionHref="/submit-talk"
+						actionHref={`/submit-talk/${pollId}`}
 						actionLabel="Submit another talk"
 						hidden
 					>
@@ -180,7 +184,7 @@ const fields = [
 </html>
 
 <script>
-	import '../scripts/talk-submission';
+	import '../../scripts/talk-submission';
 </script>
 
 <style>

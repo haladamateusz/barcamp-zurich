@@ -3,8 +3,13 @@ import type { DashboardEvent } from '../../../../shared/dashboard-contracts';
 import { errorMessage, request } from '../api';
 
 const switches = [
-	{ setting: 'talk_submissions_open', label: 'Talk submissions' },
-	{ setting: 'voting_open', label: 'Voting' },
+	{
+		setting: 'talk_submissions_open',
+		label: 'Talk submissions',
+		path: '/submit-talk',
+		linkLabel: 'Open talk submission page',
+	},
+	{ setting: 'voting_open', label: 'Voting', path: '/vote', linkLabel: 'Open voting page' },
 ] as const;
 
 export function Participation(props: {
@@ -15,10 +20,10 @@ export function Participation(props: {
 	const [values, setValues] = createSignal<Partial<DashboardEvent>>({});
 	const [pending, setPending] = createSignal('');
 	const [error, setError] = createSignal('');
-	const voteLink = () => {
+	const participationLink = ({ setting, path }: (typeof switches)[number]) => {
 		const event = props.event;
-		return event.public === 1 && event.poll_id && (values().voting_open ?? event.voting_open) === 1
-			? new URL(`/vote/${event.poll_id}`, props.websiteOrigin).href
+		return event.public === 1 && event.poll_id && (values()[setting] ?? event[setting]) === 1
+			? new URL(`${path}/${event.poll_id}`, props.websiteOrigin).href
 			: undefined;
 	};
 
@@ -93,13 +98,17 @@ export function Participation(props: {
 					}}
 				</For>
 			</div>
-			<Show when={voteLink()}>
-				{(link) => (
-					<a class="dashboard-action dashboard-action--secondary" href={link()}>
-						Open voting page
-					</a>
+			<For each={switches}>
+				{(control) => (
+					<Show when={participationLink(control)}>
+						{(link) => (
+							<a class="dashboard-action dashboard-action--secondary" href={link()}>
+								{control.linkLabel}
+							</a>
+						)}
+					</Show>
 				)}
-			</Show>
+			</For>
 		</section>
 	);
 }

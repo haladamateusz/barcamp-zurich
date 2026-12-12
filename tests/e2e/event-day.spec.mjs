@@ -189,7 +189,10 @@ test('runs an event from Solid dashboard creation through attendee voting and fi
 
 	await skipFonts(page);
 	await stubTurnstile(page);
-	await page.goto(new URL('/submit-talk', url).href);
+	const submissionLink = organizer.getByRole('link', { name: 'Open talk submission page' });
+	await expect(submissionLink).toHaveAttribute('href', /\/submit-talk\/[a-f0-9-]{36}$/);
+	const submissionPath = new URL(await submissionLink.getAttribute('href')).pathname;
+	await page.goto(new URL(submissionPath, url).href);
 	await page.getByRole('textbox', { name: 'Talk title' }).fill(talkTitle);
 	await page.getByRole('textbox', { name: 'Speaker name' }).fill('Attendee Speaker');
 	await page.getByRole('button', { name: 'Submit talk', exact: true }).click();
@@ -205,6 +208,7 @@ test('runs an event from Solid dashboard creation through attendee voting and fi
 		.getAttribute('href');
 	const votingPath = new URL(votingHref).pathname;
 	expect(votingPath).toMatch(/^\/vote\/[a-f0-9-]{36}$/);
+	expect(submissionPath).toBe(votingPath.replace('/vote/', '/submit-talk/'));
 	await page.goto(new URL(votingPath, url).href);
 	await page.getByRole('checkbox', { name: new RegExp(talkTitle) }).check();
 	await page.getByRole('button', { name: 'Vote', exact: true }).click();

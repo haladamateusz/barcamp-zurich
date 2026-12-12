@@ -11,12 +11,12 @@ const openEvent = `
 	WHERE public = 1 AND talk_submissions_open = 1
 		AND starts_at >= ?1 AND starts_at < ?2
 		AND unixepoch() >= ?1 AND unixepoch() < ?2
-	ORDER BY starts_at, rowid LIMIT 1
+		AND id = (SELECT event_id FROM polls WHERE polls.id = ?3)
 `;
 
-export async function loadSubmissionEvent() {
+export async function loadSubmissionEvent(pollId: string) {
 	return env.DB.prepare(openEvent)
-		.bind(...zurichDayBounds(new Date()))
+		.bind(...zurichDayBounds(new Date()), pollId)
 		.first<{ id: string }>();
 }
 
@@ -42,6 +42,7 @@ const publicationPermission = z
 
 export const submissionSchema = z.strictObject({
 	event_id: z.uuidv4().toLowerCase(),
+	poll_id: z.uuidv4().toLowerCase(),
 	submission_key: z.uuidv4().toLowerCase(),
 	title: z
 		.string()
@@ -127,6 +128,7 @@ export async function verifyTurnstile(
 export async function saveTalk(submission: z.infer<typeof submissionSchema>) {
 	const {
 		event_id,
+		poll_id,
 		submission_key,
 		title,
 		speaker,
@@ -153,11 +155,11 @@ export async function saveTalk(submission: z.infer<typeof submissionSchema>) {
 			WITH submission_event AS (${openEvent})
 			INSERT INTO talks (event_id, public_submission_key, title, speaker_id, company_name, social_url,
 				allow_talk_publication, allow_photo_publication)
-			SELECT id, ?4, ?5, coalesce((SELECT id FROM speakers WHERE name = ?6), ?11), ?7, ?8, ?9, ?10
-			FROM submission_event WHERE id = ?3
+			SELECT id, ?5, ?6, coalesce((SELECT id FROM speakers WHERE name = ?7), ?12), ?8, ?9, ?10, ?11
+			FROM submission_event WHERE id = ?4
 			ON CONFLICT (public_submission_key) DO NOTHING
 		`,
-		).bind(...zurichDayBounds(new Date()), ...parameters, newSpeakerId),
+		).bind(...zurichDayBounds(new Date()), poll_id, ...parameters, newSpeakerId),
 		env.DB.prepare(
 			`
 			INSERT INTO speakers (id, name, company, social)
@@ -172,11 +174,12 @@ export async function saveTalk(submission: z.infer<typeof submissionSchema>) {
 	const previous = await env.DB.prepare(
 		`
 		SELECT event_id = ?1 AND title = ?3 AND speakers.name = ?4 AND company_name IS ?5 AND social_url IS ?6
-			AND allow_talk_publication = ?7 AND allow_photo_publication = ?8 AS same_submission
+			AND allow_talk_publication = ?7 AND allow_photo_publication = ?8
+			AND event_id = (SELECT event_id FROM polls WHERE polls.id = ?9) AS same_submission
 		FROM talks JOIN speakers ON speakers.id = talks.speaker_id WHERE public_submission_key = ?2
 	`,
 	)
-		.bind(...parameters)
+		.bind(...parameters, poll_id)
 		.first<{ same_submission: number }>();
 	if (!previous) return 'closed';
 	return previous.same_submission === 1 ? 'duplicate' : 'conflict';

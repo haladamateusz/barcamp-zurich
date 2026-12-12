@@ -162,6 +162,7 @@
 }
 
 .photo-form .form-actions .photo-form-action {
+	justify-content: center;
 	inline-size: min(6rem, calc((100% - 2 * var(--photo-action-gap)) / 3));
 	padding-inline: var(--space-sm);
 }
