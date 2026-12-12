@@ -191,17 +191,10 @@ same poll link and votes. For an older event without a poll, add a `polls` row w
 `event_id`. The **Voting** switch controls whether visitors can vote on a public
 event. The poll includes every talk attached to the event.
 
-Migration 0018 retains a nullable `polls.day` while the previous Worker can still
-serve traffic. The new Worker uses `legacy_voter_day` solely to recognize existing
-voter cookies. After the poll-ID Worker is live and older Worker versions are out
-of rotation, ship a follow-up migration to drop the compatibility triggers and
-column. Keep `legacy_voter_day` for existing cookies.
-
-```sql
-DROP TRIGGER polls_legacy_voter_day_insert;
-DROP TRIGGER polls_legacy_voter_day_update;
-ALTER TABLE polls DROP COLUMN day;
-```
+Migration 0019 removes the transitional `polls.day` column and its triggers.
+The Worker still uses `legacy_voter_day` for voter cookies issued before
+poll-specific voting. After applying migration 0019, roll back only to Worker
+versions that already use poll-specific voting.
 
 D1 generates a UUID for each new event, talk, and poll when you omit its `id`. Use those UUIDs when creating related rows.
 
