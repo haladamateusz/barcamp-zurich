@@ -1,4 +1,4 @@
-import { speakerPhotoKey, speakerPhotoPath } from '../../src/lib/speaker-photos.ts';
+import { speakerPhotoKey, speakerPhotoPath } from '../../shared/speaker-photos.ts';
 import { openLocalStorage } from './local-poll.mjs';
 
 export async function seedSpeakerPhotos(todayStart) {

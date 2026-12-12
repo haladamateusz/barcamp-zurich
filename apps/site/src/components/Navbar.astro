@@ -1,0 +1,90 @@
+---
+import '../../../../shared/styles/navbar.css';
+import SocialIcons from './SocialIcons.astro';
+import { linkedInUrl, meetupGroupUrl } from '../lib/site-links';
+
+const publicLinks = [
+	{ label: 'How it works', href: '/#how-it-works' },
+	{ label: 'Location', href: '/#location' },
+	{ label: 'About', href: '/#about' },
+	{ label: 'FAQ', href: '/#faq' },
+];
+---
+
+<header class="site-header">
+	<a class="brand" href="/" aria-label="barcamp Zürich home">
+		<!-- Crop the export's empty canvas while preserving the original artwork. -->
+		<svg class="brand-logo" viewBox="22 342 1876 432" width="220" height="51" aria-hidden="true">
+			<image
+				class="logo-light"
+				href="/logo%20horizontal%20light%20mode.svg"
+				width="1920"
+				height="1080"
+			/>
+			<image
+				class="logo-dark"
+				href="/logo%20horizontal%20dark%20mode.svg"
+				width="1920"
+				height="1080"
+			/>
+		</svg>
+	</a>
+
+	<nav class="desktop-nav" aria-label="Main navigation">
+		<ul>
+			{publicLinks.map(({ label, href }) => (
+				<li>
+					<a href={href}>{label}</a>
+				</li>
+			))}
+		</ul>
+	</nav>
+	<div class="desktop-socials">
+		<SocialIcons />
+	</div>
+
+	<details class="mobile-menu">
+		<summary aria-label="Navigation menu">
+			<span class="menu-label">Menu</span>
+			<svg
+				width="20"
+				height="20"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.5"
+				stroke-linecap="round"
+				aria-hidden="true"
+			>
+				<path class="menu-line-top" d="M4 8h16" />
+				<path class="menu-line-bottom" d="M4 16h16" />
+			</svg>
+		</summary>
+		<nav class="mobile-panel" aria-label="Mobile navigation">
+			<ul>
+				{publicLinks.map(({ label, href }) => (
+					<li>
+						<a href={href}>{label}</a>
+					</li>
+				))}
+			</ul>
+			<hr class="mobile-separator" />
+			<ul class="mobile-socials" aria-label="Social platforms">
+				<li>
+					<a href={meetupGroupUrl}>Meetup</a>
+				</li>
+				<li>
+					<a href={linkedInUrl}>LinkedIn</a>
+				</li>
+			</ul>
+		</nav>
+	</details>
+</header>
+<div class="mobile-menu-backdrop" aria-hidden="true"></div>
+
+<script>
+	import { attachMobileMenu } from '../../../../shared/browser/mobile-menu';
+
+	const menu = document.querySelector<HTMLDetailsElement>('.site-header .mobile-menu');
+	if (menu) document.addEventListener('astro:before-swap', attachMobileMenu(menu), { once: true });
+</script>

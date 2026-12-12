@@ -1,0 +1,317 @@
+---
+import '../../../../shared/styles/global.css';
+import type { HTMLAttributes } from 'astro/types';
+import ActionButton from '../components/ActionButton.astro';
+import Confirmation from '../components/Confirmation.astro';
+import Navbar from '../components/Navbar.astro';
+import Notice from '../components/Notice.astro';
+import {
+	loadSubmissionEvent,
+	loadSubmissionSettings,
+	submissionAction,
+} from '../lib/talk-submissions';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('Referrer-Policy', 'same-origin');
+
+let event: Awaited<ReturnType<typeof loadSubmissionEvent>> = null;
+let siteKey = '';
+try {
+	event = await loadSubmissionEvent();
+	if (event) siteKey = loadSubmissionSettings(Astro.url.hostname)?.siteKey ?? '';
+	if (event && !siteKey) Astro.response.status = 503;
+} catch (error) {
+	console.error('Could not load talk submission settings', error);
+	Astro.response.status = 503;
+}
+const submissionsClosed = !event || Astro.response.status === 503;
+const closedHeading = 'Talk submissions are closed';
+const pageHeading = submissionsClosed ? closedHeading : 'Submit a talk';
+
+const fields = [
+	{ name: 'title', label: 'Talk title', type: 'text', max: 200, required: true },
+	{
+		name: 'speaker',
+		label: 'Speaker name',
+		type: 'text',
+		max: 120,
+		required: true,
+		autocomplete: 'name',
+	},
+	{ name: 'company', label: 'Company name', type: 'text', max: 120, autocomplete: 'organization' },
+	{
+		name: 'social',
+		label: 'Social or website link',
+		type: 'url',
+		max: 500,
+		placeholder: 'https://',
+	},
+] satisfies Array<{
+	name: string;
+	label: string;
+	type: HTMLAttributes<'input'>['type'];
+	max: number;
+	required?: boolean;
+	autocomplete?: HTMLAttributes<'input'>['autocomplete'];
+	placeholder?: string;
+}>;
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Sora:wght@100..800&display=swap"
+			rel="stylesheet"
+		/>
+		<title>{pageHeading} · Barcamp Zürich</title>
+	</head>
+	<body>
+		<a class="skip-link" href="#main">
+			Skip to content
+		</a>
+		<Navbar />
+		<main
+			id="main"
+			class:list={[
+				'content-container content-container--narrow content-container--below-navbar submission',
+				{ 'content-container--outcome': submissionsClosed },
+			]}
+			tabindex="-1"
+		>
+			{!submissionsClosed && (
+				<h1 id="talk-heading" class="page-heading" tabindex="-1">
+					<svg
+						class="talk-retry-mark"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.4"
+						aria-hidden="true"
+					>
+						<circle cx="12" cy="12" r="10" />
+						<path d="M12 6.5V12l3.5 2" stroke-linecap="round" stroke-linejoin="round" />
+					</svg>
+					<span>{pageHeading}</span>
+				</h1>
+			)}
+
+			<Confirmation id="talk-closed" heading={closedHeading} icon="x" hidden={!submissionsClosed} />
+			{!submissionsClosed && (
+				<>
+					<form id="talk-form" class="talk-form" method="post" action="/api/submissions">
+						<input type="hidden" name="event_id" value={event?.id} />
+						<input type="hidden" name="submission_key" value={crypto.randomUUID()} />
+						<div id="talk-fields">
+							{fields.map(({ name, label, type, max, required, autocomplete, placeholder }) => (
+								<div class="field">
+									<label for={name}>
+										{label}
+										{!required && (
+											<>
+												{' '}
+												<small>(optional)</small>
+											</>
+										)}
+									</label>
+									<input
+										id={name}
+										name={name}
+										type={type}
+										maxlength={max}
+										required={required}
+										autocomplete={autocomplete}
+										placeholder={placeholder}
+									/>
+									<p class="field-error" id={name + '-error'} hidden></p>
+								</div>
+							))}
+							<fieldset class="publication-permissions" aria-label="Website publication choices">
+								<label>
+									<input type="checkbox" name="allow_talk_publication" value="1" checked />
+									<span>You can feature my talk title and name elsewhere on the website.</span>
+								</label>
+								<label>
+									<input type="checkbox" name="allow_photo_publication" value="1" checked />
+									<span>You can post a photo of me on the website.</span>
+								</label>
+							</fieldset>
+						</div>
+						<div id="talk-retry" hidden>
+							<p>Your talk details are still in the form.</p>
+							<p id="talk-retry-countdown" role="timer"></p>
+						</div>
+						<div class="talk-actions">
+							<div
+								id="talk-verification"
+								data-sitekey={siteKey}
+								data-action={submissionAction}
+							></div>
+							<ActionButton class="submit-talk-action" type="submit" disabled>
+								Submit talk
+							</ActionButton>
+						</div>
+						<p id="talk-status" class="form-status" role="status"></p>
+						<div role="alert">
+							<Notice id="talk-error" tone="error" tabindex="-1" />
+						</div>
+						<noscript>
+							<p class="form-status">
+								Enable JavaScript to complete verification and submit a talk.
+							</p>
+						</noscript>
+					</form>
+
+					<Confirmation
+						id="talk-success"
+						heading="Talk Submitted"
+						actionHref="/submit-talk"
+						actionLabel="Submit another talk"
+						hidden
+					>
+						Your talk is eligible for voting as soon as the event poll is open.
+					</Confirmation>
+				</>
+			)}
+		</main>
+	</body>
+</html>
+
+<script>
+	import '../scripts/talk-submission';
+</script>
+
+<style>
+	.submission:not(.content-container--outcome) {
+		padding-block-end: var(--space-3xl);
+	}
+
+	p {
+		margin: 0;
+	}
+
+	.talk-retry-mark {
+		display: none;
+	}
+	.page-heading.is-rate-limited {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-md);
+		text-align: center;
+	}
+	.page-heading.is-rate-limited .talk-retry-mark {
+		display: block;
+		inline-size: 4.5rem;
+		block-size: 4.5rem;
+		color: var(--color-brand);
+	}
+
+	.talk-form {
+		--notice-spacing: var(--space-md);
+		margin-block-start: var(--space-xl);
+	}
+	.talk-form.is-rate-limited {
+		margin-block-start: var(--space-md);
+		text-align: center;
+	}
+	#talk-retry-countdown {
+		margin-block-start: var(--space-xs);
+	}
+	.talk-form.is-rate-limited .talk-actions {
+		display: grid;
+		justify-items: center;
+		margin-block-start: var(--space-lg);
+	}
+	.talk-form.is-rate-limited #talk-verification {
+		min-inline-size: 0;
+	}
+	.talk-form.is-rate-limited .submit-talk-action {
+		margin-inline-start: 0;
+	}
+	.field {
+		display: grid;
+		gap: var(--space-sm);
+		margin-block-end: var(--space-lg);
+	}
+	label {
+		font-weight: 500;
+	}
+	label small {
+		color: var(--color-muted);
+		font-weight: 400;
+	}
+	.field input {
+		inline-size: 100%;
+		min-block-size: 3rem;
+		padding: var(--space-sm) var(--space-md);
+		border: 1px solid color-mix(in srgb, var(--color-border), var(--color-muted) 70%);
+		border-radius: var(--space-sm);
+		background: var(--color-surface);
+		color: var(--color-text);
+		font: inherit;
+	}
+	input[aria-invalid='true'] {
+		border-color: var(--color-text);
+	}
+	.field-error,
+	.form-status {
+		font-size: 0.875rem;
+		line-height: 1.55;
+	}
+	.form-status:not(:empty) {
+		margin-block: var(--space-md);
+	}
+	.publication-permissions {
+		margin: 0 0 var(--space-md);
+		padding: 0;
+		min-inline-size: 0;
+		border: 0;
+	}
+	.publication-permissions label {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		align-items: start;
+		gap: var(--space-sm);
+		min-block-size: 2.75rem;
+		padding-block: var(--space-xs);
+		font-weight: 400;
+		cursor: pointer;
+	}
+	.publication-permissions input {
+		inline-size: 1.125rem;
+		block-size: 1.125rem;
+		margin: var(--space-xs) 0 0;
+		accent-color: var(--color-brand);
+		cursor: pointer;
+	}
+	.talk-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-md);
+	}
+	#talk-verification:not([hidden]) {
+		/* The normal Turnstile widget is 300px wide. */
+		flex: 1 1 300px;
+		min-inline-size: min(100%, 300px);
+	}
+	.submit-talk-action {
+		flex: none;
+		margin-inline-start: auto;
+	}
+	@media (max-width: 40rem) {
+		.talk-actions {
+			display: grid;
+			align-items: stretch;
+		}
+		#talk-verification:not([hidden]) {
+			display: flex;
+			justify-content: center;
+		}
+		.submit-talk-action {
+			margin-inline-start: 0;
+		}
+	}
+</style>

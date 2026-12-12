@@ -1,7 +1,7 @@
 import { A, useLocation } from '@solidjs/router';
 import { createResource, For, onCleanup, onMount, Show, type ParentProps } from 'solid-js';
-import type { DashboardSession } from '../../../src/dashboard/contracts';
-import { attachMobileMenu } from '../../../src/scripts/mobile-menu';
+import type { DashboardSession } from '../../../shared/dashboard-contracts';
+import { attachMobileMenu } from '../../../shared/browser/mobile-menu';
 import { request } from './api';
 
 function DashboardNavbar() {

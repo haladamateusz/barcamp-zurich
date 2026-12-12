@@ -14,8 +14,8 @@ import type {
 	EventsResponse,
 	EventSummary,
 	EventTalk,
-} from '../../../../src/dashboard/contracts';
-import { watchEventTalks } from '../../../../src/dashboard/live-talks';
+} from '../../../../shared/dashboard-contracts';
+import { watchEventTalks } from './live-talks';
 import { createStore, reconcile } from 'solid-js/store';
 import { TalkCard } from './talk-card';
 import { EventIcon } from '../components/event-icon';

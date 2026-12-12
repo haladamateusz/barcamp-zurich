@@ -1,12 +1,12 @@
 import { A, useLocation, useNavigate, useParams } from '@solidjs/router';
 import { createResource, createSignal, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
-import type { SpeakerForPhoto } from '../../../../src/dashboard/contracts';
+import type { SpeakerForPhoto } from '../../../../shared/dashboard-contracts';
 import {
 	speakerPhotoAccept,
 	speakerPhotoUrl,
 	speakerPhotoWidthUrl,
-} from '../../../../src/lib/speaker-photos';
-import { attachPhotoInput } from '../../../../src/scripts/photo-input';
+} from '../../../../shared/speaker-photos';
+import { attachPhotoInput } from './photo-input';
 import { errorMessage, request } from '../api';
 import { Breadcrumbs } from '../layout';
 import { DashboardOutcome } from '../components/outcome';

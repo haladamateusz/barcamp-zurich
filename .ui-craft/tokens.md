@@ -1,6 +1,6 @@
 # Design tokens
 
-Source of truth: `src/styles/global.css`.
+Source of truth: `shared/styles/global.css`.
 
 - Body: Sora. Logo artwork contains its original Montserrat lettering.
 - Brand: #0066cc (wordmark blue), #258dd0 (lion blue).

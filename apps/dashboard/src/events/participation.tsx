@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from 'solid-js';
-import type { DashboardEvent } from '../../../../src/dashboard/contracts';
+import type { DashboardEvent } from '../../../../shared/dashboard-contracts';
 import { errorMessage, request } from '../api';
 
 const switches = [

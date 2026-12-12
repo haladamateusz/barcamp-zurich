@@ -9,13 +9,13 @@ import {
 	Show,
 	Switch,
 } from 'solid-js';
-import type { SpeakerPage, SpeakerProfileResponse } from '../../../../src/dashboard/contracts';
+import type { SpeakerPage, SpeakerProfileResponse } from '../../../../shared/dashboard-contracts';
 import {
 	speakerPhotoPlaceholder,
 	speakerPhotoUrl,
 	speakerPhotoWidths,
 	speakerPhotoWidthUrl,
-} from '../../../../src/lib/speaker-photos';
+} from '../../../../shared/speaker-photos';
 import { DashboardError, errorMessage, request } from '../api';
 import { Breadcrumbs } from '../layout';
 import { DashboardUnavailable } from '../components/outcome';

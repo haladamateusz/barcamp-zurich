@@ -1,12 +1,5 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [
-    ".astro/types.d.ts",
-    "**/*",
-    "./worker-configuration.d.ts"
-  ],
-  "exclude": [
-    "dist",
-    "apps/dashboard"
-  ]
+  "compilerOptions": { "types": ["astro/client"] },
+  "include": ["worker", "shared", "worker-configuration.d.ts"]
 }

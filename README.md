@@ -1,29 +1,19 @@
-# Astro Starter Kit: Minimal
+# Barcamp Zürich
 
-```sh
-npm create astro@latest -- --template minimal
-```
+The public Astro site and the Solid maintainer dashboard share a Cloudflare Worker.
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
-
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
+## Project structure
 
 ```text
 /
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
+├── apps/site/        Astro pages, components, and configuration
+├── apps/dashboard/   Solid dashboard
+├── worker/           Cloudflare entry, dashboard API, and backend services
+├── shared/           API contracts, styles, and frontend helpers
+├── public/           Static assets used by both apps
+├── migrations/       D1 migrations
+└── tests/e2e/        Browser tests against the combined Worker
 ```
-
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
-
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
-
-Any static assets, like images, can be placed in the `public/` directory.
 
 ## 🧞 Commands
 
@@ -96,7 +86,8 @@ and publish events, change their participation settings, and mark or remove talk
 The shared navigation, speaker directory, speaker profiles, venue directory, and
 speaker photo upload and removal run in Solid.
 The root build places the Solid bundle under `dist/client/__dash/` and packages
-both frontends for the same Worker.
+both frontends for the same Worker. The deploy workflow uses Astro's generated
+`dist/server/wrangler.json`.
 
 For local development, start the Worker with `npm run dev:local -- --background`.
 This applies pending migrations to the local D1 database before Astro starts.
@@ -221,7 +212,7 @@ Talk submissions are available on the event's calendar day in Europe/Zurich. The
 ### Local development
 
 1. Run `npx wrangler d1 migrations apply DB --local`. In the local dashboard, publish an event scheduled for today and turn on **Talk submissions**.
-2. Start the app with `astro dev --background` and open `/submit-talk` on localhost. The dev server uses [Cloudflare's Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) by default. Develop against local D1 and use a separate D1 database for any deployed preview that needs sample data.
+2. Start the app with `npm run dev:local -- --background` and open `/submit-talk` on localhost. The dev server uses [Cloudflare's Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) by default. Develop against local D1 and use a separate D1 database for any deployed preview that needs sample data.
 
 ### Production
 

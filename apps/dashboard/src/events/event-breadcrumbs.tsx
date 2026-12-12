@@ -1,4 +1,4 @@
-import type { EventSummary } from '../../../../src/dashboard/contracts';
+import type { EventSummary } from '../../../../shared/dashboard-contracts';
 import { Breadcrumbs, type Breadcrumb } from '../layout';
 
 export function EventBreadcrumbs(props: { event?: EventSummary; action?: string }) {

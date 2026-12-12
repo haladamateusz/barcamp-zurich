@@ -1,0 +1,67 @@
+---
+import type { TalkResult } from '../../../../shared/vote-results';
+
+interface Props {
+	talk?: TalkResult;
+	totalVotes?: number;
+}
+
+const { talk, totalVotes = 0 } = Astro.props;
+const share = talk && totalVotes ? talk.votes / totalVotes : 0;
+---
+
+<li data-talk-id={talk?.id}>
+	<div class="result-row">
+		<span class="fill" data-fill aria-hidden="true" style={`--share: ${share}`}></span>
+		<p class="talk">
+			<strong data-title>{talk?.title}</strong>
+			<span data-speaker>{talk?.speakerName}</span>
+		</p>
+		<p class="count" data-count>
+			{talk && `${talk.votes} ${talk.votes === 1 ? 'vote' : 'votes'}`}
+		</p>
+	</div>
+</li>
+
+<style>
+	.result-row {
+		position: relative;
+		isolation: isolate;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--space-sm) var(--space-lg);
+		min-block-size: 5rem;
+		padding: var(--space-md) clamp(var(--space-md), 4vw, var(--space-lg));
+		border-radius: 0.75rem;
+		background: color-mix(in srgb, var(--color-surface), var(--color-brand) 10%);
+		line-height: 1.5;
+		overflow: hidden;
+	}
+
+	p {
+		margin: 0;
+	}
+	.talk {
+		overflow-wrap: anywhere;
+	}
+	.talk span {
+		display: block;
+		font-size: 0.875rem;
+	}
+	.count {
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		text-align: right;
+	}
+
+	.fill {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: color-mix(in srgb, var(--color-surface), var(--color-brand) 55%);
+		transform: scaleX(var(--share));
+		transform-origin: left;
+	}
+</style>

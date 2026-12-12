@@ -1,7 +1,7 @@
 import { A } from '@solidjs/router';
 import { createSignal, Show } from 'solid-js';
-import type { EventTalk } from '../../../../src/dashboard/contracts';
-import { speakerPhotoAction, speakerPhotoSources } from '../../../../src/lib/speaker-photos';
+import type { EventTalk } from '../../../../shared/dashboard-contracts';
+import { speakerPhotoAction, speakerPhotoSources } from '../../../../shared/speaker-photos';
 import { errorMessage, request } from '../api';
 import { EventIcon } from '../components/event-icon';
 import { photoEditorHref } from '../speakers/photo-routes';

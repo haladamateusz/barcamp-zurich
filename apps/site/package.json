@@ -1,0 +1,16 @@
+{
+	"name": "@barcamp-zurich/site",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "astro dev",
+		"dev:local": "CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=../../wrangler.local.jsonc astro dev",
+		"build": "astro build",
+		"check": "astro check",
+		"preview": "astro preview"
+	},
+	"dependencies": {
+		"@astrojs/cloudflare": "^14.4.9",
+		"astro": "^7.4.11"
+	}
+}

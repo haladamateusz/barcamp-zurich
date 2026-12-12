@@ -9,12 +9,12 @@ import { SpeakerDetails, Speakers } from './speakers';
 import { Venues } from './venues';
 
 // Keep the stylesheet order independent of how the route modules are imported.
-import '../../../src/styles/global.css';
+import '../../../shared/styles/global.css';
 import './styles/switch-track.css';
 import './styles/talk-card.css';
-import '../../../src/styles/navbar.css';
+import '../../../shared/styles/navbar.css';
 import './styles/breadcrumbs.css';
-import '../../../src/styles/confirmation.css';
+import '../../../shared/styles/confirmation.css';
 import './styles/speaker-photo-form.css';
 import './styles/event-directory.css';
 import './styles/event-form.css';

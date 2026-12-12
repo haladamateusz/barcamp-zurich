@@ -1,4 +1,4 @@
-import type { SpeakerPhotoSource } from '../../../../src/lib/speaker-photos';
+import type { SpeakerPhotoSource } from '../../../../shared/speaker-photos';
 
 type SpeakerPhotoOrigin = SpeakerPhotoSource | { speakerId: string };
 

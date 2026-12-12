@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { randomUUID } from 'node:crypto';
-import { speakerPhotoPath } from '../src/lib/speaker-photos.ts';
-import { dayInZurich, parseZurichDateTime, zurichDayBounds } from '../src/lib/zurich-day.ts';
+import { speakerPhotoPath } from '../shared/speaker-photos.ts';
+import { dayInZurich, parseZurichDateTime, zurichDayBounds } from '../shared/zurich-day.ts';
 import { demoVenues, fillDemoVenues, insertDemoVenues } from './helpers/demo-venues.mjs';
 import { d1Local, day, sqlString } from './helpers/local-poll.mjs';
 import { seedSpeakerPhotos } from './helpers/seed-speaker-photos.mjs';

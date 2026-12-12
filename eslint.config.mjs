@@ -6,8 +6,8 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
 	globalIgnores([
-		'.astro/',
-		'.wrangler/',
+		'**/.astro/',
+		'**/.wrangler/',
 		'dist/',
 		'playwright-report/',
 		'test-results/',
@@ -19,7 +19,7 @@ export default defineConfig(
 		extends: [tseslint.configs.recommended],
 	},
 	{
-		files: ['*.mjs', 'scripts/**/*.mjs', 'tests/**/*.mjs'],
+		files: ['*.mjs', 'apps/site/*.mjs', 'scripts/**/*.mjs', 'tests/**/*.mjs'],
 		languageOptions: { globals: globals.node },
 	},
 	{

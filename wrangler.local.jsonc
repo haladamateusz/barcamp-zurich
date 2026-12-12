@@ -3,7 +3,7 @@
 	"compatibility_date": "2026-11-23",
 	"compatibility_flags": ["global_fetch_strictly_public"],
 	"name": "barcamp-zurich",
-	"main": "./src/worker.ts",
+	"main": "./worker/index.ts",
 	"assets": {
 		"directory": "./dist/client",
 		"binding": "ASSETS",

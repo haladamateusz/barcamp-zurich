@@ -1,4 +1,4 @@
-import { eventIconPaths } from '../../../../src/lib/event-icons';
+import { eventIconPaths } from '../../../../shared/event-icons';
 
 export function EventIcon(props: { name: keyof typeof eventIconPaths }) {
 	return (

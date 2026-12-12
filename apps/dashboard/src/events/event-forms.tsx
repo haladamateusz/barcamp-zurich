@@ -15,8 +15,8 @@ import type {
 	EventResponse,
 	EventSaved,
 	VenueOption,
-} from '../../../../src/dashboard/contracts';
-import { eventTitleMaxLength, formatEventDateTime } from '../../../../src/lib/dashboard-event-form';
+} from '../../../../shared/dashboard-contracts';
+import { eventTitleMaxLength, formatEventDateTime } from '../../../../shared/event-form';
 import { errorMessage, request, submitValues } from '../api';
 import { EventUnavailable } from './event-unavailable';
 import { EventBreadcrumbs } from './event-breadcrumbs';

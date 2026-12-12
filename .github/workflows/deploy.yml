@@ -48,4 +48,4 @@ jobs:
             exit 0
           fi
           npx wrangler d1 migrations apply DB --remote --config wrangler.jsonc
-          npx wrangler deploy
+          npx wrangler deploy --config dist/server/wrangler.json

@@ -1,5 +1,5 @@
 import { createResource, For, Match, Show, Switch } from 'solid-js';
-import type { VenueOption } from '../../../src/dashboard/contracts';
+import type { VenueOption } from '../../../shared/dashboard-contracts';
 import { request } from './api';
 import { Breadcrumbs } from './layout';
 import { DashboardUnavailable } from './components/outcome';

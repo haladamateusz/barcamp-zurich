@@ -6,17 +6,17 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "dev": "astro dev",
-    "dev:local": "npm run db:migrate:local && CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=wrangler.local.jsonc astro dev",
+    "dev": "npm run dev --workspace apps/site --",
+    "dev:local": "npm run db:migrate:local && npm run dev:local --workspace apps/site --",
     "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.local.jsonc",
-    "build": "astro build && npm run build --workspace apps/dashboard",
-    "check": "npm run generate-types && astro check && npm run check --workspace apps/dashboard",
+    "build": "npm run build --workspace apps/site && npm run build --workspace apps/dashboard",
+    "check": "npm run generate-types && npm run check --workspaces",
     "lint": "eslint . --max-warnings 0",
-    "format": "prettier --write src apps/dashboard scripts tests '*.mjs'",
-    "format:check": "prettier --check src apps/dashboard scripts tests '*.mjs'",
+    "format": "prettier --write apps worker shared scripts tests '*.mjs'",
+    "format:check": "prettier --check apps worker shared scripts tests '*.mjs'",
     "test:e2e": "npm run build && playwright test",
-    "preview": "astro preview",
-    "astro": "astro",
+    "preview": "npm run preview --workspace apps/site --",
+    "astro": "npm exec --workspace apps/site -- astro",
     "seed-local": "node scripts/seed-local.mjs",
     "purge-local": "node scripts/purge-local.mjs",
     "generate-types": "wrangler types",
@@ -47,6 +47,7 @@
   },
   "private": true,
   "workspaces": [
-    "apps/dashboard"
+    "apps/dashboard",
+    "apps/site"
   ]
 }

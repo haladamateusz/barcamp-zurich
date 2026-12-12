@@ -1,6 +1,10 @@
 import { A, useNavigate, useParams } from '@solidjs/router';
 import { createResource, createSignal, Match, Show, Switch } from 'solid-js';
-import type { EventResponse, EventSummary, EventTalk } from '../../../../src/dashboard/contracts';
+import type {
+	EventResponse,
+	EventSummary,
+	EventTalk,
+} from '../../../../shared/dashboard-contracts';
 import { DashboardError, errorMessage, request } from '../api';
 import { EventBreadcrumbs } from './event-breadcrumbs';
 import { DashboardOutcome, DashboardUnavailable } from '../components/outcome';
