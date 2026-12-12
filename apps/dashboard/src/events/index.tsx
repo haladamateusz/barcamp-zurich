@@ -1,11 +1,11 @@
-import { A, useLocation, useParams } from '@solidjs/router';
+import { useLocation, useParams } from '@solidjs/router';
 import {
 	createEffect,
-	createResource,
+	createStore,
 	For,
 	Match,
-	onCleanup,
-	onMount,
+	onSettled,
+	reconcile,
 	Show,
 	Switch,
 } from 'solid-js';
@@ -16,10 +16,9 @@ import type {
 	EventTalk,
 } from '../../../../shared/dashboard-contracts';
 import { watchEventTalks } from './live-talks';
-import { createStore, reconcile } from 'solid-js/store';
 import { TalkCard } from './talk-card';
 import { EventIcon } from '../components/event-icon';
-import { errorMessage, request } from '../api';
+import { createDashboardQuery, errorMessage } from '../api';
 import { EventBreadcrumbs } from './event-breadcrumbs';
 import { EventUnavailable } from './event-unavailable';
 import { PhotoResult } from '../speakers/photo-result';
@@ -42,7 +41,7 @@ function EventFacts(props: { event: EventSummary }) {
 					<span class="visually-hidden">Starts</span>
 				</dt>
 				<dd>
-					<time dateTime={start().toISOString()}>{eventDate.format(start())}</time>
+					<time datetime={start().toISOString()}>{eventDate.format(start())}</time>
 				</dd>
 			</div>
 			<div>
@@ -94,10 +93,10 @@ function TimelineItem(props: { event: EventSummary }) {
 	const titleId = `event-${props.event.id}`;
 	return (
 		<li>
-			<time class="event-date" dateTime={start().toISOString()}>
+			<time class="event-date" datetime={start().toISOString()}>
 				<span>{timelineDate.format(start())}</span> {timelineYear.format(start())}
 			</time>
-			<A class="event-details" href={`/events/${props.event.id}`} aria-labelledby={titleId}>
+			<a class="event-details" href={`/events/${props.event.id}`} aria-labelledby={titleId}>
 				<h3 id={titleId}>{props.event.title}</h3>
 				<p class="event-location">
 					<EventIcon name="pin" />
@@ -107,10 +106,10 @@ function TimelineItem(props: { event: EventSummary }) {
 					</span>
 				</p>
 				<p>
-					<time dateTime={start().toISOString()}>{timelineTime.format(start())}</time>
+					<time datetime={start().toISOString()}>{timelineTime.format(start())}</time>
 				</p>
 				{props.event.public === 0 && <p>Draft</p>}
-			</A>
+			</a>
 		</li>
 	);
 }
@@ -118,9 +117,8 @@ function TimelineItem(props: { event: EventSummary }) {
 export function Events() {
 	const location = useLocation();
 	const past = () => new URLSearchParams(location.search).get('events') === 'past';
-	const [data] = createResource(
-		() => (past() ? 'past' : 'upcoming'),
-		(view) => request<EventsResponse>(`/api/events?events=${view}`),
+	const data = createDashboardQuery<EventsResponse>(
+		() => `/api/events?events=${past() ? 'past' : 'upcoming'}`,
 	);
 
 	return (
@@ -139,9 +137,9 @@ export function Events() {
 							Past
 						</a>
 					</nav>
-					<A class="dashboard-action create-event" href="/events/new">
+					<a class="dashboard-action create-event" href="/events/new">
 						Create event
-					</A>
+					</a>
 				</header>
 				<Switch>
 					<Match when={data.loading}>
@@ -154,7 +152,7 @@ export function Events() {
 							<ErrorMessage error={data.error} message="Events could not be loaded." />
 						</div>
 					</Match>
-					<Match when={data()}>
+					<Match when={data.data}>
 						{(result) =>
 							result().events.length ? (
 								<ol class="event-timeline" role="list">
@@ -178,22 +176,21 @@ function Talks(props: { details: EventResponse }) {
 	let heading!: HTMLHeadingElement;
 	const [state, setState] = createStore<{ talks: EventTalk[] }>({ talks: [] });
 	const pollId = () => props.details.event.poll_id;
-	onMount(() => {
+	onSettled(() => {
 		if (location.hash !== '#talks-heading') return;
 		heading.focus({ preventScroll: true });
 		heading.scrollIntoView();
 	});
-	createEffect(() => {
-		const { event, talks, liveUntil } = props.details;
-		setState('talks', reconcile(talks));
-		if (liveUntil) {
-			onCleanup(
-				watchEventTalks(`/api/events/${event.id}/talks`, liveUntil, (next) =>
-					setState('talks', reconcile(next)),
-				),
-			);
-		}
-	});
+	const updateTalks = (talks: EventTalk[]) => setState(reconcile({ talks }));
+	createEffect(
+		() => props.details,
+		({ event, talks, liveUntil }) => {
+			updateTalks(talks);
+			if (liveUntil) {
+				return watchEventTalks(`/api/events/${event.id}/talks`, liveUntil, updateTalks);
+			}
+		},
+	);
 	return (
 		<section class="event-talks" aria-labelledby="talks-heading">
 			<header class="talks-header">
@@ -202,7 +199,7 @@ function Talks(props: { details: EventResponse }) {
 						heading = element;
 					}}
 					id="talks-heading"
-					tabIndex={-1}
+					tabindex={-1}
 				>
 					Talks
 				</h2>
@@ -228,9 +225,12 @@ function Talks(props: { details: EventResponse }) {
 							<TalkCard
 								talk={talk}
 								eventId={props.details.event.id}
-								onPresented={(presented) =>
-									setState('talks', (item) => item.id === talk.id, 'presented', presented)
-								}
+								onPresented={(presented) => {
+									setState((draft) => {
+										const updated = draft.talks.find((item) => item.id === talk.id);
+										if (updated) updated.presented = presented;
+									});
+								}}
 							/>
 						)}
 					</For>
@@ -242,9 +242,8 @@ function Talks(props: { details: EventResponse }) {
 
 export function EventDetails() {
 	const params = useParams();
-	const [data] = createResource(
-		() => params.eventId,
-		(id) => request<EventResponse>(`/api/events/${encodeURIComponent(id)}`),
+	const data = createDashboardQuery<EventResponse>(
+		() => `/api/events/${encodeURIComponent(params.eventId!)}`,
 	);
 	return (
 		<>
@@ -255,7 +254,7 @@ export function EventDetails() {
 				<Match when={data.error}>
 					<EventUnavailable error={data.error} />
 				</Match>
-				<Match when={data()}>
+				<Match when={data.data}>
 					{(result) => (
 						<>
 							<EventBreadcrumbs event={result().event} />
@@ -268,22 +267,22 @@ export function EventDetails() {
 										<header class="event-card-header">
 											<h2 id="details-heading">Event details</h2>
 											<div class="event-actions">
-												<A
+												<a
 													class="dashboard-action dashboard-action--secondary dashboard-action--icon"
 													href={`/events/${result().event.id}/edit`}
 													aria-label="Edit event"
 													title="Edit event"
 												>
 													<EventIcon name="edit" />
-												</A>
-												<A
+												</a>
+												<a
 													class="dashboard-action dashboard-action--danger-outline dashboard-action--icon"
 													href={`/events/${result().event.id}/remove`}
 													aria-label="Remove event"
 													title="Remove event"
 												>
 													<EventIcon name="trash" />
-												</A>
+												</a>
 											</div>
 										</header>
 										<EventFacts event={result().event} />

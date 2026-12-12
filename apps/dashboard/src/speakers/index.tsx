@@ -1,14 +1,5 @@
-import { A, useParams } from '@solidjs/router';
-import {
-	createEffect,
-	createResource,
-	createSignal,
-	For,
-	Match,
-	onCleanup,
-	Show,
-	Switch,
-} from 'solid-js';
+import { useParams } from '@solidjs/router';
+import { createEffect, flush, createSignal, For, Match, Show, Switch } from 'solid-js';
 import type { SpeakerPage, SpeakerProfileResponse } from '../../../../shared/dashboard-contracts';
 import {
 	speakerPhotoPlaceholder,
@@ -16,7 +7,7 @@ import {
 	speakerPhotoWidths,
 	speakerPhotoWidthUrl,
 } from '../../../../shared/speaker-photos';
-import { DashboardError, errorMessage, request } from '../api';
+import { createDashboardQuery, DashboardError, errorMessage, request } from '../api';
 import { Breadcrumbs } from '../layout';
 import { DashboardUnavailable } from '../components/outcome';
 import { photoEditorHref } from './photo-routes';
@@ -35,8 +26,9 @@ function SpeakerImage(props: { photo: string | null; avatar?: boolean }) {
 	};
 	return (
 		<img
-			class={props.avatar ? 'speaker-avatar' : 'speaker-photo'}
-			classList={{
+			class={{
+				'speaker-avatar': props.avatar,
+				'speaker-photo': !props.avatar,
 				'speaker-photo--placeholder': !props.avatar && !props.photo,
 				'speaker-avatar--placeholder': props.avatar && !props.photo,
 			}}
@@ -53,16 +45,16 @@ function SpeakerImage(props: { photo: string | null; avatar?: boolean }) {
 }
 
 export function Speakers() {
-	const [initial] = createResource(() => request<SpeakerPage>('/api/speakers'));
+	const initial = createDashboardQuery<SpeakerPage>('/api/speakers');
 	const [appended, setAppended] = createSignal<SpeakerPage['speakers']>([]);
 	const [nextPage, setNextPage] = createSignal<SpeakerPage['next'] | undefined>();
 	const [loading, setLoading] = createSignal(false);
 	const [status, setStatus] = createSignal('');
 	const next = () => {
 		const cursor = nextPage();
-		return cursor === undefined && !initial.error ? initial()?.next : cursor;
+		return cursor === undefined && !initial.error ? initial.data?.next : cursor;
 	};
-	const speakers = () => [...(initial()?.speakers ?? []), ...appended()];
+	const speakers = () => [...(initial.data?.speakers ?? []), ...appended()];
 	let more!: HTMLButtonElement;
 	let grid!: HTMLUListElement;
 
@@ -78,6 +70,7 @@ export function Speakers() {
 			const firstNew = speakers().length;
 			setAppended((rows) => [...rows, ...page.speakers]);
 			if (moveFocus && page.speakers.length) {
+				flush();
 				grid.children[firstNew]?.querySelector('a')?.focus();
 			}
 			setNextPage(page.next);
@@ -93,21 +86,24 @@ export function Speakers() {
 		}
 	}
 
-	createEffect(() => {
-		// Re-observe after appending, but leave a failed request for the maintainer to retry.
-		if (!next() || !more || typeof IntersectionObserver === 'undefined') return;
-		const observer = new IntersectionObserver(
-			([entry]) => {
-				if (entry.isIntersecting && document.activeElement !== more && !loading()) {
-					observer.unobserve(more);
-					void loadMore();
-				}
-			},
-			{ rootMargin: '0px 0px 160px' },
-		);
-		observer.observe(more);
-		onCleanup(() => observer.disconnect());
-	});
+	createEffect(
+		() => next(),
+		(cursor) => {
+			// Re-observe after appending, but leave a failed request for the maintainer to retry.
+			if (!cursor || !more || typeof IntersectionObserver === 'undefined') return;
+			const observer = new IntersectionObserver(
+				([entry]) => {
+					if (entry.isIntersecting && document.activeElement !== more && !loading()) {
+						observer.unobserve(more);
+						void loadMore();
+					}
+				},
+				{ rootMargin: '0px 0px 160px' },
+			);
+			observer.observe(more);
+			return () => observer.disconnect();
+		},
+	);
 
 	return (
 		<>
@@ -133,10 +129,10 @@ export function Speakers() {
 								Loading speakers…
 							</p>
 						</Match>
-						<Match when={initial()?.speakers.length === 0}>
+						<Match when={initial.data?.speakers.length === 0}>
 							<p class="speaker-empty">No speakers yet.</p>
 						</Match>
-						<Match when={initial()}>
+						<Match when={initial.data}>
 							<ul
 								class="speaker-grid"
 								role="list"
@@ -147,7 +143,7 @@ export function Speakers() {
 								<For each={speakers()}>
 									{(speaker) => (
 										<li class="speaker-card">
-											<A class="speaker-card-link" href={`/speakers/${speaker.id}`}>
+											<a class="speaker-card-link" href={`/speakers/${speaker.id}`}>
 												<SpeakerImage
 													photo={
 														speaker.photo_url
@@ -161,7 +157,7 @@ export function Speakers() {
 														{speaker.talk_count} {speaker.talk_count === 1 ? 'talk' : 'talks'}
 													</p>
 												</div>
-											</A>
+											</a>
 										</li>
 									)}
 								</For>
@@ -172,7 +168,7 @@ export function Speakers() {
 									<button
 										type="button"
 										class="dashboard-action dashboard-action--secondary"
-										aria-disabled={loading()}
+										aria-disabled={loading() ? 'true' : 'false'}
 										ref={(element) => {
 											more = element;
 										}}
@@ -192,9 +188,8 @@ export function Speakers() {
 
 export function SpeakerDetails() {
 	const params = useParams();
-	const [profile] = createResource(
-		() => params.speakerId,
-		(id) => request<SpeakerProfileResponse>(`/api/speakers/${encodeURIComponent(id)}`),
+	const profile = createDashboardQuery<SpeakerProfileResponse>(
+		() => `/api/speakers/${encodeURIComponent(params.speakerId!)}`,
 	);
 	return (
 		<Switch>
@@ -214,7 +209,7 @@ export function SpeakerDetails() {
 					back={{ href: '/speakers', label: 'Back to speakers' }}
 				/>
 			</Match>
-			<Match when={profile()}>
+			<Match when={profile.data}>
 				{(result) => {
 					const speaker = () => result().speaker;
 					const photo = () => {
@@ -246,12 +241,12 @@ export function SpeakerDetails() {
 									<Show when={social()}>{(href) => <a href={href()}>{speaker().social}</a>}</Show>
 								</div>
 								<Show when={speaker().photo_allowed === 1}>
-									<A
+									<a
 										class="dashboard-action speaker-photo-action"
 										href={photoEditorHref(speaker().id, { speakerId: speaker().id })}
 									>
 										Change photo
-									</A>
+									</a>
 								</Show>
 							</header>
 							<PhotoResult />

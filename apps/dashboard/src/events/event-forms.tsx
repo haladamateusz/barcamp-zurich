@@ -1,14 +1,5 @@
-import { A, useNavigate, useParams } from '@solidjs/router';
-import {
-	createEffect,
-	createResource,
-	createSignal,
-	For,
-	Match,
-	onCleanup,
-	Show,
-	Switch,
-} from 'solid-js';
+import { useNavigate, useParams } from '@solidjs/router';
+import { createEffect, createSignal, For, Match, Show, Switch } from 'solid-js';
 import type {
 	DashboardEvent,
 	EventRemoved,
@@ -17,24 +8,27 @@ import type {
 	VenueOption,
 } from '../../../../shared/dashboard-contracts';
 import { eventTitleMaxLength, formatEventDateTime } from '../../../../shared/event-form';
-import { errorMessage, request, submitValues } from '../api';
+import { createDashboardQuery, errorMessage, request, submitValues } from '../api';
 import { EventUnavailable } from './event-unavailable';
 import { EventBreadcrumbs } from './event-breadcrumbs';
 import { DashboardOutcome } from '../components/outcome';
 
 function EventForm(props: { event?: DashboardEvent }) {
 	const navigate = useNavigate();
-	const [venues] = createResource(() => request<VenueOption[]>('/api/venues'));
+	const venues = createDashboardQuery<VenueOption[]>('/api/venues');
 	const [loadingDots, setLoadingDots] = createSignal(0);
 	const [pending, setPending] = createSignal(false);
 	const [error, setError] = createSignal('');
 	const requestId = crypto.randomUUID();
 
-	createEffect(() => {
-		if (!venues.loading || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		const timer = window.setInterval(() => setLoadingDots((dots) => (dots + 1) % 4), 350);
-		onCleanup(() => window.clearInterval(timer));
-	});
+	createEffect(
+		() => venues.loading,
+		(loading) => {
+			if (!loading || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+			const timer = window.setInterval(() => setLoadingDots((dots) => (dots + 1) % 4), 350);
+			return () => window.clearInterval(timer);
+		},
+	);
 
 	async function save(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		event.preventDefault();
@@ -74,8 +68,8 @@ function EventForm(props: { event?: DashboardEvent }) {
 					Event title
 					<input
 						name="title"
-						value={props.event?.title ?? ''}
-						maxLength={eventTitleMaxLength}
+						defaultValue={props.event?.title ?? ''}
+						maxlength={eventTitleMaxLength}
 						required
 					/>
 				</label>
@@ -84,15 +78,15 @@ function EventForm(props: { event?: DashboardEvent }) {
 					<select
 						name="venue_id"
 						required
-						aria-busy={venues.loading}
-						disabled={venues.loading || !!venues.error || !venues()?.length}
+						aria-busy={venues.loading ? 'true' : 'false'}
+						disabled={venues.loading || !!venues.error || !venues.data?.length}
 					>
-						<option value="" disabled selected={venues.loading || !props.event?.venue_id}>
+						<option value="" disabled defaultSelected={venues.loading || !props.event?.venue_id}>
 							{venues.loading ? `Loading venues${'.'.repeat(loadingDots())}` : 'Select a venue'}
 						</option>
-						<For each={venues.error ? [] : venues()}>
+						<For each={venues.error ? [] : venues.data}>
 							{(venue) => (
-								<option value={venue.id} selected={venue.id === props.event?.venue_id}>
+								<option value={venue.id} defaultSelected={venue.id === props.event?.venue_id}>
 									{venue.address ? `${venue.title} · ${venue.address}` : venue.title}
 								</option>
 							)}
@@ -105,7 +99,7 @@ function EventForm(props: { event?: DashboardEvent }) {
 							Venues could not be loaded.
 						</p>
 					</Match>
-					<Match when={!venues.loading && !venues()?.length}>
+					<Match when={!venues.loading && !venues.data?.length}>
 						<p role="status">Add a venue before saving an event.</p>
 					</Match>
 				</Switch>
@@ -115,27 +109,31 @@ function EventForm(props: { event?: DashboardEvent }) {
 						type="datetime-local"
 						name="starts_at"
 						required
-						value={props.event ? formatEventDateTime(props.event.starts_at) : ''}
+						defaultValue={props.event ? formatEventDateTime(props.event.starts_at) : ''}
 					/>
 				</label>
 				<label>
 					Visibility
-					<select name="public" value={String(props.event?.public ?? 0)}>
-						<option value="0">Draft</option>
-						<option value="1">Public</option>
+					<select name="public">
+						<option value="0" defaultSelected={props.event?.public !== 1}>
+							Draft
+						</option>
+						<option value="1" defaultSelected={props.event?.public === 1}>
+							Public
+						</option>
 					</select>
 				</label>
 				<div class="form-actions">
-					<A
+					<a
 						class="dashboard-action dashboard-action--secondary"
 						href={props.event ? `/events/${props.event.id}` : '/events'}
 					>
 						Cancel
-					</A>
+					</a>
 					<button
 						class="dashboard-action"
 						type="submit"
-						disabled={pending() || venues.loading || !!venues.error || !venues()?.length}
+						disabled={pending() || venues.loading || !!venues.error || !venues.data?.length}
 					>
 						{props.event ? 'Save changes' : 'Create event'}
 					</button>
@@ -187,12 +185,12 @@ function RemoveEventForm(props: { event: DashboardEvent }) {
 						</p>
 					</Show>
 					<div class="confirmation-actions">
-						<A
+						<a
 							class="dashboard-action dashboard-action--secondary"
 							href={`/events/${props.event.id}`}
 						>
 							Cancel
-						</A>
+						</a>
 						<button
 							class="dashboard-action dashboard-action--danger"
 							type="submit"
@@ -209,9 +207,8 @@ function RemoveEventForm(props: { event: DashboardEvent }) {
 
 function ExistingEvent(props: { remove?: boolean }) {
 	const params = useParams();
-	const [data] = createResource(
-		() => params.eventId,
-		(id) => request<EventResponse>(`/api/events/${encodeURIComponent(id)}`),
+	const data = createDashboardQuery<EventResponse>(
+		() => `/api/events/${encodeURIComponent(params.eventId!)}`,
 	);
 	return (
 		<Switch>
@@ -221,7 +218,7 @@ function ExistingEvent(props: { remove?: boolean }) {
 			<Match when={data.error}>
 				<EventUnavailable error={data.error} />
 			</Match>
-			<Match when={data()}>
+			<Match when={data.data}>
 				{(result) =>
 					props.remove ? (
 						<RemoveEventForm event={result().event} />

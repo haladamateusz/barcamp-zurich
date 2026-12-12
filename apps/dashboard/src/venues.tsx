@@ -1,11 +1,11 @@
-import { createResource, For, Match, Show, Switch } from 'solid-js';
+import { For, Match, Show, Switch } from 'solid-js';
 import type { VenueOption } from '../../../shared/dashboard-contracts';
-import { request } from './api';
+import { createDashboardQuery } from './api';
 import { Breadcrumbs } from './layout';
 import { DashboardUnavailable } from './components/outcome';
 
 export function Venues() {
-	const [venues] = createResource(() => request<VenueOption[]>('/api/venues'));
+	const venues = createDashboardQuery<VenueOption[]>('/api/venues');
 
 	return (
 		<>
@@ -26,10 +26,10 @@ export function Venues() {
 						message="Venues could not be loaded."
 					/>
 				</Match>
-				<Match when={venues()?.length === 0}>
+				<Match when={venues.data?.length === 0}>
 					<p class="directory">No venues yet.</p>
 				</Match>
-				<Match when={venues()}>
+				<Match when={venues.data}>
 					{(entries) => (
 						<ul class="directory">
 							<For each={entries()}>

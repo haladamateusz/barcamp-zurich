@@ -1,5 +1,5 @@
-import { A, useLocation, useNavigate, useParams } from '@solidjs/router';
-import { createResource, createSignal, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
+import { useLocation, useNavigate, useParams } from '@solidjs/router';
+import { createSignal, Match, onSettled, Show, Switch } from 'solid-js';
 import type { SpeakerForPhoto } from '../../../../shared/dashboard-contracts';
 import {
 	speakerPhotoAccept,
@@ -7,7 +7,7 @@ import {
 	speakerPhotoWidthUrl,
 } from '../../../../shared/speaker-photos';
 import { attachPhotoInput } from './photo-input';
-import { errorMessage, request } from '../api';
+import { createDashboardQuery, errorMessage, request } from '../api';
 import { Breadcrumbs } from '../layout';
 import { DashboardOutcome } from '../components/outcome';
 import { photoEditorHref, photoReturnHref, readSpeakerPhotoOrigin } from './photo-routes';
@@ -38,7 +38,7 @@ function PhotoUpload(props: PhotoProps) {
 		return photo_url && speakerPhotoWidthUrl(speakerPhotoUrl(photo_url, photo_version), 192);
 	};
 	let field!: HTMLDivElement;
-	onMount(() => onCleanup(attachPhotoInput(field)));
+	onSettled(() => attachPhotoInput(field));
 
 	async function upload(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		event.preventDefault();
@@ -111,19 +111,19 @@ function PhotoUpload(props: PhotoProps) {
 				</Show>
 			</div>
 			<div class="form-actions">
-				<A
+				<a
 					class="dashboard-action dashboard-action--secondary photo-form-action"
 					href={photoReturnHref(props.origin)}
 				>
 					Cancel
-				</A>
+				</a>
 				<Show when={photo()}>
-					<A
+					<a
 						class="dashboard-action dashboard-action--danger-outline photo-form-action"
 						href={photoEditorHref(props.speaker.id, props.origin, true)}
 					>
 						Remove
-					</A>
+					</a>
 				</Show>
 				<button class="dashboard-action photo-form-action" type="submit" disabled={pending()}>
 					Save
@@ -164,12 +164,12 @@ function PhotoRemoval(props: PhotoProps) {
 				<p role="alert">{error()}</p>
 			</Show>
 			<form class="confirmation-actions" onSubmit={remove}>
-				<A
+				<a
 					class="dashboard-action dashboard-action--secondary"
 					href={photoReturnHref(props.origin)}
 				>
 					Cancel
-				</A>
+				</a>
 				<button
 					class="dashboard-action dashboard-action--danger"
 					type="submit"
@@ -195,17 +195,17 @@ function PhotoUnavailable(props: PhotoProps) {
 			<Show
 				when={props.speaker.photo_url}
 				fallback={
-					<A class="dashboard-action" href={photoReturnHref(props.origin)}>
+					<a class="dashboard-action" href={photoReturnHref(props.origin)}>
 						{BackLinkText(props.origin)}
-					</A>
+					</a>
 				}
 			>
-				<A
+				<a
 					class="dashboard-action dashboard-action--danger-outline"
 					href={photoEditorHref(props.speaker.id, props.origin, true)}
 				>
 					Remove photo
-				</A>
+				</a>
 			</Show>
 		</DashboardOutcome>
 	);
@@ -218,7 +218,7 @@ export function SpeakerPhoto(props: { remove?: boolean }) {
 		readSpeakerPhotoOrigin(new URLSearchParams(location.search), params.speakerId);
 	const endpoint = () =>
 		`/api/speakers/${encodeURIComponent(params.speakerId ?? '')}/photo${location.search}`;
-	const [data] = createResource(endpoint, (path) => request<SpeakerForPhoto>(path));
+	const data = createDashboardQuery<SpeakerForPhoto>(endpoint);
 
 	return (
 		<Switch>
@@ -230,12 +230,12 @@ export function SpeakerPhoto(props: { remove?: boolean }) {
 				<Breadcrumbs items={[{ label: 'Speakers', href: '/speakers' }, { label: 'Photo' }]} />
 				<DashboardOutcome title="Photo unavailable">
 					<p role="alert">{errorMessage(data.error, 'The speaker photo could not be loaded.')}</p>
-					<A class="dashboard-action" href={photoReturnHref(origin())}>
+					<a class="dashboard-action" href={photoReturnHref(origin())}>
 						{BackLinkText(origin())}
-					</A>
+					</a>
 				</DashboardOutcome>
 			</Match>
-			<Match when={data()} keyed>
+			<Match when={data.data} keyed>
 				{(speaker) => (
 					<>
 						<Breadcrumbs
@@ -251,9 +251,9 @@ export function SpeakerPhoto(props: { remove?: boolean }) {
 								when={speaker.photo_url}
 								fallback={
 									<DashboardOutcome title="No photo to remove">
-										<A class="dashboard-action" href={photoReturnHref(origin())}>
+										<a class="dashboard-action" href={photoReturnHref(origin())}>
 											{BackLinkText(origin())}
-										</A>
+										</a>
 									</DashboardOutcome>
 								}
 							>

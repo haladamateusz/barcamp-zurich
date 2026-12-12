@@ -1,4 +1,3 @@
-import { A } from '@solidjs/router';
 import { createSignal, Show } from 'solid-js';
 import type { EventTalk } from '../../../../shared/dashboard-contracts';
 import { speakerPhotoAction, speakerPhotoSources } from '../../../../shared/speaker-photos';
@@ -78,29 +77,29 @@ export function TalkCard(props: {
 				<div class="talk-controls">
 					<div class="talk-actions">
 						<Show when={!photoAction().disabled}>
-							<A
+							<a
 								class="talk-icon-button"
 								href={uploadLink()}
 								aria-label={photoAction().label}
 								title={photoAction().label}
 							>
 								<EventIcon name="photo" />
-							</A>
+							</a>
 						</Show>
-						<A
+						<a
 							class="talk-icon-button talk-icon-button--danger"
 							href={`${talkPath()}/remove`}
 							aria-label="Remove talk"
 							title="Remove talk"
 						>
 							<EventIcon name="trash" />
-						</A>
+						</a>
 					</div>
 					<div class="talk-presented">
 						<button
 							type="button"
 							role="switch"
-							aria-checked={props.talk.presented === 1}
+							aria-checked={props.talk.presented === 1 ? 'true' : 'false'}
 							aria-describedby={titleId()}
 							disabled={busy()}
 							onClick={togglePresented}

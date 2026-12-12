@@ -1,11 +1,11 @@
-import { A, useNavigate, useParams } from '@solidjs/router';
-import { createResource, createSignal, Match, Show, Switch } from 'solid-js';
+import { useNavigate, useParams } from '@solidjs/router';
+import { createSignal, Match, Show, Switch } from 'solid-js';
 import type {
 	EventResponse,
 	EventSummary,
 	EventTalk,
 } from '../../../../shared/dashboard-contracts';
-import { DashboardError, errorMessage, request } from '../api';
+import { createDashboardQuery, DashboardError, errorMessage, request } from '../api';
 import { EventBreadcrumbs } from './event-breadcrumbs';
 import { DashboardOutcome, DashboardUnavailable } from '../components/outcome';
 
@@ -45,12 +45,12 @@ function RemoveTalkForm(props: { event: EventSummary; talk: EventTalk }) {
 				<p role="alert">{error()}</p>
 			</Show>
 			<form class="confirmation-actions" onSubmit={remove}>
-				<A
+				<a
 					class="dashboard-action dashboard-action--secondary"
 					href={`${eventHref()}#talks-heading`}
 				>
 					Cancel
-				</A>
+				</a>
 				<button
 					class="dashboard-action dashboard-action--danger"
 					type="submit"
@@ -65,9 +65,8 @@ function RemoveTalkForm(props: { event: EventSummary; talk: EventTalk }) {
 
 export function RemoveTalk() {
 	const params = useParams();
-	const [details] = createResource(
-		() => params.eventId,
-		(id) => request<EventResponse>(`/api/events/${encodeURIComponent(id)}`),
+	const details = createDashboardQuery<EventResponse>(
+		() => `/api/events/${encodeURIComponent(params.eventId!)}`,
 	);
 	return (
 		<Switch>
@@ -88,7 +87,7 @@ export function RemoveTalk() {
 					back={{ href: '/events', label: 'Back to events' }}
 				/>
 			</Match>
-			<Match when={details()}>
+			<Match when={details.data}>
 				{(result) => (
 					<>
 						<EventBreadcrumbs event={result().event} action="Remove talk" />
@@ -96,9 +95,9 @@ export function RemoveTalk() {
 							when={result().talks.find(({ id }) => id === params.talkId?.toLowerCase())}
 							fallback={
 								<DashboardOutcome title="Talk not found">
-									<A class="dashboard-action" href={`/events/${result().event.id}#talks-heading`}>
+									<a class="dashboard-action" href={`/events/${result().event.id}#talks-heading`}>
 										Back to event
-									</A>
+									</a>
 								</DashboardOutcome>
 							}
 						>

@@ -1,4 +1,3 @@
-import { A } from '@solidjs/router';
 import type { ParentProps } from 'solid-js';
 import { eventIconPaths } from '../../../../shared/event-icons';
 import { errorMessage } from '../api';
@@ -7,7 +6,7 @@ export function DashboardOutcome(props: ParentProps<{ title: string; destructive
 	return (
 		<section class="confirmation dashboard-outcome" aria-labelledby="outcome-heading">
 			<svg
-				classList={{ 'destructive-icon': props.destructive }}
+				class={{ 'destructive-icon': props.destructive }}
 				viewBox="0 0 24 24"
 				fill="none"
 				stroke="currentColor"
@@ -41,9 +40,9 @@ export function DashboardUnavailable(props: {
 		<DashboardOutcome title={props.title}>
 			<p role="alert">{errorMessage(props.error, props.message)}</p>
 			{props.back && (
-				<A class="dashboard-action" href={props.back.href}>
+				<a class="dashboard-action" href={props.back.href}>
 					{props.back.label}
-				</A>
+				</a>
 			)}
 		</DashboardOutcome>
 	);

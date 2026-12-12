@@ -1,26 +1,24 @@
-import { A, useLocation } from '@solidjs/router';
-import { createResource, For, onCleanup, onMount, Show, type ParentProps } from 'solid-js';
+import { useLocation } from '@solidjs/router';
+import { For, onSettled, Show, type ParentProps } from 'solid-js';
 import type { DashboardSession } from '../../../shared/dashboard-contracts';
 import { attachMobileMenu } from '../../../shared/browser/mobile-menu';
-import { request } from './api';
+import { createDashboardQuery } from './api';
 
 function DashboardNavbar() {
 	const location = useLocation();
-	const [session] = createResource(() =>
-		request<DashboardSession>('/api/session').catch(() => undefined),
-	);
-	const firstName = () => session()?.firstName;
-	const websiteOrigin = () => session()?.websiteOrigin;
+	const session = createDashboardQuery<DashboardSession>('/api/session');
+	const firstName = () => session.data?.firstName;
+	const websiteOrigin = () => session.data?.websiteOrigin;
 
 	let menu!: HTMLDetailsElement;
-	onMount(() => onCleanup(attachMobileMenu(menu)));
+	onSettled(() => attachMobileMenu(menu));
 
 	function MenuItems() {
 		const path = () => location.pathname.replace(/\/$/, '');
 		return (
 			<ul>
 				<li>
-					<A
+					<a
 						href="/events"
 						aria-current={
 							!path() || path() === '/events'
@@ -31,10 +29,10 @@ function DashboardNavbar() {
 						}
 					>
 						Events
-					</A>
+					</a>
 				</li>
 				<li>
-					<A
+					<a
 						href="/speakers"
 						aria-current={
 							path() === '/speakers'
@@ -45,12 +43,12 @@ function DashboardNavbar() {
 						}
 					>
 						Speakers
-					</A>
+					</a>
 				</li>
 				<li>
-					<A href="/venues" aria-current={path() === '/venues' ? 'page' : undefined}>
+					<a href="/venues" aria-current={path() === '/venues' ? 'page' : undefined}>
 						Venues
-					</A>
+					</a>
 				</li>
 				<Show when={websiteOrigin()}>
 					{(origin) => (
@@ -89,7 +87,7 @@ function DashboardNavbar() {
 	return (
 		<>
 			<header class="site-header">
-				<A class="brand" href="/" aria-label="barcamp Zürich dashboard home" end>
+				<a class="brand" href="/" aria-label="barcamp Zürich dashboard home">
 					<svg
 						class="brand-logo"
 						viewBox="22 342 1876 432"
@@ -110,7 +108,7 @@ function DashboardNavbar() {
 							height="1080"
 						/>
 					</svg>
-				</A>
+				</a>
 				<nav class="desktop-nav" aria-label="Dashboard navigation">
 					<MenuItems />
 				</nav>
@@ -183,7 +181,7 @@ export function Breadcrumbs(props: { items: Breadcrumb[] }) {
 									when={!current() && item.href}
 									fallback={<span aria-current={current() ? 'page' : undefined}>{item.label}</span>}
 								>
-									{(href) => <A href={href()}>{item.label}</A>}
+									{(href) => <a href={href()}>{item.label}</a>}
 								</Show>
 							</li>
 						);
@@ -202,9 +200,11 @@ export function DashboardLayout(props: ParentProps) {
 			<DashboardNavbar />
 			<main
 				id="main"
-				class="content-container content-container--narrow content-container--below-navbar"
-				classList={{ 'dashboard-content--wide': details() }}
-				tabIndex={-1}
+				class={[
+					'content-container content-container--narrow content-container--below-navbar',
+					{ 'dashboard-content--wide': details() },
+				]}
+				tabindex={-1}
 			>
 				{props.children}
 			</main>

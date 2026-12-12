@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, type ParentProps } from 'solid-js';
+import { createSignal, onSettled, type ParentProps } from 'solid-js';
 
 const visibleRows = 5;
 
@@ -7,7 +7,7 @@ export function TalkList(props: ParentProps<{ count: number; label: string }>) {
 	const overflow = () => props.count > visibleRows;
 	let list!: HTMLUListElement;
 
-	onMount(() => {
+	onSettled(() => {
 		function measure() {
 			const lastVisible = list.children[visibleRows - 1];
 			if (!overflow() || !lastVisible) return;
@@ -28,19 +28,18 @@ export function TalkList(props: ParentProps<{ count: number; label: string }>) {
 		const mutation = new MutationObserver(observeRows);
 		mutation.observe(list, { childList: true });
 		observeRows();
-		onCleanup(() => {
+		return () => {
 			mutation.disconnect();
 			resize.disconnect();
-		});
+		};
 	});
 
 	return (
 		<div
-			class="dashboard-talk-list"
-			classList={{ 'dashboard-talk-list--scroll': overflow() }}
+			class={['dashboard-talk-list', { 'dashboard-talk-list--scroll': overflow() }]}
 			role="region"
 			aria-label={props.label}
-			tabIndex={overflow() ? 0 : undefined}
+			tabindex={overflow() ? 0 : undefined}
 			style={{ 'max-block-size': overflow() && height() ? `${height()}px` : undefined }}
 		>
 			<ul

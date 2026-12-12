@@ -1,5 +1,5 @@
-import { Route, Router } from '@solidjs/router';
-import { render } from 'solid-js/web';
+import { createRouter } from '@solidjs/router';
+import { render } from '@solidjs/web';
 import { EditEvent, NewEvent, RemoveEvent } from './events/event-forms';
 import { EventDetails, Events } from './events';
 import { DashboardLayout } from './layout';
@@ -23,25 +23,29 @@ import './styles/speaker-profile.css';
 import './styles/directory.css';
 import './styles/dashboard.css';
 
+const Router = createRouter({
+	routes: [
+		{ path: ['/', '/events'], component: Events },
+		{ path: '/speakers', component: Speakers },
+		{ path: '/speakers/:speakerId', component: SpeakerDetails },
+		{ path: '/speakers/:speakerId/edit', component: () => <SpeakerPhoto /> },
+		{ path: '/speakers/:speakerId/edit/remove', component: () => <SpeakerPhoto remove /> },
+		{ path: '/venues', component: Venues },
+		{ path: '/events/new', component: NewEvent },
+		{ path: '/events/:eventId', component: EventDetails },
+		{ path: '/events/:eventId/edit', component: EditEvent },
+		{ path: '/events/:eventId/remove', component: RemoveEvent },
+		{ path: '/events/:eventId/talks/:talkId/remove', component: RemoveTalk },
+	],
+});
+
 function App() {
 	return (
 		<>
 			<a class="skip-link" href="#main">
 				Skip to content
 			</a>
-			<Router root={DashboardLayout}>
-				<Route path={['/', '/events']} component={Events} />
-				<Route path="/speakers" component={Speakers} />
-				<Route path="/speakers/:speakerId" component={SpeakerDetails} />
-				<Route path="/speakers/:speakerId/edit" component={() => <SpeakerPhoto />} />
-				<Route path="/speakers/:speakerId/edit/remove" component={() => <SpeakerPhoto remove />} />
-				<Route path="/venues" component={Venues} />
-				<Route path="/events/new" component={NewEvent} />
-				<Route path="/events/:eventId" component={EventDetails} />
-				<Route path="/events/:eventId/edit" component={EditEvent} />
-				<Route path="/events/:eventId/remove" component={RemoveEvent} />
-				<Route path="/events/:eventId/talks/:talkId/remove" component={RemoveTalk} />
-			</Router>
+			<Router>{(props) => <DashboardLayout {...props} />}</Router>
 		</>
 	);
 }

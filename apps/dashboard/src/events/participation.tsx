@@ -123,9 +123,9 @@ export function Participation(props: {
 										class="participation-toggle"
 										type="button"
 										role="switch"
-										aria-checked={value() === 1}
+										aria-checked={value() === 1 ? 'true' : 'false'}
 										aria-label={label}
-										aria-disabled={reason() || pending() ? true : undefined}
+										aria-disabled={reason() || pending() ? 'true' : undefined}
 										data-saving={!reason() && pending() ? '' : undefined}
 										aria-describedby={reason() ? reasonId : undefined}
 										onClick={() => {
