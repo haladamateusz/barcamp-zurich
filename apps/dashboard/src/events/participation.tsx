@@ -70,6 +70,7 @@ export function Participation(props: {
 									aria-checked={value() === 1}
 									aria-label={label}
 									aria-disabled={reason() || pending() ? true : undefined}
+									data-saving={!reason() && pending() ? '' : undefined}
 									aria-describedby={reason() ? reasonId : undefined}
 									onClick={() => {
 										if (!reason()) void toggle(setting, value() !== 1);

@@ -1,35 +1,64 @@
 .switch-track {
+	--switch-width: 2.75rem;
+	--switch-thumb-size: calc(1rem + 2px);
+	--switch-padding: 3px;
+	--switch-travel: calc(
+		var(--switch-width) - var(--switch-thumb-size) - 2 * (var(--switch-padding) + 1px)
+	);
+
 	display: flex;
+	flex-shrink: 0;
 	align-items: center;
-	inline-size: 2.75rem;
+	inline-size: var(--switch-width);
 	block-size: 1.5rem;
-	padding-inline: 3px;
+	padding-inline: var(--switch-padding);
 	border: 1px solid var(--color-muted);
 	border-radius: var(--radius-pill);
 	background: var(--color-muted);
 }
 
 .switch-track::before {
-	inline-size: 1rem;
-	block-size: 1rem;
+	box-sizing: border-box;
+	inline-size: var(--switch-thumb-size);
+	block-size: var(--switch-thumb-size);
 	border: 1px solid transparent;
 	border-radius: 50%;
 	background: var(--color-surface);
 	content: '';
+	transform: translateX(0);
 }
 
 button[aria-checked='true'] .switch-track {
-	justify-content: end;
 	border-color: var(--color-brand);
 	background: var(--color-brand);
 }
 
-button[aria-disabled='true'] .switch-track {
+button[aria-checked='true'] .switch-track::before {
+	transform: translateX(var(--switch-travel));
+}
+
+button[aria-checked='true'] .switch-track:dir(rtl)::before {
+	transform: translateX(calc(-1 * var(--switch-travel)));
+}
+
+button[aria-disabled='true']:not([data-saving]) .switch-track {
 	opacity: 0.5;
 }
 
-button:not([aria-disabled='true']):hover .switch-track {
+button:is(:not([aria-disabled='true']), [data-saving]):hover .switch-track {
 	border-color: var(--color-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.switch-track {
+		transition:
+			background-color 150ms ease-out,
+			border-color 150ms ease-out;
+	}
+
+	.switch-track::before {
+		transition: transform 150ms ease-out;
+	}
 }
 
 @media (forced-colors: active) {

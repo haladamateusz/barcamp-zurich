@@ -257,7 +257,7 @@ main section > p {
 	cursor: pointer;
 }
 
-.participation-switches button[aria-disabled='true'] {
+.participation-switches button[aria-disabled='true']:not([data-saving]) {
 	cursor: default;
 }
 

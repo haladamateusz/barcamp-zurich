@@ -609,13 +609,31 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 	await page.getByLabel('Visibility').selectOption({ label: 'Public' });
 	await page.getByRole('button', { name: 'Save changes' }).click();
 	await expect(page.getByRole('heading', { name: 'Edited Solid event' })).toBeVisible();
-	await voting.click();
+	const submissions = page.getByRole('switch', { name: 'Talk submissions' });
+	const settingsReady = Promise.withResolvers();
+	await page.route(
+		`**/api/events/${id}/settings`,
+		async (route) => {
+			await settingsReady.promise;
+			await route.continue();
+		},
+		{ times: 1 },
+	);
+	try {
+		await voting.click();
+		for (const control of [voting, submissions]) {
+			await expect(control).toBeDisabled();
+			await expect(control.locator('.switch-track')).toHaveCSS('opacity', '1');
+		}
+		await expect(voting).not.toBeChecked();
+	} finally {
+		settingsReady.resolve();
+	}
 	await expect(voting).toBeChecked();
 	await expect(page.getByRole('link', { name: 'Open voting page' })).toHaveAttribute(
 		'href',
 		`https://barcamp.zuerich/vote/${pollId}`,
 	);
-	const submissions = page.getByRole('switch', { name: 'Talk submissions' });
 	await submissions.click();
 	await expect(submissions).toBeChecked();
 	await page.reload();
