@@ -34,7 +34,10 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - name: Build Astro site
+        run: npm run build:site
+      - name: Build SolidJS dashboard
+        run: npm run build:dash
       - name: Deploy the current main commit
         shell: bash
         env:
