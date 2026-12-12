@@ -465,6 +465,79 @@ test('runs an event from Solid dashboard creation through attendee voting and fi
 	await expect(page.getByRole('heading', { name: 'Live voting results' })).toBeVisible();
 });
 
+test('catches up on organizer talks after the socket drops and resumes live updates', async ({
+	page,
+	organizer,
+	worker,
+}) => {
+	const { dashboard, db, url } = worker;
+	const { id: pollId } = await openPoll(db);
+	await addPollTalks(db, pollId, 'Existing talk');
+	const eventId = await db
+		.prepare('SELECT event_id FROM polls WHERE id = ?')
+		.bind(pollId)
+		.first('event_id');
+	const eventPath = `/events/${eventId}`;
+	const isTalksEndpoint = (address) => address.pathname === `/api${eventPath}/talks`;
+	const submissionUrl = new URL(`/submit-talk/${pollId}`, url);
+	const talks = organizer.getByRole('region', { name: 'Talks assigned to this event' });
+	let connection;
+	let offline = false;
+
+	await organizer.routeWebSocket(isTalksEndpoint, async (client) => {
+		if (offline) {
+			await client.close({ code: 1011 });
+			return;
+		}
+		const server = client.connectToServer();
+		const active = { client, server, refreshFrames: 0 };
+		connection = active;
+		server.onMessage((message) => {
+			if (offline || connection !== active) return;
+			if (message === 'refresh') active.refreshFrames++;
+			client.send(message);
+		});
+	});
+
+	async function submitTalk(title) {
+		await page.goto(submissionUrl.href);
+		await page.getByRole('textbox', { name: 'Talk title' }).fill(title);
+		await page.getByRole('textbox', { name: 'Speaker name' }).fill('Attendee Speaker');
+		await page.getByRole('button', { name: 'Submit talk', exact: true }).click();
+		await expect(page.getByRole('heading', { name: 'Talk Submitted' })).toBeVisible();
+	}
+
+	await skipFonts(page);
+	await stubTurnstile(page);
+	await organizer.goto(new URL(eventPath, dashboard).href);
+	await expect(talks.getByRole('heading', { name: 'Existing talk' })).toBeVisible();
+	await expect.poll(() => connection?.refreshFrames).toBe(1);
+
+	const disconnected = connection;
+	offline = true;
+	await Promise.all([
+		disconnected.client.close({ code: 1011 }),
+		disconnected.server.close({ code: 1011 }),
+	]);
+	const offlineTalk = 'Talk while disconnected';
+	await Promise.all([
+		organizer.waitForResponse(
+			async (response) =>
+				isTalksEndpoint(new URL(response.url())) &&
+				response.ok() &&
+				(await response.json()).some((talk) => talk.title === offlineTalk),
+		),
+		submitTalk(offlineTalk),
+	]);
+	await expect(talks.getByRole('heading', { name: offlineTalk })).toBeVisible();
+
+	offline = false;
+	await expect.poll(() => (connection === disconnected ? 0 : connection.refreshFrames)).toBe(1);
+	await submitTalk('Talk after reconnect');
+	await expect.poll(() => connection.refreshFrames).toBeGreaterThan(1);
+	await expect(talks.getByRole('heading', { name: 'Talk after reconnect' })).toBeVisible();
+});
+
 test('shows the nearest public event with local time, directions, and Meetup RSVP', async ({
 	page,
 	worker,
@@ -764,6 +837,51 @@ test('serves the authenticated Solid event directory and deep links on the dashb
 	await expect(page.getByRole('alert')).toHaveText('Dashboard unavailable. Try again.');
 	await page.getByRole('link', { name: 'Back to events' }).click();
 	await expect(page.getByRole('heading', { name: 'Events', exact: true })).toBeVisible();
+});
+
+test('keeps the selected event view when an earlier request is delayed', async ({
+	page,
+	worker,
+}) => {
+	const { dashboard, db, token } = worker;
+	await addUpcomingEvent(db, 'Upcoming Barcamp', '2099-03-01T17:00:00Z');
+	await addUpcomingEvent(db, 'Past Barcamp', '2020-03-01T17:00:00Z');
+	const upcomingUrl = new URL('/events', dashboard).href;
+	const pastUrl = new URL('/events?events=past', dashboard).href;
+	const upcomingApi = new URL('/api/events?events=upcoming', dashboard).href;
+	const selectedView = page
+		.getByRole('navigation', { name: 'Event views' })
+		.locator('[aria-current="page"]');
+	const upcomingEvent = page.getByRole('link', { name: 'Upcoming Barcamp', exact: true });
+	const pastEvent = page.getByRole('link', { name: 'Past Barcamp', exact: true });
+
+	await page.context().setExtraHTTPHeaders({ 'Cf-Access-Jwt-Assertion': token });
+	await skipFonts(page);
+	const delayed = Promise.withResolvers();
+	await page.route(upcomingApi, (route) => delayed.resolve(route), { times: 1 });
+	await page.goto(upcomingUrl);
+	const upcomingRequest = await delayed.promise;
+	const response = await page.request.get(upcomingApi, {
+		headers: { 'Cf-Access-Jwt-Assertion': token },
+	});
+	expect(response.ok()).toBe(true);
+
+	const abandoned = page.waitForEvent('requestfailed', (request) => request.url() === upcomingApi);
+	await expect(selectedView).toHaveText('Upcoming');
+	await page.getByRole('link', { name: 'Past', exact: true }).click();
+	await expect(pastEvent).toBeVisible();
+	await upcomingRequest.fulfill({ response });
+	await abandoned;
+	await expect(page).toHaveURL(pastUrl);
+	await expect(selectedView).toHaveText('Past');
+	await expect(pastEvent).toBeVisible();
+	await expect(upcomingEvent).toHaveCount(0);
+
+	await page.goBack();
+	await expect(page).toHaveURL(upcomingUrl);
+	await expect(selectedView).toHaveText('Upcoming');
+	await expect(upcomingEvent).toBeVisible();
+	await expect(pastEvent).toHaveCount(0);
 });
 
 test('creates, edits, controls and removes an event from Solid', async ({ page, worker }) => {
