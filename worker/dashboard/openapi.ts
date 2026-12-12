@@ -335,7 +335,9 @@ export const dashboardOpenApi = {
 		},
 		schemas: {
 			ApiError: object({ error: string }),
-			DashboardSession: object({ firstName: string, websiteOrigin: string }, ['websiteOrigin']),
+			DashboardSession: object({ firstName: string, username: string, websiteOrigin: string }, [
+				'websiteOrigin',
+			]),
 			EventSummary: object(eventSummary),
 			DashboardEvent: object({
 				...eventSummary,

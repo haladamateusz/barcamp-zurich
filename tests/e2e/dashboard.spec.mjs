@@ -3,7 +3,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { http, HttpResponse } from 'msw';
 import { withVotingWorker } from './worker.mjs';
 
-test('validates Access assertions on Solid and only returns the verified maintainer’s first name', async ({
+test('validates Access assertions and returns the maintainer’s first name or username', async ({
 	page,
 	request,
 }, testInfo) => {
@@ -14,8 +14,8 @@ test('validates Access assertions on Solid and only returns the verified maintai
 	const displayName = 'Dashboard Maintainer';
 	const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
 	const key = { ...(await exportJWK(publicKey)), kid: 'dashboard-test-key' };
-	const signedToken = (aud, expires) =>
-		new SignJWT({ email })
+	const signedToken = (aud, expires, tokenEmail = email) =>
+		new SignJWT({ email: tokenEmail })
 			.setProtectedHeader({ alg: 'RS256', kid: key.kid })
 			.setIssuer(issuer)
 			.setSubject('test-maintainer-id')
@@ -58,6 +58,15 @@ test('validates Access assertions on Solid and only returns the verified maintai
 			expect(deniedRedirect.status()).toBe(403);
 			expect(profileRequests).toBe(0);
 
+			const configuredToken = await signedToken(audience, '5m', 'Configured@example.test');
+			const configuredSession = await session(configuredToken);
+			expect(configuredSession.status()).toBe(200);
+			expect(await configuredSession.json()).toEqual({
+				firstName: 'Configured',
+				websiteOrigin: 'https://barcamp.zuerich',
+			});
+			expect(profileRequests).toBe(0);
+
 			const response = await session(valid);
 			expect(response.status()).toBe(200);
 			expect(response.headers()['cache-control']).toBe('private, no-store');
@@ -76,7 +85,10 @@ test('validates Access assertions on Solid and only returns the verified maintai
 				identity = profileResponse;
 				const fallback = await session(valid);
 				expect(fallback.status()).toBe(200);
-				expect(await fallback.json()).toEqual({ websiteOrigin: 'https://barcamp.zuerich' });
+				expect(await fallback.json()).toEqual({
+					username: 'maintainer',
+					websiteOrigin: 'https://barcamp.zuerich',
+				});
 			}
 
 			const headers = { 'Cf-Access-Jwt-Assertion': valid };
@@ -155,6 +167,9 @@ test('validates Access assertions on Solid and only returns the verified maintai
 				DASHBOARD_HOST: 'localhost',
 				DASHBOARD_ACCESS_TEAM_DOMAIN: team,
 				DASHBOARD_ACCESS_AUD: audience,
+				DASHBOARD_DISPLAY_NAMES: JSON.stringify({
+					'configured@example.test': ' Configured Maintainer ',
+				}),
 			},
 			handlers: [
 				http.get(`${issuer}/cdn-cgi/access/certs`, () => HttpResponse.json({ keys: [key] })),

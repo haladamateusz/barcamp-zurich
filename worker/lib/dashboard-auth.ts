@@ -43,7 +43,7 @@ export async function authenticateDashboard(
 		DASHBOARD_LOCAL_AUTH === 'true' &&
 		['localhost', '127.0.0.1', '[::1]', 'dash.localhost'].includes(hostname)
 	) {
-		return { email: 'maintainer@example.test', loadDisplayName: async () => 'Local maintainer' };
+		return { email: 'maintainer@example.test', loadDisplayName: async () => undefined };
 	}
 
 	const token = request.headers.get('Cf-Access-Jwt-Assertion');

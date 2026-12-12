@@ -1,10 +1,25 @@
+@media (min-width: 64rem) {
+	.dashboard-header {
+		grid-template-columns: minmax(0, auto) minmax(max-content, 1fr) auto;
+		column-gap: 0;
+	}
+
+	.dashboard-header .desktop-nav ul {
+		justify-content: center;
+		padding-inline: var(--space-sm);
+	}
+
+	.dashboard-header .desktop-first-name {
+		max-inline-size: 8rem;
+	}
+}
+
 .site-header .dashboard-external-link {
 	gap: var(--space-xs);
-	color: var(--color-brand);
 }
 
 .site-header .dashboard-external-link:is(:hover, :focus-visible) {
-	color: color-mix(in oklch, var(--color-brand) 70%, var(--color-text));
+	color: var(--color-brand);
 }
 
 @media (min-width: 52rem) {

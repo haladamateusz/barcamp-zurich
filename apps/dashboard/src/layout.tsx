@@ -7,7 +7,7 @@ import { createDashboardQuery } from './api';
 function DashboardNavbar() {
 	const location = useLocation();
 	const session = createDashboardQuery<DashboardSession>('/api/session');
-	const firstName = () => session.data?.firstName;
+	const accountName = () => session.data?.firstName ?? session.data?.username;
 	const websiteOrigin = () => session.data?.websiteOrigin;
 
 	let menu!: HTMLDetailsElement;
@@ -86,7 +86,7 @@ function DashboardNavbar() {
 
 	return (
 		<>
-			<header class="site-header">
+			<header class="site-header dashboard-header">
 				<a class="brand" href="/" aria-label="barcamp Zürich dashboard home">
 					<svg
 						class="brand-logo"
@@ -112,7 +112,7 @@ function DashboardNavbar() {
 				<nav class="desktop-nav" aria-label="Dashboard navigation">
 					<MenuItems />
 				</nav>
-				<Show when={firstName()}>
+				<Show when={accountName()}>
 					{(name) => (
 						<p class="desktop-first-name" title={name()}>
 							{name()}
@@ -143,7 +143,7 @@ function DashboardNavbar() {
 					</summary>
 					<nav class="mobile-panel" aria-label="Dashboard navigation">
 						<MenuItems />
-						<Show when={firstName()}>
+						<Show when={accountName()}>
 							{(name) => (
 								<>
 									<hr class="mobile-separator" />

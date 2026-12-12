@@ -1063,6 +1063,21 @@ test('shares dashboard navigation and breadcrumbs across desktop and mobile', as
 	const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
 	const heading = page.getByRole('heading', { level: 1 });
 	await expect(heading).toHaveText('Events');
+	await expect(page.locator('.desktop-first-name')).toHaveText('Event');
+	const desktopNavItems = page.locator(
+		'.dashboard-header .brand-logo, .desktop-nav a, .desktop-first-name',
+	);
+	await expect(desktopNavItems).toHaveCount(6);
+	for (const width of [1024, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		const gaps = await desktopNavItems.evaluateAll((items) => {
+			const boxes = items.map((item) => item.getBoundingClientRect());
+			return boxes.slice(1).map((box, index) => box.left - boxes[index].right);
+		});
+		expect(gaps[0]).toBeGreaterThan(0);
+		expect(gaps[0]).toBeCloseTo(gaps.at(-1), 1);
+		for (const gap of gaps.slice(1, -1)) expect(gap).toBeCloseTo(24, 1);
+	}
 	const eventsHeading = await heading.boundingBox();
 	await expect(nav.getByRole('link', { name: 'Events', exact: true })).toHaveAttribute(
 		'aria-current',
@@ -1093,6 +1108,7 @@ test('shares dashboard navigation and breadcrumbs across desktop and mobile', as
 	await menu.click();
 	await expect(menu).toHaveAttribute('aria-expanded', 'true');
 	await expect(nav.getByRole('link', { name: 'Venues' })).toBeVisible();
+	await expect(nav.getByText('Event', { exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(menu).toBeFocused();
 	await expect(menu).toHaveAttribute('aria-expanded', 'false');

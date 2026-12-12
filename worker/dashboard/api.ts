@@ -240,9 +240,24 @@ function apiPath(request: Request) {
 }
 
 type DashboardApi = {
-	Bindings: Env;
+	Bindings: Env & { DASHBOARD_DISPLAY_NAMES?: string };
 	Variables: { identity: DashboardIdentity; websiteOrigin: string };
 };
+
+function configuredDisplayName(namesJson: string | undefined, email: string) {
+	if (!namesJson) return;
+
+	try {
+		const names: unknown = JSON.parse(namesJson);
+		const key = email.trim().toLowerCase();
+		if (!names || typeof names !== 'object' || !Object.hasOwn(names, key)) return;
+
+		const name = (names as Record<string, unknown>)[key];
+		return typeof name === 'string' ? name.trim() || undefined : undefined;
+	} catch {
+		// An invalid setting leaves the Access profile and username fallbacks available.
+	}
+}
 
 export const dashboardApi = new Hono<DashboardApi>({ getPath: apiPath });
 
@@ -287,8 +302,16 @@ routes
 
 routes
 	.get('/session', async (c) => {
-		const firstName = (await c.var.identity.loadDisplayName())?.split(/\s+/, 1)[0];
-		return c.json({ firstName, websiteOrigin: c.var.websiteOrigin } satisfies DashboardSession);
+		const { email, loadDisplayName } = c.var.identity;
+		const displayName =
+			configuredDisplayName(c.env.DASHBOARD_DISPLAY_NAMES, email) ?? (await loadDisplayName());
+		const firstName = displayName?.split(/\s+/, 1)[0];
+		const username = firstName ? undefined : email.trim().split('@', 1)[0];
+		return c.json({
+			firstName,
+			username,
+			websiteOrigin: c.var.websiteOrigin,
+		} satisfies DashboardSession);
 	})
 	.all('/session', readOnly)
 	.get('/venues', async (c) => c.json(await loadVenues()))
