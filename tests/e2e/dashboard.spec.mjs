@@ -57,13 +57,14 @@ test('validates Access assertions and masks the maintainer’s email', async ({
 			expect(response.status()).toBe(200);
 			expect(response.headers()['cache-control']).toBe('private, no-store');
 			expect(await response.json()).toEqual({
-				maskedEmail: 'm...r@e...e.test',
+				maskedEmail: 'ma...r@e...e.test',
 				websiteOrigin: 'https://barcamp.zuerich',
 			});
 
 			for (const [address, maskedEmail] of [
 				['a@b.ch', 'a...a@b...b.ch'],
-				['maintainer@sub.example.com', 'm...r@s...e.com'],
+				['abc@example.com', 'a...c@e...e.com'],
+				['maintainer@sub.example.com', 'ma...r@s...e.com'],
 				['missing-domain', undefined],
 			]) {
 				const token = await signedToken(audience, '5m', address);

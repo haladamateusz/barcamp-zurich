@@ -2,6 +2,7 @@
 	.dashboard-header {
 		grid-template-columns: minmax(0, auto) minmax(max-content, 1fr) auto;
 		column-gap: 0;
+		width: min(calc((100% - var(--space-xl) * 2) * 0.66 + var(--space-sm)), 52.8rem);
 	}
 
 	.dashboard-header .desktop-nav ul {

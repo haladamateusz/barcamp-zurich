@@ -1101,7 +1101,7 @@ test('shares dashboard navigation and breadcrumbs across desktop and mobile', as
 	const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
 	const heading = page.getByRole('heading', { level: 1 });
 	await expect(heading).toHaveText('Events');
-	await expect(page.locator('.desktop-account-label')).toHaveText('o...r@e...e.test');
+	await expect(page.locator('.desktop-account-label')).toHaveText('or...r@e...e.test');
 	const desktopNavItems = page.locator(
 		'.dashboard-header .brand-logo, .desktop-nav a, .desktop-account-label',
 	);
@@ -1121,7 +1121,7 @@ test('shares dashboard navigation and breadcrumbs across desktop and mobile', as
 		'aria-current',
 		'page',
 	);
-	await expect(page.getByTitle('o...r@e...e.test', { exact: true })).toBeVisible();
+	await expect(page.getByTitle('or...r@e...e.test', { exact: true })).toBeVisible();
 	await nav.getByRole('link', { name: 'Speakers' }).click();
 	await expect(heading).toHaveText('Speakers');
 	const speakersHeading = await heading.boundingBox();
@@ -1146,7 +1146,7 @@ test('shares dashboard navigation and breadcrumbs across desktop and mobile', as
 	await menu.click();
 	await expect(menu).toHaveAttribute('aria-expanded', 'true');
 	await expect(nav.getByRole('link', { name: 'Venues' })).toBeVisible();
-	await expect(nav.getByText('o...r@e...e.test', { exact: true })).toBeVisible();
+	await expect(nav.getByText('or...r@e...e.test', { exact: true })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(menu).toBeFocused();
 	await expect(menu).toHaveAttribute('aria-expanded', 'false');

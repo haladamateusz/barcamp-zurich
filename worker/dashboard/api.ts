@@ -251,8 +251,9 @@ function maskSignInEmail(email: string) {
 	if (at < 1 || dot <= at + 1 || dot === address.length - 1) return;
 
 	const local = [...address.slice(0, at)];
+	const prefix = local.slice(0, local.length > 3 ? 2 : 1).join('');
 	const domain = [...address.slice(at + 1, dot)];
-	return `${local[0]}...${local.at(-1)}@${domain[0]}...${domain.at(-1)}${address.slice(dot)}`;
+	return `${prefix}...${local.at(-1)}@${domain[0]}...${domain.at(-1)}${address.slice(dot)}`;
 }
 
 export const dashboardApi = new Hono<DashboardApi>({ getPath: apiPath });

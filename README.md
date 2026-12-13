@@ -83,7 +83,7 @@ Separate Access applications remain an option if the environments later need
 different authentication settings or audiences.
 
 The dashboard navbar shows a masked version of the email from the verified Access session,
-such as `m...r@e...e.test`.
+such as `ma...r@e...e.test`.
 
 ### Deployed development environment
 
