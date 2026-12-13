@@ -31,21 +31,30 @@ interface Props {
 		position: relative;
 		isolation: isolate;
 		display: grid;
-		place-items: center;
-		min-height: max(41rem, calc(100svh - var(--space-lg)));
+		grid-template-rows: minmax(0, 1fr);
+		justify-items: center;
+		align-items: stretch;
+		/* Keep the following section heading inside the first screen. */
+		min-height: calc(100svh - 13.25rem);
 		padding-block: calc(var(--space-7xl) + var(--space-2xl)) var(--space-6xl);
-		overflow: hidden;
+		overflow: visible;
 		background: var(--color-page);
 		color: var(--color-text);
 		text-align: left;
 	}
+	.hero :global(.hero-background) {
+		bottom: auto;
+		height: 100svh;
+	}
 	.hero-layout {
 		display: grid;
 		grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
-		align-items: center;
+		align-items: stretch;
+		height: 100%;
 		gap: clamp(var(--space-xl), 3vw, var(--space-2xl));
 	}
 	.hero-content {
+		align-self: center;
 		min-width: 0;
 	}
 	h1 {
@@ -70,7 +79,12 @@ interface Props {
 	@media (max-width: 63.999rem) {
 		.hero-layout {
 			grid-template-columns: 1fr;
+			align-items: start;
+			height: auto;
 			gap: var(--space-2xl);
+		}
+		.hero-content {
+			align-self: auto;
 		}
 	}
 	@media (max-width: 40rem) {

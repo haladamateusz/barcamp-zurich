@@ -329,7 +329,7 @@ export function initHeroBackground(background: HTMLElement) {
 		allIcons.forEach((icon, index) => {
 			icon.hidden = index >= iconCount;
 		});
-		const bounds = hero!.getBoundingClientRect();
+		const bounds = background.getBoundingClientRect();
 		const local = (rect: DOMRect, extra: Partial<Rect> = {}): Rect => {
 			return {
 				left: rect.left - bounds.left,
@@ -364,6 +364,13 @@ export function initHeroBackground(background: HTMLElement) {
 					),
 				);
 			}
+		}
+		// The field covers the first screen, which can extend past the hero into the next heading.
+		for (const element of document.querySelectorAll<HTMLElement>('#how-heading, .section-intro')) {
+			const rect = element.getBoundingClientRect();
+			if (rect.width === 0 || rect.height === 0) continue;
+			if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue;
+			obstacles.push(local(rect, { gap: 18 }));
 		}
 		icons.forEach((icon) => {
 			icon.style.removeProperty('width');
@@ -492,7 +499,7 @@ export function initHeroBackground(background: HTMLElement) {
 	});
 	const resizeObserver = new ResizeObserver(scheduleLayout);
 	observer.observe(hero);
-	[hero, ...content].forEach((element) => resizeObserver.observe(element));
+	[hero, background, ...content].forEach((element) => resizeObserver.observe(element));
 	layout();
 	void document.fonts.ready.then(scheduleLayout);
 	document.addEventListener('visibilitychange', sync);
