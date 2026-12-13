@@ -3,6 +3,7 @@ import type { AttendanceLink } from '../lib/site-links';
 import type { UpcomingEvent } from '../lib/upcoming-event';
 import { ExternalLink } from '@barcamp-zurich/ui/external-link';
 import { ActionButton } from '@barcamp-zurich/ui/action-button';
+import { isVenueLogoUrl, venueLogoUrls } from '../../../../shared/venue-logos';
 
 interface Props {
 	event: UpcomingEvent | null;
@@ -27,10 +28,12 @@ const formattedTime = date
 			timeZone: 'Europe/Zurich',
 		}).format(date)
 	: '';
-const location = event ? [event.venue, event.address].filter(Boolean).join(', ') : '';
+const street = event?.street ?? '';
+const mapsQuery = [event?.venue, event?.address].filter(Boolean).join(', ');
 const mapsUrl =
 	event?.google_maps_url ??
-	`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
+	`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`;
+const logos = isVenueLogoUrl(event?.logo_url) ? venueLogoUrls(event.logo_url) : null;
 ---
 
 <section class="next-event" id="next-event" aria-labelledby="next-event-heading">
@@ -53,8 +56,28 @@ const mapsUrl =
 				<div class="event-location">
 					<dt>Where</dt>
 					<dd>
+						{
+							logos && (
+								<div class="event-venue-logo">
+									<img
+										class="logo-light"
+										src={logos.light}
+										alt={event.venue}
+										width="2076"
+										height="425"
+									/>
+									<img
+										class="logo-dark"
+										src={logos.dark}
+										alt={event.venue}
+										width="2076"
+										height="425"
+									/>
+								</div>
+							)
+						}
 						<ExternalLink class="event-map-link" href={mapsUrl}>
-							{location}
+							{street}
 						</ExternalLink>
 					</dd>
 				</div>
@@ -85,6 +108,30 @@ const mapsUrl =
 		border-radius: var(--content-radius);
 		background: var(--content-tint);
 		color: var(--color-text);
+	}
+	.event-copy {
+		display: grid;
+	}
+	.event-venue-logo {
+		max-width: 100%;
+	}
+	.event-venue-logo img {
+		display: block;
+		width: auto;
+		max-width: 100%;
+		height: auto;
+		max-height: 1.75rem;
+	}
+	.event-venue-logo .logo-dark {
+		display: none;
+	}
+	@media (prefers-color-scheme: dark) {
+		.event-venue-logo .logo-light {
+			display: none;
+		}
+		.event-venue-logo .logo-dark {
+			display: block;
+		}
 	}
 	.event-copy .content-heading {
 		margin: 0;
@@ -128,12 +175,22 @@ const mapsUrl =
 	dl > .event-location {
 		align-items: center;
 	}
-	dl :global(.event-map-link) {
-		display: inline-block;
+	dl > .event-location dd {
+		display: grid;
+		justify-items: start;
+		align-content: center;
+		gap: var(--space-xs);
 		min-block-size: 44px;
+	}
+	dl :global(.event-map-link) {
 		border-radius: var(--space-xs);
+		color: inherit;
 		font-weight: 500;
-		line-height: 1.75;
+		line-height: 1.65;
+		text-wrap: balance;
+	}
+	dl :global(.event-map-link:is(:hover, :focus-visible)) {
+		color: var(--color-brand);
 	}
 	.event-rsvp {
 		width: 100%;
