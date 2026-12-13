@@ -133,6 +133,12 @@ textarea {
 	padding-block-end: max(var(--space-3xl), env(safe-area-inset-bottom, 0px));
 }
 
+.content-container--voting > #main {
+	display: flex;
+	flex-direction: column;
+	min-block-size: 0;
+}
+
 .page-heading {
 	margin: 0;
 	font-size: clamp(1.75rem, 5.5vw, 3rem);
