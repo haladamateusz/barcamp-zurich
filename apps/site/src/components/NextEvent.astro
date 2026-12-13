@@ -1,7 +1,6 @@
 ---
 import type { AttendanceLink } from '../lib/site-links';
 import type { UpcomingEvent } from '../lib/upcoming-event';
-import { ExternalLink } from '@barcamp-zurich/ui/external-link';
 import { ActionButton } from '@barcamp-zurich/ui/action-button';
 import { isVenueLogoUrl, venueLogoUrls } from '../../../../shared/venue-logos';
 
@@ -28,16 +27,12 @@ const formattedTime = date
 			timeZone: 'Europe/Zurich',
 		}).format(date)
 	: '';
-const street = event?.street ?? '';
-const mapsQuery = [event?.venue, event?.address].filter(Boolean).join(', ');
-const mapsUrl =
-	event?.google_maps_url ??
-	`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`;
 const logos = isVenueLogoUrl(event?.logo_url) ? venueLogoUrls(event.logo_url) : null;
 ---
 
 <section class="next-event" id="next-event" aria-labelledby="next-event-heading">
 	<div class="event-copy">
+		<p class="event-kicker">Upcoming next</p>
 		<h2 class="content-heading" id="next-event-heading">
 			{event?.title ?? 'Next event'}
 		</h2>
@@ -76,9 +71,7 @@ const logos = isVenueLogoUrl(event?.logo_url) ? venueLogoUrls(event.logo_url) : 
 								</div>
 							)
 						}
-						<ExternalLink class="event-map-link" href={mapsUrl}>
-							{street}
-						</ExternalLink>
+						{!logos && event.venue}
 					</dd>
 				</div>
 			</dl>
@@ -101,9 +94,11 @@ const logos = isVenueLogoUrl(event?.logo_url) ? venueLogoUrls(event.logo_url) : 
 		--content-radius: 1.5rem;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		align-items: center;
+		grid-template-rows: auto minmax(0, 1fr) auto;
+		align-content: stretch;
 		gap: var(--space-lg);
-		padding: clamp(var(--space-lg), 4vw, var(--space-2xl));
+		padding-block: clamp(var(--space-lg), 4vw, var(--space-2xl));
+		padding-inline: clamp(var(--space-md), 2.5vw, var(--space-lg));
 		border: 1px solid var(--content-border);
 		border-radius: var(--content-radius);
 		background: var(--content-tint);
@@ -111,16 +106,26 @@ const logos = isVenueLogoUrl(event?.logo_url) ? venueLogoUrls(event.logo_url) : 
 	}
 	.event-copy {
 		display: grid;
+		gap: var(--space-sm);
+	}
+	.event-kicker {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.8125rem;
+		font-weight: 500;
+		letter-spacing: 0.01em;
+		line-height: 1.3;
 	}
 	.event-venue-logo {
+		display: flex;
+		flex: none;
 		max-width: 100%;
 	}
 	.event-venue-logo img {
 		display: block;
 		width: auto;
 		max-width: 100%;
-		height: auto;
-		max-height: 1.75rem;
+		height: 1.5rem;
 	}
 	.event-venue-logo .logo-dark {
 		display: none;
@@ -142,8 +147,12 @@ const logos = isVenueLogoUrl(event?.logo_url) ? venueLogoUrls(event.logo_url) : 
 		text-wrap: balance;
 	}
 	.event-details {
-		padding-block-start: var(--space-lg);
-		border-top: 1px solid var(--content-border);
+		display: flex;
+		align-items: center;
+		min-height: 0;
+	}
+	.event-details > * {
+		width: 100%;
 	}
 	.event-message {
 		margin: 0;
@@ -172,25 +181,15 @@ const logos = isVenueLogoUrl(event?.logo_url) ? venueLogoUrls(event.logo_url) : 
 		margin: 0;
 		overflow-wrap: anywhere;
 	}
-	dl > .event-location {
-		align-items: center;
+	dl > .event-location dt {
+		/* Line-height leading sits the letters below the logo's top edge. */
+		position: relative;
+		inset-block-start: -0.18em;
 	}
 	dl > .event-location dd {
-		display: grid;
-		justify-items: start;
-		align-content: center;
-		gap: var(--space-xs);
-		min-block-size: 44px;
-	}
-	dl :global(.event-map-link) {
-		border-radius: var(--space-xs);
-		color: inherit;
-		font-weight: 500;
-		line-height: 1.65;
-		text-wrap: balance;
-	}
-	dl :global(.event-map-link:is(:hover, :focus-visible)) {
-		color: var(--color-brand);
+		display: flex;
+		align-items: flex-start;
+		min-width: 0;
 	}
 	.event-rsvp {
 		width: 100%;
