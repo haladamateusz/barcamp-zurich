@@ -96,14 +96,14 @@ const timelineTime = new Intl.DateTimeFormat('en-GB', {
 
 function TimelineItem(props: { event: EventSummary; index: number }) {
 	const start = () => new Date(props.event.starts_at * 1000);
-	const titleId = `event-${props.event.id}`;
+	const titleId = () => `event-${props.event.id}`;
 	return (
 		<li style={{ '--timeline-index': props.index }}>
 			<time class="event-date" datetime={start().toISOString()}>
 				<span>{timelineDate.format(start())}</span> {timelineYear.format(start())}
 			</time>
-			<a class="event-details" href={`/events/${props.event.id}`} aria-labelledby={titleId}>
-				<h3 id={titleId}>{props.event.title}</h3>
+			<a class="event-details" href={`/events/${props.event.id}`} aria-labelledby={titleId()}>
+				<h3 id={titleId()}>{props.event.title}</h3>
 				<p class="event-location">
 					<EventIcon name="pin" />
 					<span>
@@ -159,19 +159,22 @@ export function Events() {
 						</div>
 					</Match>
 					<Match when={data.data}>
-						{(result) =>
-							result().events.length ? (
+						{(result) => (
+							<Show
+								when={result().events.length}
+								fallback={
+									<div class="events-empty">
+										<p>{past() ? 'No past events' : 'No upcoming events'}</p>
+									</div>
+								}
+							>
 								<ol class="event-timeline" role="list">
 									<For each={result().events}>
 										{(event, index) => <TimelineItem event={event} index={index()} />}
 									</For>
 								</ol>
-							) : (
-								<div class="events-empty">
-									<p>{past() ? 'No past events' : 'No upcoming events'}</p>
-								</div>
-							)
-						}
+							</Show>
+						)}
 					</Match>
 				</Switch>
 			</section>

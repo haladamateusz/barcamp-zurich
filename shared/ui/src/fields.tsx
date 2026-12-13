@@ -18,6 +18,7 @@ export function TextInput(props: {
 }) {
 	const generatedId = `text-field-${createUniqueId()}`;
 	const id = () => props.id ?? generatedId;
+	const labelId = () => `${id()}-label`;
 	return (
 		<TextField
 			id={`${id()}-field`}
@@ -26,13 +27,13 @@ export function TextInput(props: {
 			defaultValue={props.defaultValue}
 			required={props.required}
 		>
-			<TextField.Label for={id()}>
+			<label id={labelId()} for={id()}>
 				{props.label}
 				<Show when={props.optional}>
 					{' '}
 					<small class="ui-field-optional">(optional)</small>
 				</Show>
-			</TextField.Label>
+			</label>
 			<TextField.Input
 				id={id()}
 				type={props.type ?? 'text'}
@@ -40,6 +41,7 @@ export function TextInput(props: {
 				autocomplete={props.autocomplete}
 				placeholder={props.placeholder}
 				class="ui-field-control"
+				aria-labelledby={labelId()}
 			/>
 			<Show when={props.errorId}>
 				{(errorId) => <p class="ui-field-error" id={errorId()} hidden />}

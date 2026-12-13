@@ -12,6 +12,7 @@ export function DateField(props: {
 	onSelect?: () => void;
 	triggerRef?: (button: HTMLButtonElement) => void;
 }) {
+	const labelId = `date-label-${createUniqueId()}`;
 	const valueId = `date-value-${createUniqueId()}`;
 	return (
 		<DatePicker
@@ -24,11 +25,12 @@ export function DateField(props: {
 			validationState={props.invalid ? 'invalid' : undefined}
 			locale="en-GB"
 		>
-			<DatePicker.Label>{props.label}</DatePicker.Label>
+			<span id={labelId}>{props.label}</span>
 			<DatePicker.Trigger
 				as={ActionButton}
 				unstyled
 				class="ui-field-control ui-field-trigger"
+				aria-labelledby={labelId}
 				aria-describedby={valueId}
 				aria-invalid={props.invalid ? 'true' : undefined}
 				ref={props.triggerRef}

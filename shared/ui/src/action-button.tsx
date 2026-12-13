@@ -1,5 +1,5 @@
 import { Button } from '@kobalte/core/button';
-import { omit } from 'solid-js';
+import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import './action-button.css';
 
@@ -35,9 +35,19 @@ export function ActionButton(props: Appearance & (ButtonProps | LinkProps)) {
 			.filter(Boolean)
 			.join(' ');
 
-	if (others.href !== undefined) {
-		return <a {...others} class={props.unstyled ? props.class : classes()} />;
-	}
-	if (props.unstyled) return <button type="button" {...others} class={props.class} />;
-	return <Button {...others} class={classes()} />;
+	return (
+		<Show
+			when={props.href !== undefined}
+			fallback={
+				<Show
+					when={props.unstyled}
+					fallback={<Button {...(others as ButtonProps)} class={classes()} />}
+				>
+					<button type="button" {...(others as ButtonProps)} class={props.class} />
+				</Show>
+			}
+		>
+			<a {...(others as LinkProps)} class={props.unstyled ? props.class : classes()} />
+		</Show>
+	);
 }

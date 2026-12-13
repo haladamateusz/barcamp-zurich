@@ -29,8 +29,8 @@ function EventForm(props: { event?: DashboardEvent }) {
 	const [loadingDots, setLoadingDots] = createSignal(0);
 	const [pending, setPending] = createSignal(false);
 	const [error, setError] = createSignal('');
-	const [venue, setVenue] = createSignal(props.event?.venue_id ?? '');
-	const [visibility, setVisibility] = createSignal(props.event?.public === 1 ? '1' : '0');
+	const [venue, setVenue] = createSignal(() => props.event?.venue_id ?? '');
+	const [visibility, setVisibility] = createSignal(() => (props.event?.public === 1 ? '1' : '0'));
 	const [missingVenue, setMissingVenue] = createSignal(false);
 	const [missingDate, setMissingDate] = createSignal(false);
 	const requestId = crypto.randomUUID();

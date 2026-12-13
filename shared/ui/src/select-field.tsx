@@ -1,6 +1,6 @@
 import { ActionButton } from './action-button';
 import { Select } from '@kobalte/core/select';
-import { createMemo } from 'solid-js';
+import { createMemo, createUniqueId } from 'solid-js';
 import './fields.css';
 
 export interface SelectOption {
@@ -20,6 +20,7 @@ export function SelectField(props: {
 	busy?: boolean;
 	triggerRef?: (button: HTMLButtonElement) => void;
 }) {
+	const labelId = `select-label-${createUniqueId()}`;
 	const selectedOption = createMemo(() => props.options.find(({ value }) => value === props.value));
 	return (
 		<Select<SelectOption>
@@ -44,7 +45,7 @@ export function SelectField(props: {
 				</Select.Item>
 			)}
 		>
-			<Select.Label>{props.label}</Select.Label>
+			<span id={labelId}>{props.label}</span>
 			<input
 				type="hidden"
 				name={props.name}
@@ -55,6 +56,7 @@ export function SelectField(props: {
 				as={ActionButton}
 				unstyled
 				class="ui-field-control ui-field-trigger"
+				aria-labelledby={labelId}
 				aria-busy={props.busy ? 'true' : undefined}
 				aria-invalid={props.invalid ? 'true' : undefined}
 				ref={props.triggerRef}
