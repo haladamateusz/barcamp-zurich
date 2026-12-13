@@ -50,26 +50,24 @@ const logos = isVenueLogoUrl(event?.logo_url) ? venueLogoUrls(event.logo_url) : 
 				<div class="event-location">
 					<dt>Where</dt>
 					<dd>
-						{
-							logos && (
-								<div class="event-venue-logo">
-									<img
-										class="logo-light"
-										src={logos.light}
-										alt={event.venue}
-										width="2076"
-										height="425"
-									/>
-									<img
-										class="logo-dark"
-										src={logos.dark}
-										alt={event.venue}
-										width="2076"
-										height="425"
-									/>
-								</div>
-							)
-						}
+						{logos && (
+							<div class="event-venue-logo">
+								<img
+									class="logo-light"
+									src={logos.light}
+									alt={event.venue}
+									width="2076"
+									height="425"
+								/>
+								<img
+									class="logo-dark"
+									src={logos.dark}
+									alt={event.venue}
+									width="2076"
+									height="425"
+								/>
+							</div>
+						)}
 						{!logos && event.venue}
 					</dd>
 				</div>
