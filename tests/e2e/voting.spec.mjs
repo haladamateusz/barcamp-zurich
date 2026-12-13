@@ -432,6 +432,14 @@ test('saves both publication choices independently in D1', async ({ page, worker
 	const titlePermission = page.getByRole('checkbox', { name: /feature my talk title and name/ });
 	const photoPermission = page.getByRole('checkbox', { name: /post a photo of me/ });
 
+	await page.goto(submission);
+	const website = page.getByRole('textbox', { name: /Social or website link/ });
+	await website.fill('http://example.com');
+	expect((await submitTalk(page, 'Invalid link test')).status()).toBe(400);
+	await expect(page.getByRole('alert')).toHaveText('Check the highlighted fields and try again.');
+	await expect(website).toHaveAccessibleDescription('Enter an HTTPS link of up to 500 characters.');
+	await expect(website).toBeFocused();
+
 	for (const [allowTitle, allowPhoto] of [
 		[true, true],
 		[true, false],
@@ -619,6 +627,8 @@ test('fits the poll and rankings to the screen and keeps the last talk reachable
 	const choices = page.getByRole('region', { name: 'Talks on this poll' });
 	const voteButton = page.getByRole('button', { name: 'Vote', exact: true });
 	await expect(choices).toHaveAttribute('data-virtual');
+	await expect(choices).toHaveAttribute('tabindex', '0');
+	await expect(choices).toHaveCSS('scrollbar-gutter', 'stable');
 	await expect(choices).toHaveCSS('scroll-snap-type', 'none');
 	await expect(
 		choices.getByRole('checkbox', { name: 'Talk 06 Test Speaker', exact: true }),
@@ -650,6 +660,8 @@ test('fits the poll and rankings to the screen and keeps the last talk reachable
 	await page.goto(new URL(`/vote/${id}/results`, url).href);
 	const rankings = page.getByRole('region', { name: 'Talk rankings' });
 	await expect(rankings).toHaveAttribute('data-virtual');
+	await expect(rankings).toHaveAttribute('tabindex', '0');
+	await expect(rankings).toHaveCSS('scrollbar-gutter', 'stable');
 	await expect(rankings).toHaveCSS('scroll-snap-type', 'none');
 	await expect(rankings.getByText('Talk 06', { exact: true })).toBeInViewport();
 	const heading = page.getByRole('heading', { name: 'Live voting results' });

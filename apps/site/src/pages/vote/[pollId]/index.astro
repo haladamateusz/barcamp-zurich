@@ -1,9 +1,11 @@
 ---
+import { SkipLink } from '@barcamp-zurich/ui/skip-link';
 import '../../../../../../shared/styles/global.css';
-import ActionButton from '../../../components/ActionButton.astro';
-import Confirmation from '../../../components/Confirmation.astro';
+import { Checkbox } from '@barcamp-zurich/ui/checkbox';
+import { ActionButton } from '@barcamp-zurich/ui/action-button';
+import { Confirmation } from '@barcamp-zurich/ui/confirmation';
 import Navbar from '../../../components/Navbar.astro';
-import Notice from '../../../components/Notice.astro';
+import { Notice } from '@barcamp-zurich/ui/notice';
 import TalkList from '../../../components/TalkList.astro';
 import { loadTalks } from '../../../../../../worker/lib/event-talks';
 import {
@@ -132,9 +134,7 @@ const resultsHref = response.status !== 503 && poll ? `${action}/results` : unde
 		<title>{outcome ? outcomeHeading : 'Vote'} · Barcamp Zürich</title>
 	</head>
 	<body>
-		<a class="skip-link" href="#main">
-			Skip to content
-		</a>
+		<SkipLink />
 		<Navbar />
 		<main
 			id="main"
@@ -173,8 +173,10 @@ const resultsHref = response.status !== 503 && poll ? `${action}/results` : unde
 					actionHref={resultsHref}
 					actionLabel="View voting results"
 				>
-					Your vote for {poll.title} on <time datetime={eventDay}>{formatPollDate(eventDay)}</time>{' '}
-					has been recorded.
+					<p>
+						Your vote for {poll.title} on{' '}
+						<time datetime={eventDay}>{formatPollDate(eventDay)}</time> has been recorded.
+					</p>
 				</Confirmation>
 			) : status ? (
 				<Notice tone={(response.status ?? 200) >= 400 ? 'error' : 'info'}>{status}</Notice>
@@ -194,9 +196,7 @@ const resultsHref = response.status !== 503 && poll ? `${action}/results` : unde
 							{talks.map((talk) => (
 								<li>
 									<label class="choice">
-										<span class="choice-control">
-											<input type="checkbox" name="talk" value={talk.id} />
-										</span>
+										<Checkbox id={`vote-talk-${talk.id}`} name="talk" value={talk.id} />
 										<span>
 											<strong>{talk.title}</strong>
 											<span class="speaker">{talk.speaker_name}</span>
@@ -206,9 +206,9 @@ const resultsHref = response.status !== 503 && poll ? `${action}/results` : unde
 							))}
 						</TalkList>
 						{error && (
-							<p id="vote-error" role="alert">
+							<Notice id="vote-error" role="alert" tone="error" variant="inline">
 								{error}
-							</p>
+							</Notice>
 						)}
 					</fieldset>
 					<ActionButton class="vote-action" type="submit">
@@ -347,83 +347,12 @@ const resultsHref = response.status !== 503 && poll ? `${action}/results` : unde
 		background: color-mix(in srgb, var(--color-surface), var(--color-brand) 8%);
 	}
 
-	.choice-control {
-		display: grid;
-		place-items: center;
-	}
-
-	.choice-control input,
-	.choice-control::after {
-		grid-area: 1 / 1;
-	}
-
-	.choice-control input {
-		appearance: none;
-		inline-size: 1.25rem;
-		block-size: 1.25rem;
-		margin: 0;
-		border: 2px solid color-mix(in srgb, var(--color-muted) 82%, var(--color-surface));
-		border-radius: 0.3125rem;
-		background-color: var(--color-surface);
-		cursor: inherit;
-	}
-
-	.choice-control input:checked {
-		border-color: var(--color-brand);
-		background-color: var(--color-brand);
-	}
-
-	.choice-control input:focus-visible {
-		outline-offset: 3px;
-	}
-
-	.choice-control::after {
-		content: '';
-		box-sizing: border-box;
-		inline-size: 0.375rem;
-		block-size: 0.625rem;
-		border: solid var(--color-page);
-		border-width: 0 2px 2px 0;
-		transform: translateY(-1px) rotate(45deg) scale(0.7);
-		pointer-events: none;
-		opacity: 0;
-	}
-
-	.choice-control:has(input:checked)::after {
-		transform: translateY(-1px) rotate(45deg) scale(1);
-		opacity: 1;
-	}
-
-	@media (prefers-reduced-motion: no-preference) {
-		.choice-control:has(input:checked)::after {
-			transition:
-				opacity 120ms ease-out,
-				transform 120ms ease-out;
-		}
-	}
-
-	@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
-		.choice:hover .choice-control input:not(:checked) {
-			border-color: var(--color-brand);
-			background-color: color-mix(in srgb, var(--color-surface), var(--color-brand) 6%);
-		}
-	}
-
-	@media (forced-colors: active) {
-		.choice-control input {
-			appearance: auto;
-		}
-		.choice-control::after {
-			display: none;
-		}
-	}
-
 	.speaker {
 		display: block;
 		color: var(--color-muted);
 		font-size: 0.875rem;
 	}
-	#vote-error {
+	:global(#vote-error) {
 		margin: var(--space-md) 0 0;
 	}
 

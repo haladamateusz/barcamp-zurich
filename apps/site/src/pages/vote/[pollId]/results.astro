@@ -1,6 +1,7 @@
 ---
+import { SkipLink } from '@barcamp-zurich/ui/skip-link';
 import '../../../../../../shared/styles/global.css';
-import Confirmation from '../../../components/Confirmation.astro';
+import { Confirmation } from '@barcamp-zurich/ui/confirmation';
 import Navbar from '../../../components/Navbar.astro';
 import TalkList from '../../../components/TalkList.astro';
 import VoteResultRow from '../../../components/VoteResultRow.astro';
@@ -50,9 +51,7 @@ const watchResults = results && (live || results.day === dayInZurich.format(new 
 		<title>Voting results · Barcamp Zürich</title>
 	</head>
 	<body>
-		<a class="skip-link" href="#main">
-			Skip to content
-		</a>
+		<SkipLink />
 		<Navbar />
 		<main
 			id="main"

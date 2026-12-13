@@ -1,5 +1,6 @@
 import type { EventSummary } from '../../../../shared/dashboard-contracts';
-import { Breadcrumbs, type Breadcrumb } from '../layout';
+import type { Breadcrumb } from '@barcamp-zurich/ui/breadcrumbs';
+import { DashboardBreadcrumbs } from '../components/breadcrumbs';
 
 export function EventBreadcrumbs(props: { event?: EventSummary; action?: string }) {
 	const items = () => {
@@ -12,5 +13,5 @@ export function EventBreadcrumbs(props: { event?: EventSummary; action?: string 
 		if (props.action) result.push({ label: props.action });
 		return result;
 	};
-	return <Breadcrumbs items={items()} />;
+	return <DashboardBreadcrumbs items={items()} />;
 }

@@ -1,7 +1,7 @@
 import { For, Match, Show, Switch } from 'solid-js';
 import type { VenueOption } from '../../../shared/dashboard-contracts';
 import { createDashboardQuery } from './api';
-import { Breadcrumbs } from './layout';
+import { DashboardBreadcrumbs } from './components/breadcrumbs';
 import { DashboardUnavailable } from './components/outcome';
 
 export function Venues() {
@@ -9,7 +9,7 @@ export function Venues() {
 
 	return (
 		<>
-			<Breadcrumbs items={[{ label: 'Venues' }]} />
+			<DashboardBreadcrumbs items={[{ label: 'Venues' }]} />
 			<Show when={!venues.error}>
 				<h1 class="page-heading page-heading--dashboard-section">Venues</h1>
 			</Show>

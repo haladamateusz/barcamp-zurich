@@ -1,194 +1,45 @@
 import { useLocation } from '@solidjs/router';
-import { For, onSettled, Show, type ParentProps } from 'solid-js';
+import type { ParentProps } from 'solid-js';
+import { Navbar, type NavbarLink } from '@barcamp-zurich/ui/navbar';
 import type { DashboardSession } from '../../../shared/dashboard-contracts';
-import { attachMobileMenu } from '../../../shared/browser/mobile-menu';
 import { createDashboardQuery } from './api';
 
 function DashboardNavbar() {
 	const location = useLocation();
 	const session = createDashboardQuery<DashboardSession>('/api/session');
-	const maskedEmail = () => session.data?.maskedEmail;
-	const websiteOrigin = () => session.data?.websiteOrigin;
+	const path = () => location.pathname.replace(/\/$/, '') || '/events';
 
-	let menu!: HTMLDetailsElement;
-	onSettled(() => attachMobileMenu(menu));
-
-	function MenuItems() {
-		const path = () => location.pathname.replace(/\/$/, '');
-		return (
-			<ul>
-				<li>
-					<a
-						href="/events"
-						aria-current={
-							!path() || path() === '/events'
-								? 'page'
-								: path().startsWith('/events/')
-									? 'location'
-									: undefined
-						}
-					>
-						Events
-					</a>
-				</li>
-				<li>
-					<a
-						href="/speakers"
-						aria-current={
-							path() === '/speakers'
-								? 'page'
-								: path().startsWith('/speakers/')
-									? 'location'
-									: undefined
-						}
-					>
-						Speakers
-					</a>
-				</li>
-				<li>
-					<a href="/venues" aria-current={path() === '/venues' ? 'page' : undefined}>
-						Venues
-					</a>
-				</li>
-				<Show when={websiteOrigin()}>
-					{(origin) => (
-						<li>
-							<a
-								class="dashboard-external-link"
-								href={new URL('/placeholder', origin()).href}
-								target="_blank"
-								rel="noopener"
-								aria-label="Placeholder (opens in a new tab)"
-							>
-								Placeholder
-								<svg
-									width="18"
-									height="18"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.75"
-									aria-hidden="true"
-								>
-									<path
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										d="M13.5 6H18m0 0v4.5M18 6l-7.5 7.5M10.5 7.5H7.125A1.125 1.125 0 0 0 6 8.625v8.25A1.125 1.125 0 0 0 7.125 18h8.25a1.125 1.125 0 0 0 1.125-1.125V13.5"
-									/>
-								</svg>
-							</a>
-						</li>
-					)}
-				</Show>
-			</ul>
-		);
+	function current(href: string, includeChildren = false): NavbarLink['current'] {
+		if (path() === href) return 'page';
+		if (includeChildren && path().startsWith(`${href}/`)) return 'location';
 	}
 
-	return (
-		<>
-			<header class="site-header dashboard-header">
-				<a class="brand" href="/" aria-label="barcamp Zürich dashboard home">
-					<svg
-						class="brand-logo"
-						viewBox="22 342 1876 432"
-						width="220"
-						height="51"
-						aria-hidden="true"
-					>
-						<image
-							class="logo-light"
-							href="/logo-horizontal-light-mode.svg"
-							width="1920"
-							height="1080"
-						/>
-						<image
-							class="logo-dark"
-							href="/logo-horizontal-dark-mode.svg"
-							width="1920"
-							height="1080"
-						/>
-					</svg>
-				</a>
-				<nav class="desktop-nav" aria-label="Dashboard navigation">
-					<MenuItems />
-				</nav>
-				<Show when={maskedEmail()}>
-					{(email) => (
-						<p class="desktop-account-label" title={email()}>
-							{email()}
-						</p>
-					)}
-				</Show>
-				<details
-					class="mobile-menu"
-					ref={(element) => {
-						menu = element;
-					}}
-				>
-					<summary aria-label="Navigation menu">
-						<span class="menu-label">Menu</span>
-						<svg
-							width="20"
-							height="20"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.5"
-							stroke-linecap="round"
-							aria-hidden="true"
-						>
-							<path class="menu-line-top" d="M4 8h16" />
-							<path class="menu-line-bottom" d="M4 16h16" />
-						</svg>
-					</summary>
-					<nav class="mobile-panel" aria-label="Dashboard navigation">
-						<MenuItems />
-						<Show when={maskedEmail()}>
-							{(email) => (
-								<>
-									<hr class="mobile-separator" />
-									<p class="mobile-account-label">{email()}</p>
-								</>
-							)}
-						</Show>
-					</nav>
-				</details>
-			</header>
-			<div class="mobile-menu-backdrop" aria-hidden="true"></div>
-		</>
-	);
-}
+	const links = (): NavbarLink[] => {
+		const items: NavbarLink[] = [
+			{ href: '/events', label: 'Events', current: current('/events', true) },
+			{ href: '/speakers', label: 'Speakers', current: current('/speakers', true) },
+			{ href: '/venues', label: 'Venues', current: current('/venues') },
+		];
+		const origin = session.data?.websiteOrigin;
+		if (origin) {
+			items.push({
+				href: new URL('/placeholder', origin).href,
+				label: 'Placeholder',
+				newTab: true,
+			});
+		}
+		return items;
+	};
 
-export interface Breadcrumb {
-	label: string;
-	href?: string;
-}
-
-export function Breadcrumbs(props: { items: Breadcrumb[] }) {
-	const items = () => [{ label: 'Dashboard' }, ...props.items] as Breadcrumb[];
 	return (
-		<nav class="dashboard-breadcrumbs" aria-label="Breadcrumb">
-			<ol role="list">
-				<For each={items()}>
-					{(item, index) => {
-						const current = () => index() === items().length - 1;
-						return (
-							<li>
-								<Show when={index() > 0}>
-									<span aria-hidden="true">›</span>
-								</Show>
-								<Show
-									when={!current() && item.href}
-									fallback={<span aria-current={current() ? 'page' : undefined}>{item.label}</span>}
-								>
-									{(href) => <a href={href()}>{item.label}</a>}
-								</Show>
-							</li>
-						);
-					}}
-				</For>
-			</ol>
-		</nav>
+		<Navbar
+			links={links()}
+			accountLabel={session.data?.maskedEmail}
+			homeLabel="barcamp Zürich dashboard home"
+			navigationLabel="Dashboard navigation"
+			mobileNavigationLabel="Dashboard navigation"
+			headerClass="dashboard-header"
+		/>
 	);
 }
 

@@ -286,7 +286,7 @@ export function initHeroBackground(background: HTMLElement) {
 	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	const content = [
 		...document.querySelectorAll<HTMLElement>(
-			'.site-header, .hero-content, .hero .next-event, .hero [data-hero-background-obstacle]',
+			'[data-site-navbar], .hero-content, .hero .next-event, .hero [data-hero-background-obstacle]',
 		),
 	];
 	let animations: Animation[] = [];
@@ -396,7 +396,7 @@ export function initHeroBackground(background: HTMLElement) {
 			if (heading) {
 				const rect = local(heading.getBoundingClientRect());
 				preferredRegions.push({ ...rect, left: 0, right: rect.left });
-				const navbar = content.find((element) => element.matches('.site-header'));
+				const navbar = content.find((element) => element.hasAttribute('data-site-navbar'));
 				const top = navbar ? local(navbar.getBoundingClientRect()).bottom : 0;
 				// Fill the central opening directly above the headline first.
 				preferredRegions.push({

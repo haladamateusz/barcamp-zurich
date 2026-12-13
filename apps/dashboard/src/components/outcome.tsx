@@ -1,32 +1,18 @@
+import { Notice } from '@barcamp-zurich/ui/notice';
+import { ActionButton } from '@barcamp-zurich/ui/action-button';
 import type { ParentProps } from 'solid-js';
-import { eventIconPaths } from '../../../../shared/event-icons';
+import { Confirmation } from '@barcamp-zurich/ui/confirmation';
 import { errorMessage } from '../api';
 
 export function DashboardOutcome(props: ParentProps<{ title: string; destructive?: boolean }>) {
 	return (
-		<section class="confirmation dashboard-outcome" aria-labelledby="outcome-heading">
-			<svg
-				class={{ 'destructive-icon': props.destructive }}
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.4"
-				aria-hidden="true"
-			>
-				<circle cx="12" cy="12" r="10" />
-				<path
-					d={props.destructive ? eventIconPaths.trash : 'm8 8 8 8m0-8-8 8'}
-					transform={props.destructive ? 'translate(6 6) scale(.5)' : undefined}
-					stroke-width={props.destructive ? '2.4' : undefined}
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				/>
-			</svg>
-			<h1 class="page-heading" id="outcome-heading">
-				{props.title}
-			</h1>
+		<Confirmation
+			class="dashboard-outcome"
+			heading={props.title}
+			icon={props.destructive ? 'trash' : 'x'}
+		>
 			{props.children}
-		</section>
+		</Confirmation>
 	);
 }
 
@@ -38,12 +24,10 @@ export function DashboardUnavailable(props: {
 }) {
 	return (
 		<DashboardOutcome title={props.title}>
-			<p role="alert">{errorMessage(props.error, props.message)}</p>
-			{props.back && (
-				<a class="dashboard-action" href={props.back.href}>
-					{props.back.label}
-				</a>
-			)}
+			<Notice role="alert" tone="error" variant="inline">
+				{errorMessage(props.error, props.message)}
+			</Notice>
+			{props.back && <ActionButton href={props.back.href}>{props.back.label}</ActionButton>}
 		</DashboardOutcome>
 	);
 }

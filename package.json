@@ -13,7 +13,7 @@
     "build:site": "npm run build --workspace apps/site",
     "build:dashboard": "npm run build --workspace apps/dashboard",
     "build:development": "CLOUDFLARE_ENV=dev npm run build",
-    "check": "npm run types:generate && npm run check --workspaces",
+    "check": "npm run types:generate && npm run check --workspaces --if-present",
     "types:generate": "wrangler types",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write apps worker shared scripts tests '*.mjs'",
@@ -59,6 +59,7 @@
   "private": true,
   "workspaces": [
     "apps/dashboard",
-    "apps/site"
+    "apps/site",
+    "shared/ui"
   ]
 }

@@ -1,3 +1,4 @@
+import { SkipLink } from '@barcamp-zurich/ui/skip-link';
 import { createRouter } from '@solidjs/router';
 import { render } from '@solidjs/web';
 import { EditEvent, NewEvent, RemoveEvent } from './events/event-forms';
@@ -10,11 +11,7 @@ import { Venues } from './venues';
 
 // Keep the stylesheet order independent of how the route modules are imported.
 import '../../../shared/styles/global.css';
-import './styles/switch-track.css';
 import './styles/talk-card.css';
-import '../../../shared/styles/navbar.css';
-import './styles/breadcrumbs.css';
-import '../../../shared/styles/confirmation.css';
 import './styles/speaker-photo-form.css';
 import './styles/event-directory.css';
 import './styles/event-form.css';
@@ -42,9 +39,7 @@ const Router = createRouter({
 function App() {
 	return (
 		<>
-			<a class="skip-link" href="#main">
-				Skip to content
-			</a>
+			<SkipLink />
 			<Router>{(props) => <DashboardLayout {...props} />}</Router>
 		</>
 	);

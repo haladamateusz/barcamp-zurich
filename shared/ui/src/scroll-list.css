@@ -1,0 +1,16 @@
+.ui-scroll-list > ul {
+	display: grid;
+	gap: var(--space-sm);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ui-scroll-list[data-scrollable] {
+	overflow-y: auto;
+	scrollbar-gutter: stable;
+}
+
+.ui-scroll-list:focus-visible {
+	outline-offset: 2px;
+}

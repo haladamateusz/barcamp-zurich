@@ -1,7 +1,8 @@
 ---
+import { SkipLink } from '@barcamp-zurich/ui/skip-link';
 import '../../../../shared/styles/global.css';
 import type { ParticipationQrPage } from '../lib/participation-qr';
-import Confirmation from './Confirmation.astro';
+import { Confirmation } from '@barcamp-zurich/ui/confirmation';
 
 interface Props {
 	page: ParticipationQrPage;
@@ -22,9 +23,7 @@ const { page } = Astro.props;
 		<title>{page.heading} · Barcamp Zürich</title>
 	</head>
 	<body>
-		<a class="skip-link" href="#main">
-			Skip to content
-		</a>
+		<SkipLink />
 		<main
 			id="main"
 			class:list={[
@@ -55,7 +54,7 @@ const { page } = Astro.props;
 					actionHref="/"
 					actionLabel="Back to home"
 				>
-					{page.description}
+					{page.description && <p>{page.description}</p>}
 				</Confirmation>
 			)}
 		</main>

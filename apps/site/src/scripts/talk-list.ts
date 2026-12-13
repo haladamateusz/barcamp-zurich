@@ -71,6 +71,7 @@ export function mountTalkList(viewport: HTMLElement) {
 			? viewport.scrollHeight > viewport.clientHeight
 			: rows.length > visibleRows;
 		if (fitViewport) viewport.toggleAttribute('data-overflow', overflow);
+		viewport.toggleAttribute('data-scrollable', fitViewport || overflow);
 		if (!overflow) {
 			viewport.removeAttribute('tabindex');
 			measuredHeight = viewport.clientHeight;

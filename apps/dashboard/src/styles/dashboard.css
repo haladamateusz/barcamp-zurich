@@ -32,17 +32,9 @@ body .ui-calendar-button {
 }
 
 body
-	:is(
-		button,
-		input,
-		label,
-		select,
-		textarea,
-		summary,
-		.dashboard-action,
-		.action-button,
-		.ui-select-option
-	):not(:where(.dashboard-action--icon, .action-button--icon)) {
+	:is(button, input, label, select, textarea, summary, .action-button, .ui-select-option):not(
+		:where(.action-button--icon)
+	) {
 	line-height: var(--leading-control);
 }
 
@@ -68,14 +60,6 @@ body
 	}
 }
 
-.site-header .dashboard-external-link {
-	gap: var(--space-xs);
-}
-
-.site-header .dashboard-external-link:is(:hover, :focus-visible) {
-	color: var(--color-brand);
-}
-
 @media (min-width: 52rem) {
 	.dashboard-content--wide {
 		width: min(calc(100% - var(--space-lg) * 2), 52rem);
@@ -85,23 +69,6 @@ body
 
 main section > p {
 	margin-block: var(--space-sm);
-}
-
-.dashboard-talk-list > ul {
-	display: grid;
-	gap: var(--space-sm);
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.dashboard-talk-list--scroll {
-	overflow-y: auto;
-	scrollbar-gutter: stable;
-}
-
-.dashboard-talk-list:focus-visible {
-	outline-offset: 2px;
 }
 
 .dashboard-card {
@@ -118,23 +85,6 @@ main section > p {
 
 .dashboard-card p {
 	margin-block-start: var(--space-xs);
-}
-
-.dashboard-action {
-	display: inline-flex;
-	align-items: center;
-	min-block-size: 3rem;
-	padding-inline: var(--space-lg);
-	border-radius: var(--radius-pill);
-	background: var(--color-action);
-	color: var(--color-action-text);
-	font-weight: 600;
-	text-decoration: none;
-}
-
-.dashboard-action:hover,
-.dashboard-action:focus-visible {
-	background: var(--color-action-hover);
 }
 
 .event-cards {
@@ -215,61 +165,6 @@ main section > p {
 	}
 }
 
-.event-icon {
-	flex: none;
-	inline-size: 1rem;
-	block-size: 1lh;
-}
-
-.dashboard-action {
-	border: 0;
-	font: inherit;
-	font-weight: 600;
-	cursor: pointer;
-}
-
-.dashboard-action:disabled {
-	opacity: 0.65;
-	cursor: default;
-}
-
-.dashboard-action--secondary {
-	background: transparent;
-	color: var(--color-text);
-}
-
-.dashboard-action--secondary:is(:hover, :focus-visible) {
-	background: color-mix(in srgb, var(--color-text) 12%, transparent);
-	color: var(--color-brand);
-}
-
-.dashboard-action--icon {
-	justify-content: center;
-	min-inline-size: 2.75rem;
-	min-block-size: 2.75rem;
-	padding: 0;
-	border: 1px solid var(--color-border);
-	border-radius: 0.375rem;
-	line-height: 1.5rem;
-}
-
-.dashboard-action--icon.dashboard-action--secondary {
-	color: var(--color-brand);
-}
-
-.dashboard-action--icon.dashboard-action--secondary:is(:hover, :focus-visible) {
-	background: color-mix(in srgb, currentColor 12%, transparent);
-}
-
-.dashboard-action--danger {
-	background: var(--color-danger);
-	color: var(--color-page);
-}
-
-.dashboard-action--danger:is(:hover, :focus-visible) {
-	background: color-mix(in srgb, var(--color-danger) 84%, var(--color-page));
-}
-
 .event-talks {
 	margin-block-start: var(--space-2xl);
 	padding-block-end: var(--space-xl);
@@ -301,15 +196,6 @@ main section > p {
 	gap: var(--space-sm);
 	font-weight: 600;
 	line-height: var(--leading-control);
-}
-
-.participation-form-link {
-	color: var(--color-brand);
-	text-decoration: none;
-}
-
-.participation-form-link:is(:hover, :focus-visible) {
-	color: color-mix(in oklch, var(--color-brand) 70%, var(--color-text));
 }
 
 .participation-form-icon {
@@ -346,10 +232,6 @@ main section > p {
 	cursor: default;
 }
 
-.participation-switches button[aria-disabled='true']:not([data-saving]) {
-	cursor: default;
-}
-
 .switch-state {
 	display: block;
 	margin: 0;
@@ -357,28 +239,6 @@ main section > p {
 	font-size: var(--text-caption);
 	font-weight: 400;
 	line-height: var(--leading-control);
-}
-
-.talk-icon-button {
-	display: inline-grid;
-	place-items: center;
-	min-inline-size: var(--talk-action-size);
-	min-block-size: var(--talk-action-size);
-	padding: 0;
-	border: 1px solid var(--color-border);
-	border-radius: 0.375rem;
-	color: var(--color-text);
-	background: var(--color-surface);
-	cursor: pointer;
-}
-
-.talk-icon-button:is(:hover, :focus-visible) {
-	border-color: currentColor;
-	color: var(--color-brand);
-}
-
-.talk-icon-button--danger {
-	color: var(--color-danger);
 }
 
 main:has(> .dashboard-outcome) {
@@ -407,19 +267,4 @@ main:has(> .dashboard-outcome) {
 	justify-content: center;
 	gap: var(--space-md);
 	margin-block-start: var(--space-sm);
-}
-
-.dashboard-action--danger-outline {
-	background: transparent;
-	color: var(--color-danger);
-}
-
-.dashboard-action--danger-outline:is(:hover, :focus-visible) {
-	background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-	color: var(--color-danger);
-}
-
-.photo-form .photo-icon .event-icon {
-	inline-size: var(--event-icon-size);
-	block-size: var(--event-icon-size);
 }

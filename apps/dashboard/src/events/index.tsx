@@ -1,3 +1,5 @@
+import { Notice } from '@barcamp-zurich/ui/notice';
+import { ActionButton } from '@barcamp-zurich/ui/action-button';
 import { useLocation, useParams } from '@solidjs/router';
 import {
 	createEffect,
@@ -17,7 +19,7 @@ import type {
 } from '../../../../shared/dashboard-contracts';
 import { watchEventTalks } from './live-talks';
 import { TalkCard } from './talk-card';
-import { EventIcon } from '../components/event-icon';
+import { EventIcon } from '@barcamp-zurich/ui/event-icon';
 import { createDashboardQuery, errorMessage } from '../api';
 import { EventBreadcrumbs } from './event-breadcrumbs';
 import { EventUnavailable } from './event-unavailable';
@@ -71,7 +73,11 @@ function EventFacts(props: { event: EventSummary }) {
 }
 
 function ErrorMessage(props: { error: unknown; message: string }) {
-	return <p role="alert">{errorMessage(props.error, props.message)}</p>;
+	return (
+		<Notice role="alert" tone="error" variant="inline">
+			{errorMessage(props.error, props.message)}
+		</Notice>
+	);
 }
 
 const timelineDate = new Intl.DateTimeFormat('en-GB', {
@@ -137,9 +143,9 @@ export function Events() {
 							Past
 						</a>
 					</nav>
-					<a class="dashboard-action create-event" href="/events/new">
+					<ActionButton class="create-event" href="/events/new">
 						Create event
-					</a>
+					</ActionButton>
 				</header>
 				<Switch>
 					<Match when={data.loading}>
@@ -208,12 +214,12 @@ function Talks(props: { details: EventResponse }) {
 				</h2>
 				<Show when={props.details.event.public === 1 && state.talks.length > 0 && pollId()}>
 					{(id) => (
-						<a
-							class="dashboard-action dashboard-action--secondary"
+						<ActionButton
+							variant="secondary"
 							href={new URL(`/vote/${id()}/results`, props.details.websiteOrigin).href}
 						>
 							Voting results
-						</a>
+						</ActionButton>
 					)}
 				</Show>
 			</header>
@@ -272,22 +278,24 @@ export function EventDetails() {
 												Event details
 											</h2>
 											<div class="event-actions">
-												<a
-													class="dashboard-action dashboard-action--secondary dashboard-action--icon"
+												<ActionButton
+													variant="secondary"
+													iconOnly
 													href={`/events/${result().event.id}/edit`}
 													aria-label="Edit event"
 													title="Edit event"
 												>
 													<EventIcon name="edit" />
-												</a>
-												<a
-													class="dashboard-action dashboard-action--danger-outline dashboard-action--icon"
+												</ActionButton>
+												<ActionButton
+													variant="delete"
+													iconOnly
 													href={`/events/${result().event.id}/remove`}
 													aria-label="Remove event"
 													title="Remove event"
 												>
 													<EventIcon name="trash" />
-												</a>
+												</ActionButton>
 											</div>
 										</header>
 										<EventFacts event={result().event} />

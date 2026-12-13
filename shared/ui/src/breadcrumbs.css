@@ -1,42 +1,52 @@
-.dashboard-breadcrumbs {
+.ui-breadcrumbs {
 	inline-size: 100%;
 	margin-block-end: var(--space-md);
 	color: var(--color-muted);
-	font-size: var(--text-secondary);
-	line-height: var(--leading-control);
+	font-size: var(--text-secondary, 0.875rem);
+	line-height: var(--leading-control, 1.25);
 	text-align: start;
 }
 
-:where(.dashboard-breadcrumbs) ol {
+:where(.ui-breadcrumbs) ol {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: baseline;
+	align-items: center;
 	gap: var(--space-xs) var(--space-sm);
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-:where(.dashboard-breadcrumbs) li {
+:where(.ui-breadcrumbs) li {
 	display: flex;
-	align-items: baseline;
+	align-items: center;
 	gap: var(--space-sm);
 	min-inline-size: 0;
 	overflow-wrap: anywhere;
 }
 
-:where(.dashboard-breadcrumbs) a {
+:where(.ui-breadcrumbs) a {
 	display: inline-flex;
 	align-items: center;
 	min-block-size: 1.5rem;
 	text-decoration: none;
 }
 
-:where(.dashboard-breadcrumbs) a:is(:hover, :focus-visible) {
+:where(.ui-breadcrumbs) a:is(:hover, :focus-visible) {
 	color: var(--color-brand);
 }
 
-:where(.dashboard-breadcrumbs) [aria-current] {
+:where(.ui-breadcrumbs) [aria-current] {
 	color: var(--color-text);
 	font-weight: 600;
+}
+
+.ui-breadcrumb-separator {
+	display: inline-flex;
+	flex: none;
+}
+
+.ui-breadcrumb-separator svg {
+	inline-size: 0.75rem;
+	block-size: 0.75rem;
 }

@@ -1,0 +1,12 @@
+.skip-link {
+	position: fixed;
+	top: calc(-1 * var(--space-5xl));
+	left: var(--space-lg);
+	z-index: 20;
+	padding: var(--space-md);
+	background: var(--color-action);
+	color: var(--color-action-text);
+}
+.skip-link:focus {
+	top: var(--space-lg);
+}

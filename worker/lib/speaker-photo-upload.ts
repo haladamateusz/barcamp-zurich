@@ -4,13 +4,12 @@ import { eventTalksChannel, speakerPhotoEligibility } from './event-talks';
 import { readMultipartForm } from './read-form';
 import {
 	speakerPhotoKey,
+	speakerPhotoMaxBytes,
 	speakerPhotoPath,
 	speakerPhotoTypes,
 	type SpeakerPhotoSource,
 } from '../../shared/speaker-photos';
 import { zurichDayBounds } from '../../shared/zurich-day';
-
-const maxPhotoBytes = 5 * 1024 * 1024;
 
 const photoSourceFilter = '(?1 IS NULL OR (talks.event_id = ?1 AND talks.id = ?2))';
 
@@ -52,12 +51,12 @@ export async function broadcastSpeakerPhotoChange(speakerId: string) {
 }
 
 export async function prepareSpeakerPhoto(request: Request) {
-	const fields = await readMultipartForm(request, maxPhotoBytes + 8192);
+	const fields = await readMultipartForm(request, speakerPhotoMaxBytes + 8192);
 	const photo = fields?.get('photo');
 	if (!fields || fields.getAll('photo').length !== 1 || !(photo instanceof File) || !photo.size) {
 		return { error: 'Choose one JPEG, PNG or WebP image up to 5 MB.', status: 400 } as const;
 	}
-	if (photo.size > maxPhotoBytes) {
+	if (photo.size > speakerPhotoMaxBytes) {
 		return { error: 'Choose an image that is 5 MB or smaller.', status: 413 } as const;
 	}
 

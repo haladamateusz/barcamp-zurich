@@ -1,3 +1,26 @@
+.ui-switch {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-sm);
+	min-block-size: 2.75rem;
+	border-radius: 0.375rem;
+	cursor: pointer;
+}
+
+.ui-switch:has(.ui-switch-input:focus-visible) {
+	outline: 2px solid var(--color-brand);
+	outline-offset: 2px;
+}
+
+.ui-switch[data-readonly]:not([data-saving]) {
+	cursor: default;
+}
+
+.ui-switch-input {
+	z-index: 1;
+}
+
 .switch-track {
 	--switch-width: 2.75rem;
 	--switch-thumb-size: calc(1rem + 2px);
@@ -28,24 +51,24 @@
 	transform: translateX(0);
 }
 
-button[aria-checked='true'] .switch-track {
+.switch-track[data-checked] {
 	border-color: var(--color-brand);
 	background: var(--color-brand);
 }
 
-button[aria-checked='true'] .switch-track::before {
+.switch-track[data-checked]::before {
 	transform: translateX(var(--switch-travel));
 }
 
-button[aria-checked='true'] .switch-track:dir(rtl)::before {
+.switch-track[data-checked]:dir(rtl)::before {
 	transform: translateX(calc(-1 * var(--switch-travel)));
 }
 
-button[aria-disabled='true']:not([data-saving]) .switch-track {
+.ui-switch[data-readonly]:not([data-saving]) .switch-track {
 	opacity: 0.5;
 }
 
-button:is(:not([aria-disabled='true']), [data-saving]):hover .switch-track {
+.ui-switch:is(:not([data-readonly]), [data-saving]):hover .switch-track {
 	border-color: var(--color-text);
 }
 

@@ -9,22 +9,10 @@
 	margin-block-start: var(--space-md);
 }
 
-.event-form :is(input, select) {
-	min-inline-size: 0;
-	max-inline-size: 100%;
-	min-block-size: 2.75rem;
-	padding: var(--space-sm);
-	border: 1px solid var(--color-border);
-	border-radius: 0.375rem;
-	background: var(--color-surface);
-	color: var(--color-text);
-	font: inherit;
-}
-
-.event-form .form-error {
-	margin: 0;
-	padding-inline-start: var(--space-sm);
-	border-inline-start: 2px solid currentColor;
+.event-start-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+	gap: var(--space-md);
 }
 
 .event-form .form-actions {

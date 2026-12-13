@@ -1,3 +1,4 @@
+import { ScrollList } from '@barcamp-zurich/ui/scroll-list';
 import { createSignal, onSettled, type ParentProps } from 'solid-js';
 
 const visibleRows = 5;
@@ -35,21 +36,15 @@ export function TalkList(props: ParentProps<{ count: number; label: string }>) {
 	});
 
 	return (
-		<div
-			class={['dashboard-talk-list', { 'dashboard-talk-list--scroll': overflow() }]}
-			role="region"
-			aria-label={props.label}
-			tabindex={overflow() ? 0 : undefined}
+		<ScrollList
+			label={props.label}
+			scrollable={overflow()}
 			style={{ 'max-block-size': overflow() && height() ? `${height()}px` : undefined }}
+			listRef={(element) => {
+				list = element;
+			}}
 		>
-			<ul
-				ref={(element) => {
-					list = element;
-				}}
-				role="list"
-			>
-				{props.children}
-			</ul>
-		</div>
+			{props.children}
+		</ScrollList>
 	);
 }

@@ -85,7 +85,7 @@
 	margin-inline-end: var(--space-md);
 }
 
-.talk-presented button {
+.talk-presented .ui-switch {
 	display: flex;
 	align-items: center;
 	gap: var(--space-sm);

@@ -1,8 +1,11 @@
+import { Notice } from '@barcamp-zurich/ui/notice';
+import { ActionButton } from '@barcamp-zurich/ui/action-button';
+import { ToggleSwitch } from '@barcamp-zurich/ui/toggle-switch';
 import { createSignal, Show } from 'solid-js';
 import type { EventTalk } from '../../../../shared/dashboard-contracts';
 import { speakerPhotoAction, speakerPhotoSources } from '../../../../shared/speaker-photos';
 import { errorMessage, request } from '../api';
-import { EventIcon } from '../components/event-icon';
+import { EventIcon } from '@barcamp-zurich/ui/event-icon';
 import { photoEditorHref } from '../speakers/photo-routes';
 
 export function TalkCard(props: {
@@ -77,40 +80,43 @@ export function TalkCard(props: {
 				<div class="talk-controls">
 					<div class="talk-actions">
 						<Show when={!photoAction().disabled}>
-							<a
-								class="talk-icon-button"
+							<ActionButton
+								variant="secondary"
+								iconOnly
 								href={uploadLink()}
 								aria-label={photoAction().label}
 								title={photoAction().label}
 							>
 								<EventIcon name="photo" />
-							</a>
+							</ActionButton>
 						</Show>
-						<a
-							class="talk-icon-button talk-icon-button--danger"
+						<ActionButton
+							variant="delete"
+							iconOnly
+							class="talk-icon-button--danger"
 							href={`${talkPath()}/remove`}
 							aria-label="Remove talk"
 							title="Remove talk"
 						>
 							<EventIcon name="trash" />
-						</a>
+						</ActionButton>
 					</div>
 					<div class="talk-presented">
-						<button
-							type="button"
-							role="switch"
-							aria-checked={props.talk.presented === 1 ? 'true' : 'false'}
-							aria-describedby={titleId()}
-							disabled={busy()}
-							onClick={togglePresented}
-						>
-							Presented <span class="switch-track" aria-hidden="true"></span>
-						</button>
+						<ToggleSwitch
+							label="Presented"
+							showLabel
+							checked={props.talk.presented === 1}
+							descriptionId={titleId()}
+							busy={busy()}
+							onChange={togglePresented}
+						/>
 					</div>
 				</div>
 			</article>
 			<Show when={error()}>
-				<p role="alert">{error()}</p>
+				<Notice role="alert" tone="error" variant="inline">
+					{error()}
+				</Notice>
 			</Show>
 		</li>
 	);

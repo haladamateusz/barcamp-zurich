@@ -1,0 +1,15 @@
+{
+	"name": "@barcamp-zurich/ui",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./*": "./src/*.tsx"
+	},
+	"dependencies": {
+		"@kobalte/core": "^2.1.0"
+	},
+	"peerDependencies": {
+		"@solidjs/web": "^2.0.5",
+		"solid-js": "^2.0.5"
+	}
+}

@@ -1,3 +1,5 @@
+import { ExternalLink } from '@barcamp-zurich/ui/external-link';
+import { ActionButton } from '@barcamp-zurich/ui/action-button';
 import { useParams } from '@solidjs/router';
 import { createEffect, flush, createSignal, For, Match, Show, Switch } from 'solid-js';
 import type { SpeakerPage, SpeakerProfileResponse } from '../../../../shared/dashboard-contracts';
@@ -8,7 +10,7 @@ import {
 	speakerPhotoWidthUrl,
 } from '../../../../shared/speaker-photos';
 import { createDashboardQuery, DashboardError, errorMessage, request } from '../api';
-import { Breadcrumbs } from '../layout';
+import { DashboardBreadcrumbs } from '../components/breadcrumbs';
 import { DashboardUnavailable } from '../components/outcome';
 import { photoEditorHref } from './photo-routes';
 import { PhotoResult } from './photo-result';
@@ -107,7 +109,7 @@ export function Speakers() {
 
 	return (
 		<>
-			<Breadcrumbs items={[{ label: 'Speakers' }]} />
+			<DashboardBreadcrumbs items={[{ label: 'Speakers' }]} />
 			<Show
 				when={!initial.error}
 				fallback={
@@ -165,9 +167,9 @@ export function Speakers() {
 							<div class="speaker-pagination">
 								<p role="status">{status()}</p>
 								<Show when={next()}>
-									<button
+									<ActionButton
 										type="button"
-										class="dashboard-action dashboard-action--secondary"
+										variant="secondary"
 										aria-disabled={loading() ? 'true' : 'false'}
 										ref={(element) => {
 											more = element;
@@ -175,7 +177,7 @@ export function Speakers() {
 										onClick={loadMore}
 									>
 										Load more speakers
-									</button>
+									</ActionButton>
 								</Show>
 							</div>
 						</Match>
@@ -197,7 +199,9 @@ export function SpeakerDetails() {
 				<p role="status">Loading speaker…</p>
 			</Match>
 			<Match when={profile.error}>
-				<Breadcrumbs items={[{ label: 'Speakers', href: '/speakers' }, { label: 'Speaker' }]} />
+				<DashboardBreadcrumbs
+					items={[{ label: 'Speakers', href: '/speakers' }, { label: 'Speaker' }]}
+				/>
 				<DashboardUnavailable
 					title={
 						profile.error instanceof DashboardError && profile.error.status === 404
@@ -230,7 +234,7 @@ export function SpeakerDetails() {
 					};
 					return (
 						<>
-							<Breadcrumbs
+							<DashboardBreadcrumbs
 								items={[{ label: 'Speakers', href: '/speakers' }, { label: speaker().name }]}
 							/>
 							<header class="speaker-profile">
@@ -238,15 +242,17 @@ export function SpeakerDetails() {
 								<div class="speaker-details">
 									<h1 class="page-heading page-heading--dashboard-section">{speaker().name}</h1>
 									<Show when={speaker().company}>{(company) => <p>{company()}</p>}</Show>
-									<Show when={social()}>{(href) => <a href={href()}>{speaker().social}</a>}</Show>
+									<Show when={social()}>
+										{(href) => <ExternalLink href={href()}>{speaker().social}</ExternalLink>}
+									</Show>
 								</div>
 								<Show when={speaker().photo_allowed === 1}>
-									<a
-										class="dashboard-action speaker-photo-action"
+									<ActionButton
+										class="speaker-photo-action"
 										href={photoEditorHref(speaker().id, { speakerId: speaker().id })}
 									>
 										Change photo
-									</a>
+									</ActionButton>
 								</Show>
 							</header>
 							<PhotoResult />

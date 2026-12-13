@@ -1,3 +1,5 @@
+import { Notice } from '@barcamp-zurich/ui/notice';
+import { ActionButton } from '@barcamp-zurich/ui/action-button';
 import { useNavigate, useParams } from '@solidjs/router';
 import { createSignal, Match, Show, Switch } from 'solid-js';
 import type {
@@ -42,22 +44,17 @@ function RemoveTalkForm(props: { event: EventSummary; talk: EventTalk }) {
 				This also deletes any votes for this talk.
 			</p>
 			<Show when={error()}>
-				<p role="alert">{error()}</p>
+				<Notice role="alert" tone="error" variant="inline">
+					{error()}
+				</Notice>
 			</Show>
 			<form class="confirmation-actions" onSubmit={remove}>
-				<a
-					class="dashboard-action dashboard-action--secondary"
-					href={`${eventHref()}#talks-heading`}
-				>
+				<ActionButton variant="secondary" href={`${eventHref()}#talks-heading`}>
 					Cancel
-				</a>
-				<button
-					class="dashboard-action dashboard-action--danger"
-					type="submit"
-					disabled={pending()}
-				>
+				</ActionButton>
+				<ActionButton variant="delete" filled type="submit" disabled={pending()}>
 					Remove talk
-				</button>
+				</ActionButton>
 			</form>
 		</DashboardOutcome>
 	);
@@ -95,9 +92,9 @@ export function RemoveTalk() {
 							when={result().talks.find(({ id }) => id === params.talkId?.toLowerCase())}
 							fallback={
 								<DashboardOutcome title="Talk not found">
-									<a class="dashboard-action" href={`/events/${result().event.id}#talks-heading`}>
+									<ActionButton href={`/events/${result().event.id}#talks-heading`}>
 										Back to event
-									</a>
+									</ActionButton>
 								</DashboardOutcome>
 							}
 						>

@@ -1,0 +1,96 @@
+/* Reserve a steady area for the hero logos while the bar inside it moves. */
+.site-navbar {
+	position: fixed;
+	inset: 0 0 auto;
+	z-index: 10;
+	width: min(100%, 84rem);
+	height: calc(var(--site-header-top) + var(--site-header-min-height));
+	margin-inline: auto;
+	pointer-events: none;
+}
+
+.site-navbar .site-header {
+	position: absolute;
+	top: env(safe-area-inset-top, 0px);
+	translate: 0 calc(var(--site-header-top) - env(safe-area-inset-top, 0px));
+	pointer-events: auto;
+}
+
+.site-navbar[data-at-top] .site-header {
+	width: calc(100% - var(--space-xl) * 2);
+	translate: 0 0;
+	border-color: transparent;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+@media (max-width: 63.999rem) {
+	.site-navbar[data-at-top] .site-header {
+		width: 100%;
+	}
+
+	.site-navbar[data-at-top] .mobile-panel {
+		left: var(--space-md);
+		right: var(--space-md);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.site-navbar[data-scroll-animated] .site-header {
+		transition-property:
+			width, translate, border-color, border-radius, background-color, box-shadow;
+		transition-duration: 280ms;
+		transition-timing-function: ease-out;
+	}
+
+	.site-navbar[data-scroll-animated][data-at-top] .site-header {
+		transition-duration: 220ms;
+	}
+}
+
+.site-navbar .social-icons {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-xs);
+}
+.site-navbar .social-icons a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	flex-shrink: 0;
+	color: var(--color-muted);
+	transition: color 140ms ease;
+}
+.site-navbar .social-icons a:hover {
+	color: var(--color-text);
+}
+
+.site-navbar .social-icon {
+	width: 20px;
+	height: 20px;
+	background: currentColor;
+	mask: var(--social-icon) center / contain no-repeat;
+}
+.site-navbar .social-icon--meetup {
+	--social-icon: url('./icons/meetup.svg');
+}
+.site-navbar .social-icon--linkedin {
+	--social-icon: url('./icons/linkedin.svg');
+}
+
+.site-navbar .navbar-external-link {
+	color: var(--color-muted);
+}
+
+.site-navbar .navbar-external-link:hover {
+	color: var(--color-text);
+}
+
+.site-navbar .navbar-external-link:focus-visible:not(:hover) {
+	color: var(--color-brand);
+}

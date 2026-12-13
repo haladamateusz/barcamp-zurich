@@ -1,11 +1,14 @@
 ---
+import { SkipLink } from '@barcamp-zurich/ui/skip-link';
 import '../../../../../shared/styles/global.css';
 import type { HTMLAttributes } from 'astro/types';
 import { parsePollId } from '../../../../../worker/lib/talk-voting';
-import ActionButton from '../../components/ActionButton.astro';
-import Confirmation from '../../components/Confirmation.astro';
+import { Checkbox } from '@barcamp-zurich/ui/checkbox';
+import { TextInput } from '@barcamp-zurich/ui/fields';
+import { ActionButton } from '@barcamp-zurich/ui/action-button';
+import { Confirmation } from '@barcamp-zurich/ui/confirmation';
 import Navbar from '../../components/Navbar.astro';
-import Notice from '../../components/Notice.astro';
+import { Notice } from '@barcamp-zurich/ui/notice';
 import {
 	loadSubmissionEvent,
 	loadSubmissionSettings,
@@ -72,9 +75,7 @@ const fields = [
 		<title>{pageHeading} · Barcamp Zürich</title>
 	</head>
 	<body>
-		<a class="skip-link" href="#main">
-			Skip to content
-		</a>
+		<SkipLink />
 		<Navbar />
 		<main
 			id="main"
@@ -110,35 +111,37 @@ const fields = [
 						<input type="hidden" name="submission_key" value={crypto.randomUUID()} />
 						<div id="talk-fields">
 							{fields.map(({ name, label, type, max, required, autocomplete, placeholder }) => (
-								<div class="field">
-									<label for={name}>
-										{label}
-										{!required && (
-											<>
-												{' '}
-												<small>(optional)</small>
-											</>
-										)}
-									</label>
-									<input
-										id={name}
-										name={name}
-										type={type}
-										maxlength={max}
-										required={required}
-										autocomplete={autocomplete}
-										placeholder={placeholder}
-									/>
-									<p class="field-error" id={name + '-error'} hidden></p>
-								</div>
+								<TextInput
+									class="talk-field"
+									label={label}
+									id={name}
+									name={name}
+									type={type}
+									maxLength={max}
+									required={required}
+									optional={!required}
+									autocomplete={autocomplete}
+									placeholder={placeholder}
+									errorId={name + '-error'}
+								/>
 							))}
 							<fieldset class="publication-permissions" aria-label="Website publication choices">
-								<label>
-									<input type="checkbox" name="allow_talk_publication" value="1" checked />
+								<label for="allow_talk_publication">
+									<Checkbox
+										id="allow_talk_publication"
+										name="allow_talk_publication"
+										value="1"
+										defaultChecked
+									/>
 									<span>You can feature my talk title and name elsewhere on the website.</span>
 								</label>
-								<label>
-									<input type="checkbox" name="allow_photo_publication" value="1" checked />
+								<label for="allow_photo_publication">
+									<Checkbox
+										id="allow_photo_publication"
+										name="allow_photo_publication"
+										value="1"
+										defaultChecked
+									/>
 									<span>You can post a photo of me on the website.</span>
 								</label>
 							</fieldset>
@@ -175,7 +178,7 @@ const fields = [
 						actionLabel="Submit another talk"
 						hidden
 					>
-						Your talk is eligible for voting as soon as the event poll is open.
+						<p>Your talk is eligible for voting as soon as the event poll is open.</p>
 					</Confirmation>
 				</>
 			)}
@@ -234,32 +237,12 @@ const fields = [
 	.talk-form.is-rate-limited .submit-talk-action {
 		margin-inline-start: 0;
 	}
-	.field {
-		display: grid;
-		gap: var(--space-sm);
+	.talk-form :global(.talk-field) {
 		margin-block-end: var(--space-lg);
 	}
-	label {
+	.talk-form :global(.talk-field label) {
 		font-weight: 500;
 	}
-	label small {
-		color: var(--color-muted);
-		font-weight: 400;
-	}
-	.field input {
-		inline-size: 100%;
-		min-block-size: 3rem;
-		padding: var(--space-sm) var(--space-md);
-		border: 1px solid color-mix(in srgb, var(--color-border), var(--color-muted) 70%);
-		border-radius: var(--space-sm);
-		background: var(--color-surface);
-		color: var(--color-text);
-		font: inherit;
-	}
-	input[aria-invalid='true'] {
-		border-color: var(--color-text);
-	}
-	.field-error,
 	.form-status {
 		font-size: 0.875rem;
 		line-height: 1.55;
@@ -283,12 +266,8 @@ const fields = [
 		font-weight: 400;
 		cursor: pointer;
 	}
-	.publication-permissions input {
-		inline-size: 1.125rem;
-		block-size: 1.125rem;
-		margin: var(--space-xs) 0 0;
-		accent-color: var(--color-brand);
-		cursor: pointer;
+	.publication-permissions :global(.ui-checkbox) {
+		margin-block-start: var(--space-xs);
 	}
 	.talk-actions {
 		display: flex;

@@ -11,6 +11,10 @@
 	},
 	"dependencies": {
 		"@astrojs/cloudflare": "^14.4.9",
-		"astro": "^7.4.11"
+		"@astrojs/solid-js": "^8.0.1",
+		"@barcamp-zurich/ui": "*",
+		"@solidjs/web": "^2.0.5",
+		"astro": "^7.4.11",
+		"solid-js": "^2.0.5"
 	}
 }

@@ -1,17 +1,19 @@
+import { Notice } from '@barcamp-zurich/ui/notice';
+import { ActionButton } from '@barcamp-zurich/ui/action-button';
 import { useLocation, useNavigate, useParams } from '@solidjs/router';
-import { createSignal, Match, onSettled, Show, Switch } from 'solid-js';
+import { createSignal, Match, Show, Switch } from 'solid-js';
 import type { SpeakerForPhoto } from '../../../../shared/dashboard-contracts';
 import {
 	speakerPhotoAccept,
+	speakerPhotoMaxBytes,
 	speakerPhotoUrl,
 	speakerPhotoWidthUrl,
 } from '../../../../shared/speaker-photos';
-import { attachPhotoInput } from './photo-input';
 import { createDashboardQuery, errorMessage, request } from '../api';
-import { Breadcrumbs } from '../layout';
+import { DashboardBreadcrumbs } from '../components/breadcrumbs';
 import { DashboardOutcome } from '../components/outcome';
 import { photoEditorHref, photoReturnHref, readSpeakerPhotoOrigin } from './photo-routes';
-import { EventIcon } from '../components/event-icon';
+import { PhotoUploader } from '@barcamp-zurich/ui/photo-uploader';
 
 type PhotoOrigin = ReturnType<typeof readSpeakerPhotoOrigin>;
 
@@ -37,8 +39,6 @@ function PhotoUpload(props: PhotoProps) {
 		const { photo_url, photo_version } = props.speaker;
 		return photo_url && speakerPhotoWidthUrl(speakerPhotoUrl(photo_url, photo_version), 192);
 	};
-	let field!: HTMLDivElement;
-	onSettled(() => attachPhotoInput(field));
 
 	async function upload(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		event.preventDefault();
@@ -69,70 +69,35 @@ function PhotoUpload(props: PhotoProps) {
 				</h1>
 				<p>{props.speaker.name}</p>
 			</header>
-			<div
-				class="photo-field"
-				data-photo-field
-				ref={(element) => {
-					field = element;
-				}}
-			>
-				<div class="photo-drop-zone" data-photo-drop-zone data-has-photo={photo() ? '' : undefined}>
-					<div class="photo-placeholder" data-photo-placeholder hidden={Boolean(photo())}>
-						<span class="photo-icon">
-							<EventIcon name="photo" />
-						</span>
-						<strong class="photo-choose">Choose photo</strong>
-						<p>or drag it here</p>
-						<p class="photo-hint">JPEG, PNG or WebP up to 5&nbsp;MB.</p>
-					</div>
-					<Show when={photo()}>
-						{(src) => <img class="photo-preview" data-current-photo src={src()} alt="" />}
-					</Show>
-					<img class="photo-preview" data-selected-photo alt="" hidden />
-					<input
-						type="file"
-						name="photo"
-						accept={speakerPhotoAccept}
-						aria-label="Choose photo"
-						aria-describedby={
-							error() ? 'photo-hint photo-drop-error photo-error' : 'photo-hint photo-drop-error'
-						}
-						required
-					/>
-					<p class="photo-upload-hint" aria-hidden="true">
-						<EventIcon name="upload" />
-						<span>Click on the image to upload new</span>
-					</p>
-				</div>
-				<p class="photo-filename" data-photo-name role="status" hidden></p>
-				<span class="photo-accessible-hint" id="photo-hint">
-					JPEG, PNG or WebP up to 5&nbsp;MB.
-				</span>
-				<p id="photo-drop-error" class="photo-error" role="alert" hidden></p>
-				<Show when={error()}>
-					<p class="photo-error" id="photo-error" role="alert">
-						{error()}
-					</p>
-				</Show>
-			</div>
+			<PhotoUploader
+				name="photo"
+				accept={speakerPhotoAccept}
+				maxBytes={speakerPhotoMaxBytes}
+				hint="JPEG, PNG or WebP up to 5 MB."
+				currentPhoto={photo()}
+				error={error()}
+				required
+			/>
 			<div class="form-actions">
-				<a
-					class="dashboard-action dashboard-action--secondary photo-form-action"
+				<ActionButton
+					variant="secondary"
+					class="photo-form-action"
 					href={photoReturnHref(props.origin)}
 				>
 					Cancel
-				</a>
+				</ActionButton>
 				<Show when={photo()}>
-					<a
-						class="dashboard-action dashboard-action--danger-outline photo-form-action"
+					<ActionButton
+						variant="delete"
+						class="photo-form-action"
 						href={photoEditorHref(props.speaker.id, props.origin, true)}
 					>
 						Remove
-					</a>
+					</ActionButton>
 				</Show>
-				<button class="dashboard-action photo-form-action" type="submit" disabled={pending()}>
+				<ActionButton class="photo-form-action" type="submit" disabled={pending()}>
 					Save
-				</button>
+				</ActionButton>
 			</div>
 		</form>
 	);
@@ -166,22 +131,17 @@ function PhotoRemoval(props: PhotoProps) {
 				from all of this speaker’s talks.
 			</p>
 			<Show when={error()}>
-				<p role="alert">{error()}</p>
+				<Notice role="alert" tone="error" variant="inline">
+					{error()}
+				</Notice>
 			</Show>
 			<form class="confirmation-actions" onSubmit={remove}>
-				<a
-					class="dashboard-action dashboard-action--secondary"
-					href={photoReturnHref(props.origin)}
-				>
+				<ActionButton variant="secondary" href={photoReturnHref(props.origin)}>
 					Cancel
-				</a>
-				<button
-					class="dashboard-action dashboard-action--danger"
-					type="submit"
-					disabled={pending()}
-				>
+				</ActionButton>
+				<ActionButton variant="delete" filled type="submit" disabled={pending()}>
 					Remove photo
-				</button>
+				</ActionButton>
 			</form>
 		</DashboardOutcome>
 	);
@@ -200,17 +160,14 @@ function PhotoUnavailable(props: PhotoProps) {
 			<Show
 				when={props.speaker.photo_url}
 				fallback={
-					<a class="dashboard-action" href={photoReturnHref(props.origin)}>
+					<ActionButton href={photoReturnHref(props.origin)}>
 						{BackLinkText(props.origin)}
-					</a>
+					</ActionButton>
 				}
 			>
-				<a
-					class="dashboard-action dashboard-action--danger-outline"
-					href={photoEditorHref(props.speaker.id, props.origin, true)}
-				>
+				<ActionButton variant="delete" href={photoEditorHref(props.speaker.id, props.origin, true)}>
 					Remove photo
-				</a>
+				</ActionButton>
 			</Show>
 		</DashboardOutcome>
 	);
@@ -228,22 +185,26 @@ export function SpeakerPhoto(props: { remove?: boolean }) {
 	return (
 		<Switch>
 			<Match when={data.loading}>
-				<Breadcrumbs items={[{ label: 'Speakers', href: '/speakers' }, { label: 'Photo' }]} />
+				<DashboardBreadcrumbs
+					items={[{ label: 'Speakers', href: '/speakers' }, { label: 'Photo' }]}
+				/>
 				<p role="status">Loading speaker photo…</p>
 			</Match>
 			<Match when={data.error}>
-				<Breadcrumbs items={[{ label: 'Speakers', href: '/speakers' }, { label: 'Photo' }]} />
+				<DashboardBreadcrumbs
+					items={[{ label: 'Speakers', href: '/speakers' }, { label: 'Photo' }]}
+				/>
 				<DashboardOutcome title="Photo unavailable">
-					<p role="alert">{errorMessage(data.error, 'The speaker photo could not be loaded.')}</p>
-					<a class="dashboard-action" href={photoReturnHref(origin())}>
-						{BackLinkText(origin())}
-					</a>
+					<Notice role="alert" tone="error" variant="inline">
+						{errorMessage(data.error, 'The speaker photo could not be loaded.')}
+					</Notice>
+					<ActionButton href={photoReturnHref(origin())}>{BackLinkText(origin())}</ActionButton>
 				</DashboardOutcome>
 			</Match>
 			<Match when={data.data} keyed>
 				{(speaker) => (
 					<>
-						<Breadcrumbs
+						<DashboardBreadcrumbs
 							items={[
 								{ label: 'Speakers', href: '/speakers' },
 								{ label: speaker.name, href: `/speakers/${speaker.id}` },
@@ -256,9 +217,9 @@ export function SpeakerPhoto(props: { remove?: boolean }) {
 								when={speaker.photo_url}
 								fallback={
 									<DashboardOutcome title="No photo to remove">
-										<a class="dashboard-action" href={photoReturnHref(origin())}>
+										<ActionButton href={photoReturnHref(origin())}>
 											{BackLinkText(origin())}
-										</a>
+										</ActionButton>
 									</DashboardOutcome>
 								}
 							>

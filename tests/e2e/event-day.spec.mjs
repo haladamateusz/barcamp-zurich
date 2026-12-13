@@ -1,6 +1,7 @@
 import { expect, test as base } from '@playwright/test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { http, HttpResponse } from 'msw';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { addPollTalks, openPoll, stubTurnstile, withVotingWorker } from './worker.mjs';
 
@@ -71,10 +72,29 @@ async function addUpcomingEvent(db, title, startsAt) {
 		.first('id');
 }
 
+async function chooseOption(page, field, option) {
+	await page.getByRole('button', { name: new RegExp(`^${field}\\b`) }).click();
+	await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+async function chooseStart(page, date, time) {
+	await page.getByRole('button', { name: /^Start date\b/ }).click();
+	const grid = page.getByRole('grid');
+	const day = grid.locator(`[data-type="day"][data-value="${date}"]`);
+	const firstDay = await grid.locator('[data-type="day"]').first().getAttribute('data-value');
+	if ((await day.count()) === 0) {
+		const direction = date < firstDay ? 'Previous' : 'Next';
+		await page.getByRole('button', { name: direction, exact: true }).click();
+	}
+	await day.click();
+	await page.getByLabel('Start time (Zürich time)').fill(time);
+}
+
 async function setVisibility(organizer, visibility) {
 	await organizer.getByRole('link', { name: 'Edit event' }).click();
-	await organizer.getByLabel('Visibility').selectOption({ label: visibility });
+	await chooseOption(organizer, 'Visibility', visibility);
 	await organizer.getByRole('button', { name: 'Save changes' }).click();
+	await expect(organizer.getByRole('heading', { name: 'Edit event' })).toHaveCount(0);
 	await expect(organizer.getByText(visibility, { exact: true })).toBeVisible();
 }
 
@@ -443,10 +463,8 @@ test('runs an event from Solid dashboard creation through attendee voting and fi
 	await organizer.goto(new URL('/events', dashboard).href);
 	await organizer.getByRole('link', { name: 'Create event' }).click();
 	await organizer.getByLabel('Event title').fill(eventTitle);
-	await organizer
-		.getByLabel('Venue')
-		.selectOption({ label: 'LivingDocs · Tellstrasse 31, 8004 Zürich' });
-	await organizer.getByLabel('Start date and time').fill(`${today}T12:00`);
+	await chooseOption(organizer, 'Venue', 'LivingDocs · Tellstrasse 31, 8004 Zürich');
+	await chooseStart(organizer, today, '12:00');
 	await organizer.getByRole('button', { name: 'Create event' }).click();
 	await expect(organizer.getByRole('heading', { name: eventTitle, exact: true })).toBeVisible();
 	await setVisibility(organizer, 'Public');
@@ -576,6 +594,39 @@ test('catches up on organizer talks after the socket drops and resumes live upda
 	await expect(talks.getByRole('heading', { name: 'Talk after reconnect' })).toBeVisible();
 });
 
+test('renders the Solid FAQ in Astro and opens one answer at a time', async ({
+	browser,
+	page,
+	worker,
+}) => {
+	await skipFonts(page);
+	const response = await page.goto(worker.url.href);
+	expect(response.status()).toBe(200);
+	const faq = page.getByRole('region', { name: 'Frequently asked questions' });
+	const admission = faq.getByRole('button', { name: 'Is Barcamp Zürich free?' });
+	const language = faq.getByRole('button', { name: 'What language will the event be in?' });
+	await admission.focus();
+	await expect(admission).toHaveAttribute('aria-expanded', 'false');
+	await admission.press('Enter');
+	await expect(admission).toHaveAttribute('aria-expanded', 'true');
+	await language.click();
+	await expect(language).toHaveAttribute('aria-expanded', 'true');
+	await expect(admission).toHaveAttribute('aria-expanded', 'false');
+	await language.click();
+	await expect(language).toHaveAttribute('aria-expanded', 'false');
+	const withoutJavaScript = await browser.newPage({ javaScriptEnabled: false });
+	try {
+		await skipFonts(withoutJavaScript);
+		await withoutJavaScript.goto(worker.url.href);
+		await withoutJavaScript.locator('summary').getByText('Is Barcamp Zürich free?').click();
+		await expect(
+			withoutJavaScript.locator('details[open]').getByText(/Yes, it’s 100% free!/),
+		).toBeVisible();
+	} finally {
+		await withoutJavaScript.close();
+	}
+});
+
 test('shows the nearest public event with local time, directions, and Meetup RSVP', async ({
 	page,
 	worker,
@@ -586,6 +637,8 @@ test('shows the nearest public event with local time, directions, and Meetup RSV
 
 	await skipFonts(page);
 	await page.goto(url.href);
+	await page.keyboard.press('Tab');
+	await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
 	const event = page.getByRole('region', { name: 'Next Barcamp' });
 	await expect(event.getByRole('heading')).toHaveText('Next Barcamp');
 	await expect(event.locator('time')).toHaveText('19 February 2099 at 18:00');
@@ -797,6 +850,7 @@ test('serves the authenticated Solid event directory and deep links on the dashb
 	]);
 	const talks = page.getByRole('region', { name: 'Talks assigned to this event' });
 	await expect(talks).toHaveAttribute('tabindex', '0');
+	await expect(talks).toHaveCSS('scrollbar-gutter', 'stable');
 	await expect(talks.getByRole('listitem')).toHaveCount(6);
 	await expect(page.getByRole('link', { name: 'Voting results' })).toHaveAttribute(
 		'href',
@@ -996,21 +1050,24 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 	);
 	await page.getByRole('link', { name: 'Create event' }).click();
 	await expect(page.getByRole('heading', { name: 'Create event' })).toBeVisible();
-	const venue = page.getByRole('combobox', { name: 'Venue', exact: true });
-	const placeholder = venue.locator('option[value=""]');
+	const venue = page.getByRole('button', { name: /^Venue\b/ });
+	const startDate = new Date();
+	startDate.setUTCDate(15);
+	startDate.setUTCMonth(startDate.getUTCMonth() + 1);
+	const date = startDate.toISOString().slice(0, 10);
 	try {
 		await expect(venue).toBeDisabled();
 		for (const dots of ['', '.', '..', '...', '']) {
-			await expect(placeholder).toHaveText(`Loading venues${dots}`);
+			await expect(venue).toHaveText(`Loading venues${dots}`);
 		}
 	} finally {
 		venuesReady.resolve();
 	}
 	await expect(venue).toBeEnabled();
-	await expect(placeholder).toHaveText('Select a venue');
+	await expect(venue).toHaveText('Select a venue');
 	await page.getByLabel('Event title').fill('   ');
-	await venue.selectOption({ label: 'LivingDocs · Tellstrasse 31, 8004 Zürich' });
-	await page.getByLabel('Start date and time').fill('2099-03-01T16:00');
+	await chooseOption(page, 'Venue', 'LivingDocs · Tellstrasse 31, 8004 Zürich');
+	await chooseStart(page, date, '16:00');
 	await page.getByRole('button', { name: 'Create event' }).click();
 	await expect(page.getByRole('alert')).toHaveText('Enter an event title within the field limit.');
 
@@ -1059,12 +1116,11 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 
 	await editEvent.click();
 	await expect(page.getByRole('heading', { name: 'Edit event' })).toBeVisible();
-	await expect(page.getByLabel('Venue')).toHaveValue(
-		await db.prepare('SELECT venue_id FROM events WHERE id = ?').bind(id).first('venue_id'),
-	);
-	await expect(page.getByLabel('Start date and time')).toHaveValue('2099-03-01T16:00');
+	await expect(page.getByRole('button', { name: /^Venue\b/ })).toContainText('LivingDocs');
+	await expect(page.locator('input[name="start_date"]')).toHaveValue(date);
+	await expect(page.getByLabel('Start time (Zürich time)')).toHaveValue('16:00');
 	await page.getByLabel('Event title').fill('Edited Solid event');
-	await page.getByLabel('Visibility').selectOption({ label: 'Public' });
+	await chooseOption(page, 'Visibility', 'Public');
 	await page.getByRole('button', { name: 'Save changes' }).click();
 	await expect(page.getByRole('heading', { name: 'Edited Solid event' })).toBeVisible();
 	const submissions = page.getByRole('switch', { name: 'Talk submissions' });
@@ -1081,7 +1137,11 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 		await voting.click();
 		for (const control of [voting, submissions]) {
 			await expect(control).toBeDisabled();
-			await expect(control.locator('.switch-track')).toHaveCSS('opacity', '1');
+			const track = participation
+				.locator('.ui-switch')
+				.filter({ has: control })
+				.locator('.switch-track');
+			await expect(track).toHaveCSS('opacity', '1');
 		}
 		await expect(voting).not.toBeChecked();
 		await expect(votingForm).toHaveCount(0);
@@ -1213,6 +1273,17 @@ test('shares dashboard navigation and breadcrumbs across desktop and mobile', as
 	await page.getByRole('link', { name: 'Create event' }).click();
 	await expect(breadcrumb.getByRole('link', { name: 'Events' })).toHaveAttribute('href', '/events');
 	await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText('Create');
+	await expect(breadcrumb.locator('.ui-breadcrumb-separator[aria-hidden="true"] svg')).toHaveCount(
+		2,
+	);
+
+	const navbar = page.locator('[data-site-navbar]');
+	await page.setViewportSize({ width: 320, height: 480 });
+	await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+	await expect(navbar).toHaveAttribute('data-at-top', '');
+	await page.evaluate(() => window.scrollTo({ top: 160, behavior: 'instant' }));
+	await expect(navbar).not.toHaveAttribute('data-at-top');
+	await expect(navbar.locator('header')).toHaveCSS('transition-timing-function', 'ease-out');
 });
 
 test('loads additional speakers in Solid and opens a profile with its assigned talks', async ({
@@ -1288,6 +1359,7 @@ test('loads additional speakers in Solid and opens a profile with its assigned t
 	const talks = page.getByRole('region', { name: 'Talks assigned to this speaker' });
 	await expect(talks).toContainText('A past talk');
 	await expect(talks).toHaveAttribute('tabindex', '0');
+	await expect(talks).toHaveCSS('scrollbar-gutter', 'stable');
 	await expect
 		.poll(() =>
 			talks.evaluate((region) => {
@@ -1345,6 +1417,12 @@ test('uploads, replaces, and removes a speaker photo in Solid', async ({ page, w
 	await page.getByRole('link', { name: 'Change photo' }).click();
 	await expect(page).toHaveURL(new URL(`${profilePath}/edit?from=profile`, dash).href);
 	const upload = page.getByLabel('Choose photo');
+	await upload.setInputFiles({
+		name: 'not-a-photo.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('test'),
+	});
+	await expect(page.getByRole('alert')).toHaveText('Choose a supported image type.');
 	await upload.setInputFiles(fixture);
 	await expect(page.getByRole('status')).toHaveText('android-chrome-192x192.png');
 	await expect(page.locator('[data-selected-photo]')).toBeVisible();
@@ -1369,7 +1447,15 @@ test('uploads, replaces, and removes a speaker photo in Solid', async ({ page, w
 
 	await page.getByRole('link', { name: 'Change photo' }).click();
 	await expect(page.locator('[data-current-photo]')).toBeVisible();
-	await upload.setInputFiles(fixture);
+	const replacementBytes = Array.from(await readFile(fixture));
+	await page.locator('[data-photo-drop-zone]').evaluate((zone, bytes) => {
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(
+			new File([new Uint8Array(bytes)], 'replacement.png', { type: 'image/png' }),
+		);
+		zone.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+	}, replacementBytes);
+	await expect(page.getByRole('status')).toHaveText('replacement.png');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page).toHaveURL(new URL(`${profilePath}?photo=saved`, dash).href);
 	const replacement = await readPhoto();

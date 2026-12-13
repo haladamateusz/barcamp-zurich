@@ -1,4 +1,5 @@
 ---
+import { ExternalLink } from '@barcamp-zurich/ui/external-link';
 import mapAsset from '../../../../public/barcamp-map.svg?raw';
 
 // Inline the original artwork so its route and labels can animate independently.
@@ -8,26 +9,16 @@ const mapSvg = mapAsset.slice(mapAsset.indexOf('<svg'));
 <section class="location" id="location" aria-labelledby="location-heading">
 	<div class="location-copy">
 		<h2 class="content-heading" id="location-heading">
-			In the heart of Zürich
+			Where do we meet?
 		</h2>
-		<p>Just 500m from HB.</p>
+		<p>We meet in the heart of Zürich, just 500 m from HB.</p>
 		<address>
-			<a href="https://www.google.com/maps/search/?api=1&query=Tellstrasse%2031%2C%20Z%C3%BCrich">
-				<span>Tellstrasse 31</span>
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.75"
-					aria-hidden="true"
-				>
-					<path
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						d="M13.5 6H18m0 0v4.5M18 6l-7.5 7.5M10.5 7.5H7.125A1.125 1.125 0 0 0 6 8.625v8.25A1.125 1.125 0 0 0 7.125 18h8.25a1.125 1.125 0 0 0 1.125-1.125V13.5"
-					/>
-				</svg>
-			</a>
+			<ExternalLink
+				class="location-address"
+				href="https://www.google.com/maps/search/?api=1&query=Tellstrasse%2031%2C%20Z%C3%BCrich"
+			>
+				Tellstrasse 31
+			</ExternalLink>
 		</address>
 	</div>
 	<div
@@ -165,32 +156,10 @@ const mapSvg = mapAsset.slice(mapAsset.indexOf('<svg'));
 		line-height: 1.75;
 		text-wrap: pretty;
 	}
-	a {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-xs);
-		min-height: 44px;
+	address :global(.location-address) {
+		display: inline-block;
+		min-block-size: 44px;
 		border-radius: var(--space-xs);
-		color: var(--color-brand);
-		text-decoration: none;
-		transition: color 120ms ease;
-	}
-	a:is(:hover, :focus-visible) {
-		color: color-mix(in oklch, var(--color-brand) 70%, var(--color-text));
-	}
-	a:focus-visible {
-		outline: 3px solid var(--color-brand);
-		outline-offset: 2px;
-	}
-	a svg {
-		width: 1.125rem;
-		height: 1.125rem;
-		flex-shrink: 0;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		a {
-			transition: none;
-		}
 	}
 	.location-map {
 		width: min(100%, 31.25rem);

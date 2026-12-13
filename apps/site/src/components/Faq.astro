@@ -1,31 +1,34 @@
 ---
+import { NativeTextAccordion, TextAccordion } from '@barcamp-zurich/ui/accordion';
+
 const questions = [
 	{
-		question: 'Is Barcamp Zürich free?',
-		answer: 'Yes, it’s 100% free! Places are limited, so make sure to reserve your spot on Meetup.',
+		title: 'Is Barcamp Zürich free?',
+		content:
+			'Yes, it’s 100% free! Places are limited, so make sure to reserve your spot on Meetup.',
 	},
 	{
-		question: 'What language will the event be in?',
-		answer: 'The event will be held in English.',
+		title: 'What language will the event be in?',
+		content: 'The event will be held in English.',
 	},
 	{
-		question: 'Do I have to give a talk?',
-		answer:
+		title: 'Do I have to give a talk?',
+		content:
 			'Not at all! You’re welcome to just listen, ask questions, and meet other people. If you’d like to share something, you can propose a 10-minute talk.',
 	},
 	{
-		question: 'How does the agenda work?',
-		answer:
+		title: 'How does the agenda work?',
+		content:
 			'Bring your ideas on the day! Everyone can propose a 10-minute talk, and together we vote on what goes into the agenda.',
 	},
 	{
-		question: 'What topics can I bring?',
-		answer:
+		title: 'What topics can I bring?',
+		content:
 			'Anything related to tech! Share a recent achievement, a project you’ve built, or a technology you enjoy. Non-technical talks related to tech are welcome too.',
 	},
 	{
-		question: 'Will there be drinks?',
-		answer: 'Yes! Beer and non-alcoholic drinks will be available.',
+		title: 'Will there be drinks?',
+		content: 'Yes! Beer and non-alcoholic drinks will be available.',
 	},
 ];
 ---
@@ -34,93 +37,13 @@ const questions = [
 	<h2 class="content-heading" id="faq-heading">
 		Frequently asked questions
 	</h2>
-	<div class="faq-list">
-		{questions.map(({ question, answer }) => (
-			<details>
-				<summary>
-					<span>{question}</span>
-					<svg
-						class="faq-chevron"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.75"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-						focusable="false"
-					>
-						<path d="m6 9 6 6 6-6" />
-					</svg>
-				</summary>
-				<div class="answer">
-					<div class="answer-inner">
-						<p>{answer}</p>
-					</div>
-				</div>
-			</details>
-		))}
+	<div class="faq-questions">
+		<TextAccordion client:load items={questions} />
+		<noscript class="faq-fallback">
+			<NativeTextAccordion items={questions} />
+		</noscript>
 	</div>
 </section>
-
-<script>
-	const items = Array.from(document.querySelectorAll<HTMLDetailsElement>('.faq details'));
-	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-	const closeTimers = new Map<HTMLDetailsElement, ReturnType<typeof setTimeout>>();
-
-	const setExpanded = (item: HTMLDetailsElement, expanded: boolean) => {
-		clearTimeout(closeTimers.get(item));
-		closeTimers.delete(item);
-		const summary = item.querySelector('summary')!;
-		const answer = item.querySelector<HTMLElement>('.answer')!;
-		if (expanded) {
-			item.open = true;
-			// Establish the collapsed frame before starting the CSS transition.
-			answer.getBoundingClientRect();
-		}
-		item.dataset.expanded = String(expanded);
-		summary.setAttribute('aria-expanded', String(expanded));
-		answer.inert = !expanded;
-		if (!expanded) {
-			if (reducedMotion.matches) item.open = false;
-			else {
-				const duration = getComputedStyle(item).getPropertyValue('--faq-duration').trim();
-				const durationMs = Number.parseFloat(duration) * (duration.endsWith('ms') ? 1 : 1000);
-				closeTimers.set(
-					item,
-					setTimeout(() => {
-						item.open = false;
-						closeTimers.delete(item);
-					}, durationMs),
-				);
-			}
-		}
-	};
-
-	items.forEach((item) => {
-		item.dataset.expanded = String(item.open);
-		item.classList.add('enhanced');
-		const summary = item.querySelector('summary')!;
-		summary.setAttribute('aria-expanded', String(item.open));
-		summary.addEventListener('click', (event) => {
-			event.preventDefault();
-			const expanding = item.dataset.expanded !== 'true';
-			if (expanding)
-				items.forEach((other) => {
-					if (other !== item && other.dataset.expanded === 'true') setExpanded(other, false);
-				});
-			setExpanded(item, expanding);
-		});
-	});
-
-	document.addEventListener(
-		'astro:before-swap',
-		() => {
-			closeTimers.forEach((timer) => clearTimeout(timer));
-		},
-		{ once: true },
-	);
-</script>
 
 <style>
 	.faq {
@@ -128,91 +51,18 @@ const questions = [
 		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 		align-items: start;
 		gap: var(--space-md) var(--space-xl);
-		--faq-duration: 240ms;
-		--faq-easing: ease-out;
 		padding-block-start: var(--content-section-gap);
 	}
-
 	.faq > .content-heading {
 		margin: 0;
 	}
-
-	details {
-		border-bottom: 1px solid var(--content-border);
-	}
-
-	summary {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-lg);
-		min-height: 44px;
-		padding-block: var(--space-lg);
-		font-weight: 500;
-		line-height: 1.5;
-		list-style: none;
-		cursor: pointer;
-	}
-
-	summary::-webkit-details-marker {
+	.faq-questions:has(.faq-fallback :global(details)) :global(.ui-accordion-interactive) {
 		display: none;
-	}
-	summary:is(:hover, :focus-visible) {
-		color: var(--color-brand);
-	}
-	summary:focus-visible {
-		outline-offset: 2px;
-	}
-	.faq-chevron {
-		width: 1.5rem;
-		height: 1.5rem;
-		flex-shrink: 0;
-		transition: transform var(--faq-duration) var(--faq-easing);
-	}
-	details[open]:not(.enhanced) .faq-chevron,
-	details[data-expanded='true'] .faq-chevron {
-		transform: rotate(180deg);
-	}
-
-	details[data-expanded='false'] {
-		--faq-duration: 180ms;
-	}
-	.enhanced .answer {
-		display: grid;
-		grid-template-rows: 0fr;
-		opacity: 0;
-		transition:
-			grid-template-rows var(--faq-duration) var(--faq-easing),
-			opacity var(--faq-duration) var(--faq-easing);
-	}
-	.enhanced[data-expanded='true'] .answer {
-		grid-template-rows: 1fr;
-		opacity: 1;
-	}
-	.answer-inner {
-		min-height: 0;
-		overflow: hidden;
 	}
 
 	@media (max-width: 47.999rem) {
 		.faq {
 			grid-template-columns: minmax(0, 1fr);
 		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.enhanced .answer,
-		.faq-chevron {
-			transition: none;
-		}
-	}
-
-	p {
-		max-width: 48rem;
-		margin: 0;
-		padding-block-end: var(--space-lg);
-		padding-inline-end: var(--space-2xl);
-		color: var(--color-muted);
-		line-height: 1.75;
-		text-wrap: pretty;
 	}
 </style>

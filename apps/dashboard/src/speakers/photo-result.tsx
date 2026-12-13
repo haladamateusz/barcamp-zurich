@@ -1,3 +1,4 @@
+import { Notice } from '@barcamp-zurich/ui/notice';
 import { useLocation } from '@solidjs/router';
 import { Show } from 'solid-js';
 
@@ -6,7 +7,9 @@ export function PhotoResult() {
 	const result = () => new URLSearchParams(location.search).get('photo');
 	return (
 		<Show when={result() === 'saved' || result() === 'removed'}>
-			<p role="status">Speaker photo {result() === 'saved' ? 'saved' : 'removed'}.</p>
+			<Notice role="status" variant="inline">
+				Speaker photo {result() === 'saved' ? 'saved' : 'removed'}.
+			</Notice>
 		</Show>
 	);
 }

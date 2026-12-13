@@ -1,3 +1,7 @@
+import { Notice } from '@barcamp-zurich/ui/notice';
+import { ExternalLink, ExternalLinkIcon } from '@barcamp-zurich/ui/external-link';
+import { ActionButton } from '@barcamp-zurich/ui/action-button';
+import { ToggleSwitch } from '@barcamp-zurich/ui/toggle-switch';
 import { createSignal, For, Show } from 'solid-js';
 import type { DashboardEvent } from '../../../../shared/dashboard-contracts';
 import { errorMessage, request } from '../api';
@@ -51,7 +55,9 @@ export function Participation(props: {
 				Participation controls
 			</h2>
 			<Show when={error()}>
-				<p role="alert">{error()}</p>
+				<Notice role="alert" tone="error" variant="inline">
+					{error()}
+				</Notice>
 			</Show>
 			<div class="participation-switches">
 				<For each={switches}>
@@ -85,22 +91,15 @@ export function Participation(props: {
 														class="participation-form-unavailable"
 														title={`Enable ${formName} to be able to access ${formName} url`}
 													>
-														<FormLinkIcon />
+														<ExternalLinkIcon class="participation-form-icon" />
 													</span>
 												</>
 											}
 										>
 											{(link) => (
-												<a
-													class="participation-form-link"
-													href={link()}
-													target="_blank"
-													rel="noopener noreferrer"
-												>
+												<ExternalLink href={link()} newTab rel="noopener noreferrer">
 													{label}
-													<FormLinkIcon />
-													<span class="visually-hidden"> (opens in a new tab)</span>
-												</a>
+												</ExternalLink>
 											)}
 										</Show>
 										<span class="switch-state">
@@ -122,7 +121,8 @@ export function Participation(props: {
 										}
 									>
 										{(link) => (
-											<a
+											<ActionButton
+												unstyled
 												class="participation-qr"
 												href={`${link()}/qr`}
 												target="_blank"
@@ -131,25 +131,19 @@ export function Participation(props: {
 												title={control.linkLabel}
 											>
 												<QrIcon />
-											</a>
+											</ActionButton>
 										)}
 									</Show>
-									<button
+									<ToggleSwitch
 										class="participation-toggle"
-										type="button"
-										role="switch"
-										aria-checked={value() === 1 ? 'true' : 'false'}
-										aria-label={label}
-										aria-disabled={reason() || pending() ? 'true' : undefined}
+										label={label}
+										checked={value() === 1}
+										disabled={!!reason()}
+										busy={!reason() && !!pending()}
 										title={props.canChange ? undefined : reason()}
-										data-saving={!reason() && pending() ? '' : undefined}
-										aria-describedby={reason() ? reasonId : undefined}
-										onClick={() => {
-											if (!reason()) void toggle(setting, value() !== 1);
-										}}
-									>
-										<span class="switch-track" aria-hidden="true"></span>
-									</button>
+										descriptionId={reason() ? reasonId : undefined}
+										onChange={(checked) => void toggle(setting, checked)}
+									/>
 								</div>
 								<Show when={reason()}>
 									<span class="visually-hidden" id={reasonId}>
@@ -162,27 +156,6 @@ export function Participation(props: {
 				</For>
 			</div>
 		</section>
-	);
-}
-
-function FormLinkIcon() {
-	return (
-		<svg
-			class="participation-form-icon"
-			width="18"
-			height="18"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.75"
-			aria-hidden="true"
-		>
-			<path
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				d="M13.5 6H18m0 0v4.5M18 6l-7.5 7.5M10.5 7.5H7.125A1.125 1.125 0 0 0 6 8.625v8.25A1.125 1.125 0 0 0 7.125 18h8.25a1.125 1.125 0 0 0 1.125-1.125V13.5"
-			/>
-		</svg>
 	);
 }
 

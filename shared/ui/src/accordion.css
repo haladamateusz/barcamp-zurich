@@ -1,0 +1,87 @@
+.ui-accordion-item {
+	border-bottom: 1px solid var(--content-border, var(--color-border));
+}
+
+.ui-accordion-heading {
+	margin: 0;
+	font: inherit;
+}
+
+.ui-accordion-trigger {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-lg);
+	inline-size: 100%;
+	min-block-size: 44px;
+	padding: var(--space-lg) 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: 500;
+	line-height: 1.5;
+	text-align: start;
+	cursor: pointer;
+}
+
+.ui-accordion-trigger:is(:hover, :focus-visible) {
+	color: var(--color-brand);
+}
+
+summary.ui-accordion-trigger {
+	display: list-item;
+	list-style-position: inside;
+}
+
+.ui-accordion-chevron {
+	inline-size: 1.5rem;
+	block-size: 1.5rem;
+	flex-shrink: 0;
+}
+
+.ui-accordion-trigger[data-expanded] .ui-accordion-chevron {
+	transform: rotate(180deg);
+}
+
+.ui-accordion-panel {
+	display: grid;
+	grid-template-rows: 0fr;
+	opacity: 0;
+}
+
+.ui-accordion-panel[data-expanded] {
+	grid-template-rows: 1fr;
+	opacity: 1;
+}
+
+.ui-accordion-panel-inner {
+	min-block-size: 0;
+	overflow: hidden;
+}
+
+.ui-accordion-panel-inner p {
+	max-inline-size: 48rem;
+	margin: 0;
+	padding-block-end: var(--space-lg);
+	padding-inline-end: var(--space-2xl);
+	color: var(--color-muted);
+	line-height: 1.75;
+	text-wrap: pretty;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.ui-accordion-chevron {
+		transition: transform 240ms ease-out;
+	}
+
+	.ui-accordion-panel {
+		transition:
+			grid-template-rows 180ms ease-out,
+			opacity 180ms ease-out;
+	}
+
+	.ui-accordion-panel[data-expanded] {
+		transition-duration: 240ms;
+	}
+}

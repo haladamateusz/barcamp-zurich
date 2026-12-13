@@ -1,0 +1,5 @@
+.event-icon {
+	flex: none;
+	inline-size: var(--event-icon-size, 1rem);
+	block-size: 1lh;
+}

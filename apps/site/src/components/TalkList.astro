@@ -1,4 +1,6 @@
 ---
+import { ScrollList } from '@barcamp-zurich/ui/scroll-list';
+
 interface Props {
 	count: number;
 	label: string;
@@ -10,43 +12,27 @@ const visibleRows = 5;
 const overflow = count > visibleRows;
 ---
 
-{/* eslint-disable astro/jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to focus the scroll region. */}
-<div
+<ScrollList
 	class="talk-list"
+	{label}
+	scrollable={overflow || fitViewport}
+	focusable={overflow || (fitViewport && count > 0)}
 	data-talk-list={visibleRows}
 	data-fit-viewport={fitViewport ? '' : undefined}
 	data-overflow={overflow ? '' : undefined}
-	role="region"
-	aria-label={label}
-	tabindex={overflow || (fitViewport && count > 0) ? 0 : undefined}
+	style={{ '--visible-rows': String(visibleRows) }}
 >
-	{/* eslint-disable-next-line astro/jsx-a11y/no-redundant-roles -- Safari can omit list semantics when list-style is none. */}
-	<ul role="list">
-		<slot />
-	</ul>
-</div>
-{/* eslint-enable astro/jsx-a11y/no-noninteractive-tabindex */}
+	<slot />
+</ScrollList>
 
-<style define:vars={{ 'visible-rows': visibleRows }}>
-	ul {
-		display: grid;
-		gap: var(--space-sm);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	[data-overflow] {
+<style is:global>
+	.talk-list[data-overflow]:not([data-fit-viewport]) {
 		max-block-size: calc(
 			var(--visible-rows) * (var(--row-size) + var(--space-sm)) - var(--space-sm)
 		);
 	}
 
-	[data-fit-viewport] {
-		max-block-size: none;
-	}
-
-	[data-fit-viewport]:has(li) {
+	.talk-list[data-fit-viewport]:has(li) {
 		min-block-size: var(--row-size);
 	}
 
@@ -54,16 +40,14 @@ const overflow = count > visibleRows;
 		--row-size: var(--talk-row-size, 5rem);
 	}
 
-	:is([data-overflow], [data-fit-viewport]) {
-		overflow-y: auto;
+	.talk-list[data-scrollable] {
 		overflow-anchor: none;
-		scrollbar-gutter: stable;
 	}
 
-	[data-overflow] ul > :global(li > *) {
+	.talk-list[data-overflow] > ul > li > * {
 		min-block-size: var(--row-size);
 	}
-	[data-virtual] ul > :global(li) {
+	.talk-list[data-virtual] > ul > li {
 		block-size: var(--row-size);
 	}
 </style>

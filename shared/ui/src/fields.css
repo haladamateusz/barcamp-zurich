@@ -1,0 +1,133 @@
+.ui-field {
+	display: grid;
+	gap: var(--space-sm);
+	min-inline-size: 0;
+}
+
+.ui-field-control {
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	min-block-size: 2.75rem;
+	padding: var(--space-sm);
+	border: 1px solid var(--color-border);
+	border-radius: 0.375rem;
+	background: var(--color-surface);
+	color: var(--color-text);
+	font: inherit;
+}
+
+.ui-field-control[aria-invalid='true'] {
+	border-color: var(--color-danger);
+}
+
+.ui-field-optional {
+	color: var(--color-muted);
+	font-weight: 400;
+}
+
+.ui-field-error {
+	font-size: 0.875rem;
+	line-height: 1.55;
+}
+
+.ui-field-trigger {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-sm);
+	text-align: start;
+	cursor: pointer;
+}
+
+.ui-field-trigger:disabled {
+	color: var(--color-muted);
+	cursor: default;
+}
+
+.ui-field-icon {
+	flex: none;
+	display: inline-flex;
+}
+
+.ui-field-popup {
+	box-sizing: border-box;
+	max-inline-size: calc(100vw - var(--space-lg));
+	border: 1px solid var(--color-border);
+	border-radius: 0.625rem;
+	background: var(--color-surface);
+	color: var(--color-text);
+	box-shadow:
+		0 4px 12px rgb(0 0 0 / 12%),
+		0 12px 32px rgb(0 0 0 / 10%);
+}
+
+.ui-select-options {
+	overflow-y: auto;
+	max-block-size: min(16rem, var(--kb-popper-content-available-height, 16rem));
+	margin: 0;
+	padding: var(--space-xs);
+	list-style: none;
+}
+
+.ui-select-option {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--space-sm);
+	min-block-size: 2.75rem;
+	align-items: center;
+	padding: var(--space-xs) var(--space-sm);
+	border-radius: 0.375rem;
+	cursor: pointer;
+}
+
+.ui-select-option[data-highlighted] {
+	background: var(--content-tint);
+}
+
+.ui-date-popup {
+	padding: var(--space-sm);
+}
+
+.ui-calendar-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-sm);
+	font-weight: 600;
+}
+
+.ui-calendar-grid {
+	border-spacing: 0;
+	text-align: center;
+}
+
+.ui-calendar-grid th {
+	padding-block: var(--space-xs);
+	color: var(--color-muted);
+	font-size: 0.75rem;
+	font-weight: 500;
+}
+
+.ui-calendar-button {
+	display: inline-grid;
+	place-items: center;
+	inline-size: clamp(2rem, 11vw, 2.75rem);
+	aspect-ratio: 1;
+	padding: 0;
+	border: 0;
+	border-radius: 0.375rem;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.ui-calendar-button:hover,
+.ui-calendar-button[data-today] {
+	background: var(--content-tint);
+}
+
+.ui-calendar-button[data-selected] {
+	background: var(--color-action);
+	color: var(--color-action-text);
+}

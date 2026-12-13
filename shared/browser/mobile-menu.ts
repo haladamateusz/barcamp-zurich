@@ -5,8 +5,9 @@ export function attachMobileMenu(menu: HTMLDetailsElement) {
 	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	let closingTimer: ReturnType<typeof setTimeout> | undefined;
 	menu.classList.add('is-enhanced');
-	panel.inert = true;
-	summary.setAttribute('aria-expanded', 'false');
+	menu.toggleAttribute('data-expanded', menu.open);
+	panel.inert = !menu.open;
+	summary.setAttribute('aria-expanded', String(menu.open));
 
 	function setOpen(open: boolean, immediate = false) {
 		clearTimeout(closingTimer);
