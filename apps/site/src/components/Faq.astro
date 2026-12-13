@@ -124,11 +124,17 @@ const questions = [
 
 <style>
 	.faq {
-		width: 50%;
-		margin-inline: auto;
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		align-items: start;
+		gap: var(--space-md) var(--space-xl);
 		--faq-duration: 240ms;
 		--faq-easing: ease-out;
 		padding-block-start: var(--content-section-gap);
+	}
+
+	.faq > .content-heading {
+		margin: 0;
 	}
 
 	details {
@@ -190,7 +196,7 @@ const questions = [
 
 	@media (max-width: 47.999rem) {
 		.faq {
-			width: 100%;
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
