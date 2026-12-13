@@ -1,26 +1,54 @@
 {
-  "version": 2,
   "skills": {
+    "agent-loops": {
+      "commit": "2fc31b02008abba7db0f8dda0b4138fbd928f82a",
+      "computedHash": "8577c82ea98108b32b88ade02aaecbddb21a278166638eac2e679c6855574412",
+      "skillPath": "packages/diagnostics/skills/agent-loops/SKILL.md",
+      "source": "solidjs/solid",
+      "sourceType": "github"
+    },
     "cloudflare": {
-      "source": "cloudflare/skills",
       "commit": "ff191de7d903788eceaf516a514ae7d3b56b924a",
-      "sourceType": "github",
+      "computedHash": "c87fdf5939f1c0b86dc895af18dbff1be369707fc3f1cd9cc038c3c3be5c694f",
       "skillPath": "skills/cloudflare/SKILL.md",
-      "computedHash": "c87fdf5939f1c0b86dc895af18dbff1be369707fc3f1cd9cc038c3c3be5c694f"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     },
     "frameworks-on-cloudflare": {
-      "source": "cloudflare/skills",
       "commit": "ff191de7d903788eceaf516a514ae7d3b56b924a",
-      "sourceType": "github",
+      "computedHash": "2e327d257090fa5e9202c9cb3ac20eae51fa6f069d3a4b1c56a7e3a5d4dfc5bb",
       "skillPath": "skills/frameworks-on-cloudflare/SKILL.md",
-      "computedHash": "2e327d257090fa5e9202c9cb3ac20eae51fa6f069d3a4b1c56a7e3a5d4dfc5bb"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
+    },
+    "reactivity-diagnostics": {
+      "commit": "2fc31b02008abba7db0f8dda0b4138fbd928f82a",
+      "computedHash": "c7971ef7dbc5ca1b417f80177e2f36bc6e039afe460a4a48ab37147dcc845550",
+      "skillPath": "packages/solid/skills/reactivity-diagnostics/SKILL.md",
+      "source": "solidjs/solid",
+      "sourceType": "github"
+    },
+    "server-components": {
+      "commit": "2fc31b02008abba7db0f8dda0b4138fbd928f82a",
+      "computedHash": "3fea3c3443b4c56a0e405e50626c576b7f9398a19599c1b2dc54843ce02c49b0",
+      "skillPath": "packages/web/skills/server-components/SKILL.md",
+      "source": "solidjs/solid",
+      "sourceType": "github"
+    },
+    "solid-2.0": {
+      "commit": "2fc31b02008abba7db0f8dda0b4138fbd928f82a",
+      "computedHash": "78419b4ce9dc2c12163c825ca532a05887cc8ddc2ca9a40cad3381828d64d0d4",
+      "skillPath": "packages/solid/skills/solid-2.0/SKILL.md",
+      "source": "solidjs/solid",
+      "sourceType": "github"
     },
     "workers-best-practices": {
-      "source": "cloudflare/skills",
       "commit": "ff191de7d903788eceaf516a514ae7d3b56b924a",
-      "sourceType": "github",
+      "computedHash": "7f941bbc549454872a4c7c261bf75a1ef7aaa69666bc85cec91e97cf40c11cc6",
       "skillPath": "skills/workers-best-practices/SKILL.md",
-      "computedHash": "7f941bbc549454872a4c7c261bf75a1ef7aaa69666bc85cec91e97cf40c11cc6"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
