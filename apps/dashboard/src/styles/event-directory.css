@@ -91,6 +91,9 @@
 }
 
 :where(.events) .event-timeline {
+	--timeline-dot-size: var(--space-sm);
+	--timeline-dot-center: calc(var(--timeline-dot-size) / 2);
+
 	margin: var(--space-xl) 0 var(--space-md);
 	padding: 0;
 	list-style: none;
@@ -116,7 +119,7 @@
 }
 
 :where(.events) .event-timeline li::before {
-	inset-block: 0;
+	inset-block: var(--timeline-dot-center) calc(-1 * var(--timeline-dot-center));
 	inline-size: 1px;
 	background: repeating-linear-gradient(
 		to bottom,
@@ -126,13 +129,14 @@
 }
 
 :where(.events) .event-timeline li:last-child::before {
+	inset-block-end: 0;
 	mask-image: linear-gradient(to bottom, black, transparent calc(100% - var(--card-padding)));
 }
 
 :where(.events) .event-timeline li::after {
 	inset-block-start: 0;
-	inline-size: var(--space-sm);
-	block-size: var(--space-sm);
+	inline-size: var(--timeline-dot-size);
+	block-size: var(--timeline-dot-size);
 	border-radius: 50%;
 	background: var(--color-muted);
 	box-shadow: 0 0 0 3px var(--color-page);
@@ -193,6 +197,55 @@
 	display: flex;
 	align-items: flex-start;
 	gap: var(--space-xs);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:where(.events) .event-timeline {
+		--timeline-stagger: 150ms;
+	}
+
+	:where(.events) .event-timeline li {
+		--timeline-delay: calc(var(--timeline-index) * var(--timeline-stagger));
+	}
+
+	:where(.events) .event-timeline li::before {
+		animation: event-timeline-draw var(--timeline-stagger) linear var(--timeline-delay) backwards;
+	}
+
+	:where(.events) .event-timeline li::after {
+		animation: event-timeline-dot 120ms ease-out var(--timeline-delay) backwards;
+	}
+
+	:where(.events) .event-timeline li > :is(.event-date, .event-details) {
+		animation: event-timeline-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) var(--timeline-delay)
+			backwards;
+	}
+
+	@keyframes event-timeline-draw {
+		from {
+			clip-path: inset(0 0 100% 0);
+		}
+		to {
+			clip-path: inset(0);
+		}
+	}
+
+	@keyframes event-timeline-dot {
+		from {
+			opacity: 0;
+		}
+	}
+
+	@keyframes event-timeline-enter {
+		from {
+			opacity: 0;
+			transform: translateY(-20px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
 }
 
 @media (max-width: 40rem) {

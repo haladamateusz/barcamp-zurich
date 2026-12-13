@@ -922,6 +922,61 @@ test('keeps the selected event view when an earlier request is delayed', async (
 	await expect(pastEvent).toHaveCount(0);
 });
 
+test('replays the staggered timeline entrance when switching event views', async ({
+	page,
+	worker,
+}) => {
+	const { dashboard, db, token } = worker;
+	await addUpcomingEvent(db, 'First upcoming event', '2099-03-01T17:00:00Z');
+	await addUpcomingEvent(db, 'Second upcoming event', '2099-03-02T17:00:00Z');
+	await addUpcomingEvent(db, 'First past event', '2020-03-02T17:00:00Z');
+	await addUpcomingEvent(db, 'Second past event', '2020-03-01T17:00:00Z');
+	await page.context().setExtraHTTPHeaders({ 'Cf-Access-Jwt-Assertion': token });
+	await skipFonts(page);
+	await page.addInitScript(() => {
+		document.addEventListener('animationstart', (event) => {
+			if (
+				event.animationName === 'event-timeline-enter' &&
+				event.target.matches('.event-details')
+			) {
+				event.target.dataset.entranceStarted = 'true';
+			}
+			if (event.animationName === 'event-timeline-draw' && event.pseudoElement === '::before') {
+				event.target.dataset.lineStarted = 'true';
+			}
+		});
+	});
+	await page.goto(new URL('/events', dashboard).href);
+
+	const views = page.getByRole('navigation', { name: 'Event views' });
+	const rows = page.locator('.event-timeline > li');
+	for (const view of ['Past', 'Upcoming', 'Past']) {
+		await views.getByRole('link', { name: view }).click();
+		const firstEvent = page.getByRole('link', { name: `First ${view.toLowerCase()} event` });
+		await expect(firstEvent).toHaveAttribute('data-entrance-started', 'true');
+		await expect(rows.first()).toHaveAttribute('data-line-started', 'true');
+		await expect(rows.nth(1).locator('.event-details')).toHaveCSS('animation-delay', '0.15s');
+		const timing = await rows.evaluateAll(([first, second]) => {
+			const line = getComputedStyle(first, '::before');
+			return {
+				lineArrival: parseFloat(line.animationDelay) + parseFloat(line.animationDuration),
+				dotEntrance: parseFloat(getComputedStyle(second, '::after').animationDelay),
+			};
+		});
+		expect(timing).toEqual({ lineArrival: 0.15, dotEntrance: 0.15 });
+	}
+
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await views.getByRole('link', { name: 'Upcoming' }).click();
+	await expect(page.getByRole('link', { name: 'First upcoming event' })).toHaveCSS(
+		'animation-name',
+		'none',
+	);
+	expect(
+		await rows.first().evaluate((row) => getComputedStyle(row, '::before').animationName),
+	).toBe('none');
+});
+
 test('creates, edits, controls and removes an event from Solid', async ({ page, worker }) => {
 	const { url, db, token } = worker;
 	const dash = new URL(url);

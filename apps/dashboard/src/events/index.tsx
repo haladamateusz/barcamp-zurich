@@ -88,11 +88,11 @@ const timelineTime = new Intl.DateTimeFormat('en-GB', {
 	timeStyle: 'short',
 });
 
-function TimelineItem(props: { event: EventSummary }) {
+function TimelineItem(props: { event: EventSummary; index: number }) {
 	const start = () => new Date(props.event.starts_at * 1000);
 	const titleId = `event-${props.event.id}`;
 	return (
-		<li>
+		<li style={{ '--timeline-index': props.index }}>
 			<time class="event-date" datetime={start().toISOString()}>
 				<span>{timelineDate.format(start())}</span> {timelineYear.format(start())}
 			</time>
@@ -156,7 +156,9 @@ export function Events() {
 						{(result) =>
 							result().events.length ? (
 								<ol class="event-timeline" role="list">
-									<For each={result().events}>{(event) => <TimelineItem event={event} />}</For>
+									<For each={result().events}>
+										{(event, index) => <TimelineItem event={event} index={index()} />}
+									</For>
 								</ol>
 							) : (
 								<div class="events-empty">
