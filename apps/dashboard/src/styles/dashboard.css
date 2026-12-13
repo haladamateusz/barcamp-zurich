@@ -198,10 +198,6 @@ main section > p {
 	line-height: var(--leading-control);
 }
 
-.participation-form-icon {
-	margin-inline-start: var(--space-xs);
-}
-
 .participation-form-unavailable .participation-form-icon {
 	color: var(--color-muted);
 	opacity: 0.5;

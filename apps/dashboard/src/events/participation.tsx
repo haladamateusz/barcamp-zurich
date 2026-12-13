@@ -87,6 +87,7 @@ export function Participation(props: {
 											fallback={
 												<>
 													{label}
+													{'\u00a0'}
 													<span
 														class="participation-form-unavailable"
 														title={`Enable ${formName} to be able to access ${formName} url`}
