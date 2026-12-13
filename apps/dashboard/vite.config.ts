@@ -22,6 +22,9 @@ export default defineConfig(({ command }) => ({
 		port: 5173,
 		strictPort: true,
 		proxy: {
+			'/venue-logos/': {
+				target: 'http://localhost:4321',
+			},
 			'/dashboard/speaker-photos/': {
 				target: 'http://localhost:4321',
 				headers: { Host: 'dash.localhost:4321' },
