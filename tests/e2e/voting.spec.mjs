@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { setTimeout } from 'node:timers/promises';
 import { expect, test as base } from '@playwright/test';
 import { addPollTalks, openPoll, stubTurnstile, withVotingWorker } from './worker.mjs';
 
@@ -494,6 +495,9 @@ test('submits talks, rate-limits the sixth submission, and animates live votes',
 	await test.step('Accept five submissions and show the rate limit for the sixth', async () => {
 		await stubTurnstile(page);
 		await page.goto(submission, { waitUntil: 'domcontentloaded' });
+		// Miniflare resets the submission counter at each wall-clock minute boundary.
+		const timeLeftInWindow = 60_000 - (Date.now() % 60_000);
+		if (timeLeftInWindow < 10_000) await setTimeout(timeLeftInWindow);
 		for (const title of titles) {
 			const response = await submitTalk(page, title);
 			expect(response.status()).toBe(201);
