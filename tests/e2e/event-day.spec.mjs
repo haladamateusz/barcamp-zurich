@@ -58,7 +58,7 @@ const test = base.extend({
 	},
 });
 
-async function addUpcomingEvent(db, title, startsAt) {
+async function addUpcomingEvent(db, title, startsAt, visibility = 1) {
 	const venue = await db
 		.prepare(
 			"INSERT INTO venues (title, street, city) VALUES ('Event Hall', 'Teststrasse 10', 'Zürich') RETURNING id",
@@ -66,9 +66,9 @@ async function addUpcomingEvent(db, title, startsAt) {
 		.first();
 	return db
 		.prepare(
-			'INSERT INTO events (title, starts_at, venue_id, public) VALUES (?, ?, ?, 1) RETURNING id',
+			'INSERT INTO events (title, starts_at, venue_id, public) VALUES (?, ?, ?, ?) RETURNING id',
 		)
-		.bind(title, Date.parse(startsAt) / 1000, venue.id)
+		.bind(title, Date.parse(startsAt) / 1000, venue.id, visibility)
 		.first('id');
 }
 
@@ -146,6 +146,49 @@ test('rejects invalid dashboard settings writes without changing the event', asy
 	const accepted = await request.patch(endpoint, { headers, data: enabled });
 	expect(accepted.status()).toBe(204);
 	expect(await readSetting()).toBe(1);
+});
+
+test('can retry opening voting after a dashboard settings save fails', async ({
+	organizer,
+	worker,
+}) => {
+	const { db, dashboard } = worker;
+	const title = 'Voting switch retry';
+	const eventId = await addUpcomingEvent(db, title, '2099-01-01T18:00:00Z');
+	const pollId = await db
+		.prepare('INSERT INTO polls (event_id, voting_open) VALUES (?, 0) RETURNING id')
+		.bind(eventId)
+		.first('id');
+	const eventUrl = new URL(`/events/${eventId}`, dashboard).href;
+	await organizer.goto(eventUrl);
+	await expect(organizer.getByRole('heading', { name: title })).toBeVisible();
+	const participation = organizer.getByRole('region', { name: 'Participation controls' });
+	const voting = participation.getByRole('switch', { name: 'Voting', exact: true });
+	const form = participation.getByRole('link', { name: 'Voting (opens in a new tab)' });
+	const qr = participation.getByRole('link', { name: 'Open voting QR code' });
+	const alert = participation.getByRole('alert');
+	await expect(voting).not.toBeChecked();
+	await organizer.route(
+		`**/api/events/${eventId}/settings`,
+		(route) => route.fulfill({ status: 503 }),
+		{ times: 1 },
+	);
+
+	await voting.click();
+	await expect(alert).toHaveText('The switch could not be saved. Try again.');
+	await expect(voting).toBeEnabled();
+	await expect(voting).not.toBeChecked();
+	await expect(form).toHaveCount(0);
+	await expect(qr).toHaveAttribute('aria-disabled', 'true');
+
+	await voting.click();
+	await expect(voting).toBeChecked();
+	await expect(alert).toHaveCount(0);
+	await expect(form).toHaveAttribute('href', `https://barcamp.zuerich/vote/${pollId}`);
+	await expect(qr).toHaveAttribute('href', `https://barcamp.zuerich/vote/${pollId}/qr`);
+	await organizer.reload();
+	await expect(voting).toBeChecked();
+	await expect(form).toHaveAttribute('href', `https://barcamp.zuerich/vote/${pollId}`);
 });
 
 test('scopes dashboard talk updates and removal to the event in the URL', async ({
@@ -642,14 +685,49 @@ test('shows the nearest public event with local time, directions, and Meetup RSV
 	const event = page.getByRole('region', { name: 'Next Barcamp' });
 	await expect(event.getByRole('heading')).toHaveText('Next Barcamp');
 	await expect(event.locator('time')).toHaveText('19 February 2099 at 18:00');
-	const directions = event.getByRole('link', { name: 'Event Hall, Teststrasse 10, Zürich' });
+	await expect(event.getByText('Event Hall', { exact: true })).toBeVisible();
+	const location = page.getByRole('region', { name: 'Where do we meet?' });
+	const directions = location.getByRole('link', { name: /Tellstrasse 31/ });
+	await expect(directions).toBeVisible();
 	const maps = new URL(await directions.getAttribute('href'));
 	expect(maps.origin + maps.pathname).toBe('https://www.google.com/maps/search/');
-	expect(maps.searchParams.get('query')).toBe('Event Hall, Teststrasse 10, Zürich');
+	expect(maps.searchParams.get('query')).toBe('Tellstrasse 31, Zürich');
 	await expect(event.getByRole('link', { name: 'RSVP on Meetup' })).toHaveAttribute(
 		'href',
 		'https://www.meetup.com/barcamp-zurich/events/',
 	);
+});
+
+test('publishes and unpublishes the next event on the public homepage', async ({
+	page,
+	organizer,
+	worker,
+}) => {
+	const { url, db, dashboard } = worker;
+	const title = 'A Barcamp announced from the dashboard';
+	const eventId = await addUpcomingEvent(db, title, '2099-07-05T16:00:00Z', 0);
+	await skipFonts(page);
+	await page.goto(url.href);
+	const nextEvent = page.getByRole('region', { name: 'Next event', exact: true });
+	const follow = nextEvent.getByRole('link', { name: 'Follow on Meetup' });
+	await expect(follow).toBeVisible();
+
+	await organizer.goto(new URL(`/events/${eventId}`, dashboard).href);
+	await setVisibility(organizer, 'Public');
+	await page.reload();
+	const published = page.getByRole('region', { name: title });
+	await expect(published.getByRole('heading', { name: title })).toBeVisible();
+	await expect(published.locator('time')).toHaveText('5 July 2099 at 18:00');
+	await expect(published.getByRole('link', { name: 'RSVP on Meetup' })).toHaveAttribute(
+		'href',
+		'https://www.meetup.com/barcamp-zurich/events/',
+	);
+
+	await setVisibility(organizer, 'Draft');
+	await page.reload();
+	await expect(published).toHaveCount(0);
+	await expect(nextEvent.getByText('The next event will be announced soon.')).toBeVisible();
+	await expect(follow).toHaveAttribute('href', 'https://www.meetup.com/barcamp-zurich/');
 });
 
 test('removing a talk updates live rankings and leaves other votes intact', async ({

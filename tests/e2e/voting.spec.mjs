@@ -749,6 +749,63 @@ test('records one ballot per browser and rejects a mixed-event ballot atomically
 	await expect(secondTab.getByRole('heading', { name: 'Vote Recorded' })).toBeVisible();
 });
 
+test('preserves a talk draft while an expired Turnstile token refreshes', async ({
+	page,
+	worker,
+}) => {
+	const { url, db } = worker;
+	const { id: pollId } = await openPoll(db);
+	await skipExternalFonts(page);
+	await page.route(
+		'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+		(route) =>
+			route.fulfill({
+				contentType: 'application/javascript',
+				body: `window.turnstile = {
+				render(element, options) {
+					document.addEventListener('expire-test-token', options['expired-callback'], { once: true });
+					this.verify = () => options.callback('test-' + options.cData);
+					options.callback('expired-' + options.cData);
+					return 'test-widget';
+				},
+				reset() {
+					document.addEventListener('refresh-test-token', this.verify, { once: true });
+				},
+			};`,
+			}),
+	);
+
+	await page.goto(new URL(`/submit-talk/${pollId}`, url).href);
+	const title = 'A talk drafted before verification expired';
+	const talkTitle = page.getByRole('textbox', { name: 'Talk title' });
+	const speaker = page.getByRole('textbox', { name: 'Speaker name' });
+	const submit = page.getByRole('button', { name: 'Submit talk', exact: true });
+	await talkTitle.fill(title);
+	await speaker.fill('Test Speaker');
+	await expect(submit).toBeEnabled();
+
+	await page.evaluate(() => document.dispatchEvent(new Event('expire-test-token')));
+	await expect(submit).toBeDisabled();
+	await expect(talkTitle).toHaveValue(title);
+	await expect(speaker).toHaveValue('Test Speaker');
+
+	await page.evaluate(() => document.dispatchEvent(new Event('refresh-test-token')));
+	await expect(submit).toBeEnabled();
+	const [response] = await Promise.all([
+		page.waitForResponse(new URL('/api/submissions', url).href),
+		submit.click(),
+	]);
+	expect(response.status()).toBe(201);
+	await expect(page.getByRole('heading', { name: 'Talk Submitted' })).toBeVisible();
+	const talks = await db
+		.prepare(
+			'SELECT talks.title FROM talks JOIN polls ON polls.event_id = talks.event_id WHERE polls.id = ?',
+		)
+		.bind(pollId)
+		.all();
+	expect(talks.results).toEqual([{ title }]);
+});
+
 test('confirms a talk on retry when its successful response was lost', async ({ page, worker }) => {
 	const { url, db } = worker;
 	const { id: pollId } = await openPoll(db);
