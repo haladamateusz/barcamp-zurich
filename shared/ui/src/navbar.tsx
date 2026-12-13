@@ -76,10 +76,12 @@ export function Navbar(props: NavbarProps) {
 		};
 	});
 
+	// Render the top-of-page state before the scroll listeners are attached.
 	return (
 		<div
 			class="site-navbar"
 			data-site-navbar=""
+			data-at-top=""
 			ref={(element) => {
 				navbar = element;
 			}}
