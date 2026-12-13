@@ -78,13 +78,13 @@
 	justify-self: end;
 	padding-inline-end: var(--space-sm);
 }
-:where(.site-header) .desktop-first-name,
-:where(.site-header) .mobile-first-name {
+:where(.site-header) .desktop-account-label,
+:where(.site-header) .mobile-account-label {
 	margin: 0;
 	color: var(--color-muted);
 	font-size: 0.875rem;
 }
-:where(.site-header) .desktop-first-name {
+:where(.site-header) .desktop-account-label {
 	justify-self: end;
 	padding-inline-end: var(--space-md);
 	max-inline-size: 100%;
@@ -108,7 +108,7 @@
 		padding: var(--space-md) var(--space-md);
 	}
 	:where(.site-header) .desktop-nav,
-	:where(.site-header) .desktop-first-name,
+	:where(.site-header) .desktop-account-label,
 	:where(.site-header) .desktop-socials {
 		display: none;
 	}
@@ -207,7 +207,7 @@
 		border: 0;
 		border-top: 1px solid var(--color-border);
 	}
-	:where(.site-header) .mobile-first-name {
+	:where(.site-header) .mobile-account-label {
 		padding: var(--space-sm) var(--space-md);
 		overflow-wrap: anywhere;
 	}

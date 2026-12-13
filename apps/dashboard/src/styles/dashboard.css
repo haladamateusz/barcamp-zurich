@@ -9,8 +9,8 @@
 		padding-inline: var(--space-sm);
 	}
 
-	.dashboard-header .desktop-first-name {
-		max-inline-size: 8rem;
+	.dashboard-header .desktop-account-label {
+		max-inline-size: 12rem;
 	}
 }
 

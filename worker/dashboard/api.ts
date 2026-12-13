@@ -240,23 +240,19 @@ function apiPath(request: Request) {
 }
 
 type DashboardApi = {
-	Bindings: Env & { DASHBOARD_DISPLAY_NAMES?: string };
+	Bindings: Env;
 	Variables: { identity: DashboardIdentity; websiteOrigin: string };
 };
 
-function configuredDisplayName(namesJson: string | undefined, email: string) {
-	if (!namesJson) return;
+function maskSignInEmail(email: string) {
+	const address = email.trim();
+	const at = address.lastIndexOf('@');
+	const dot = address.lastIndexOf('.');
+	if (at < 1 || dot <= at + 1 || dot === address.length - 1) return;
 
-	try {
-		const names: unknown = JSON.parse(namesJson);
-		const key = email.trim().toLowerCase();
-		if (!names || typeof names !== 'object' || !Object.hasOwn(names, key)) return;
-
-		const name = (names as Record<string, unknown>)[key];
-		return typeof name === 'string' ? name.trim() || undefined : undefined;
-	} catch {
-		// An invalid setting leaves the Access profile and username fallbacks available.
-	}
+	const local = [...address.slice(0, at)];
+	const domain = [...address.slice(at + 1, dot)];
+	return `${local[0]}...${local.at(-1)}@${domain[0]}...${domain.at(-1)}${address.slice(dot)}`;
 }
 
 export const dashboardApi = new Hono<DashboardApi>({ getPath: apiPath });
@@ -301,18 +297,12 @@ routes
 	.get('/openapi.json', (c) => c.json(dashboardOpenApi));
 
 routes
-	.get('/session', async (c) => {
-		const { email, loadDisplayName } = c.var.identity;
-		const displayName =
-			configuredDisplayName(c.env.DASHBOARD_DISPLAY_NAMES, email) ?? (await loadDisplayName());
-		const firstName = displayName?.split(/\s+/, 1)[0];
-		const username = firstName ? undefined : email.trim().split('@', 1)[0];
-		return c.json({
-			firstName,
-			username,
+	.get('/session', (c) =>
+		c.json({
+			maskedEmail: maskSignInEmail(c.var.identity.email),
 			websiteOrigin: c.var.websiteOrigin,
-		} satisfies DashboardSession);
-	})
+		} satisfies DashboardSession),
+	)
 	.all('/session', readOnly)
 	.get('/venues', async (c) => c.json(await loadVenues()))
 	.all('/venues', readOnly)

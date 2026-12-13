@@ -3,7 +3,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { http, HttpResponse } from 'msw';
 import { withVotingWorker } from './worker.mjs';
 
-test('validates Access assertions and returns the maintainer’s first name or username', async ({
+test('validates Access assertions and masks the maintainer’s email', async ({
 	page,
 	request,
 }, testInfo) => {
@@ -11,7 +11,6 @@ test('validates Access assertions and returns the maintainer’s first name or u
 	const issuer = `https://${team}`;
 	const audience = 'dashboard-test-audience';
 	const email = 'maintainer@example.test';
-	const displayName = 'Dashboard Maintainer';
 	const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
 	const key = { ...(await exportJWK(publicKey)), kid: 'dashboard-test-key' };
 	const signedToken = (aud, expires, tokenEmail = email) =>
@@ -30,9 +29,6 @@ test('validates Access assertions and returns the maintainer’s first name or u
 	const [header, claims, signature] = valid.split('.');
 	const invalidSignature = `${header}.${claims}.${signature[0] === 'A' ? 'B' : 'A'}${signature.slice(1)}`;
 
-	let identity = () => HttpResponse.json({ email, name: displayName, ip: '192.0.2.1' });
-	let profileRequests = 0;
-	let hasExpectedCookie = false;
 	await withVotingWorker(
 		async ({ url }) => {
 			const dashboard = new URL(url);
@@ -56,37 +52,25 @@ test('validates Access assertions and returns the maintainer’s first name or u
 				maxRedirects: 0,
 			});
 			expect(deniedRedirect.status()).toBe(403);
-			expect(profileRequests).toBe(0);
-
-			const configuredToken = await signedToken(audience, '5m', 'Configured@example.test');
-			const configuredSession = await session(configuredToken);
-			expect(configuredSession.status()).toBe(200);
-			expect(await configuredSession.json()).toEqual({
-				firstName: 'Configured',
-				websiteOrigin: 'https://barcamp.zuerich',
-			});
-			expect(profileRequests).toBe(0);
 
 			const response = await session(valid);
 			expect(response.status()).toBe(200);
 			expect(response.headers()['cache-control']).toBe('private, no-store');
 			expect(await response.json()).toEqual({
-				firstName: 'Dashboard',
+				maskedEmail: 'm...r@e...e.test',
 				websiteOrigin: 'https://barcamp.zuerich',
 			});
-			expect(profileRequests).toBe(1);
-			expect(hasExpectedCookie).toBe(true);
 
-			for (const profileResponse of [
-				() => HttpResponse.json({ email }),
-				() => HttpResponse.json({ email: 'other@example.test', name: displayName }),
-				() => new HttpResponse(null, { status: 503 }),
+			for (const [address, maskedEmail] of [
+				['a@b.ch', 'a...a@b...b.ch'],
+				['maintainer@sub.example.com', 'm...r@s...e.com'],
+				['missing-domain', undefined],
 			]) {
-				identity = profileResponse;
-				const fallback = await session(valid);
-				expect(fallback.status()).toBe(200);
-				expect(await fallback.json()).toEqual({
-					username: 'maintainer',
+				const token = await signedToken(audience, '5m', address);
+				const maskedSession = await session(token);
+				expect(maskedSession.status()).toBe(200);
+				expect(await maskedSession.json()).toEqual({
+					...(maskedEmail && { maskedEmail }),
 					websiteOrigin: 'https://barcamp.zuerich',
 				});
 			}
@@ -167,17 +151,9 @@ test('validates Access assertions and returns the maintainer’s first name or u
 				DASHBOARD_HOST: 'localhost',
 				DASHBOARD_ACCESS_TEAM_DOMAIN: team,
 				DASHBOARD_ACCESS_AUD: audience,
-				DASHBOARD_DISPLAY_NAMES: JSON.stringify({
-					'configured@example.test': ' Configured Maintainer ',
-				}),
 			},
 			handlers: [
 				http.get(`${issuer}/cdn-cgi/access/certs`, () => HttpResponse.json({ keys: [key] })),
-				http.get(`${issuer}/cdn-cgi/access/get-identity`, ({ request }) => {
-					profileRequests++;
-					hasExpectedCookie = request.headers.get('cookie') === `CF_Authorization=${valid}`;
-					return identity();
-				}),
 			],
 		},
 	);

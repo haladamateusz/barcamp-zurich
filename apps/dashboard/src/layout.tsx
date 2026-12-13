@@ -7,7 +7,7 @@ import { createDashboardQuery } from './api';
 function DashboardNavbar() {
 	const location = useLocation();
 	const session = createDashboardQuery<DashboardSession>('/api/session');
-	const accountName = () => session.data?.firstName ?? session.data?.username;
+	const maskedEmail = () => session.data?.maskedEmail;
 	const websiteOrigin = () => session.data?.websiteOrigin;
 
 	let menu!: HTMLDetailsElement;
@@ -112,10 +112,10 @@ function DashboardNavbar() {
 				<nav class="desktop-nav" aria-label="Dashboard navigation">
 					<MenuItems />
 				</nav>
-				<Show when={accountName()}>
-					{(name) => (
-						<p class="desktop-first-name" title={name()}>
-							{name()}
+				<Show when={maskedEmail()}>
+					{(email) => (
+						<p class="desktop-account-label" title={email()}>
+							{email()}
 						</p>
 					)}
 				</Show>
@@ -143,11 +143,11 @@ function DashboardNavbar() {
 					</summary>
 					<nav class="mobile-panel" aria-label="Dashboard navigation">
 						<MenuItems />
-						<Show when={accountName()}>
-							{(name) => (
+						<Show when={maskedEmail()}>
+							{(email) => (
 								<>
 									<hr class="mobile-separator" />
-									<p class="mobile-first-name">{name()}</p>
+									<p class="mobile-account-label">{email()}</p>
 								</>
 							)}
 						</Show>

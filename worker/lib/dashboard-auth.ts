@@ -5,26 +5,6 @@ let cachedKeys: { issuer: string; resolve: ReturnType<typeof createRemoteJWKSet>
 
 export interface DashboardIdentity {
 	email: string;
-	loadDisplayName: () => Promise<string | undefined>;
-}
-
-async function getDisplayName(issuer: string, token: string, email: string) {
-	try {
-		const response = await fetch(new URL('/cdn-cgi/access/get-identity', issuer), {
-			headers: { Cookie: `CF_Authorization=${token}` },
-			redirect: 'manual',
-			cache: 'no-store',
-			signal: AbortSignal.timeout(1500),
-		});
-		if (!response.ok) return;
-
-		const profile = await response.json<{ email?: unknown; name?: unknown } | null>();
-		if (profile?.email === email && typeof profile.name === 'string') {
-			return profile.name.trim() || undefined;
-		}
-	} catch {
-		// Profile data is optional. The verified assertion still provides the email.
-	}
 }
 
 export async function authenticateDashboard(
@@ -43,7 +23,7 @@ export async function authenticateDashboard(
 		DASHBOARD_LOCAL_AUTH === 'true' &&
 		['localhost', '127.0.0.1', '[::1]', 'dash.localhost'].includes(hostname)
 	) {
-		return { email: 'maintainer@example.test', loadDisplayName: async () => undefined };
+		return { email: 'maintainer@example.test' };
 	}
 
 	const token = request.headers.get('Cf-Access-Jwt-Assertion');
@@ -72,8 +52,7 @@ export async function authenticateDashboard(
 		});
 
 		if (!payload.sub || typeof payload.email !== 'string' || !payload.email.trim()) return null;
-		const email = payload.email;
-		return { email, loadDisplayName: () => getDisplayName(issuer, token, email) };
+		return { email: payload.email };
 	} catch {
 		return null;
 	}

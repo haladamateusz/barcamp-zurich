@@ -55,8 +55,7 @@ export interface EventRemoved {
 }
 
 export interface DashboardSession {
-	firstName?: string;
-	username?: string;
+	maskedEmail?: string;
 	websiteOrigin: string;
 }
 

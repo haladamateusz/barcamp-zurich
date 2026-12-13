@@ -82,20 +82,8 @@ maintainer policy. Configure both Workers with the same team domain and audience
 Separate Access applications remain an option if the environments later need
 different authentication settings or audiences.
 
-### Maintainer display names
-
-If Cloudflare Access omits a maintainer's display name, open **Workers & Pages** in Cloudflare,
-select `barcamp-zurich`, and go to **Settings → Variables and Secrets**. Add a **Secret**
-named `DASHBOARD_DISPLAY_NAMES` and enter a JSON object that maps each lowercase Access
-sign-in email to its display name.
-
-```json
-{"maintainer@example.com":"Example Maintainer"}
-```
-
-Select **Deploy** to apply the setting. Add the same secret to `barcamp-zurich-dev` if
-you want it on the hosted development dashboard as well. The navbar displays the first
-word of the configured name.
+The dashboard navbar shows a masked version of the email from the verified Access session,
+such as `m...r@e...e.test`.
 
 ### Deployed development environment
 
