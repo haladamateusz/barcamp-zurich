@@ -70,18 +70,27 @@
 }
 
 .ui-select-option {
-	display: flex;
-	justify-content: space-between;
-	gap: var(--space-sm);
+	display: grid;
 	min-block-size: 2.75rem;
 	align-items: center;
 	padding: var(--space-xs) var(--space-sm);
 	border-radius: 0.375rem;
 	cursor: pointer;
+	overflow-wrap: anywhere;
 }
 
-.ui-select-option[data-highlighted] {
-	background: var(--content-tint);
+.ui-select-option[data-highlighted]:not([data-selected]) {
+	background: color-mix(in srgb, var(--color-surface), var(--color-text) 9%);
+}
+
+.ui-select-option[data-selected] {
+	background: color-mix(in srgb, var(--color-surface), var(--color-brand) 16%);
+	font-weight: 600;
+}
+
+.ui-select-option:focus-visible {
+	outline: 1px solid var(--color-muted);
+	outline-offset: -1px;
 }
 
 .ui-date-popup {

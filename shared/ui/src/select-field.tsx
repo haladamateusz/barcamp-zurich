@@ -41,7 +41,6 @@ export function SelectField(props: {
 			itemComponent={(item) => (
 				<Select.Item item={item.item} class="ui-select-option">
 					<Select.ItemLabel>{item.item.rawValue.label}</Select.ItemLabel>
-					<Select.ItemIndicator aria-hidden="true">✓</Select.ItemIndicator>
 				</Select.Item>
 			)}
 		>
