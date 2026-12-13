@@ -200,7 +200,6 @@ main section > p {
 
 .participation-form-icon {
 	margin-inline-start: var(--space-xs);
-	vertical-align: middle;
 }
 
 .participation-form-unavailable .participation-form-icon {

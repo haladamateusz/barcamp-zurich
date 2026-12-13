@@ -14,11 +14,14 @@
 }
 
 .ui-external-link-icon {
+	--_icon-size: 1.125rem;
 	display: inline-block;
 	flex: none;
-	inline-size: 1.125rem;
-	block-size: 1.125rem;
+	inline-size: var(--_icon-size);
+	block-size: var(--_icon-size);
+	/* Center on the letter body: halfway between the x-height and the capitals. */
 	vertical-align: -0.2em;
+	vertical-align: calc(0.25cap + 0.25ex - var(--_icon-size) / 2);
 }
 
 .ui-external-link-announcement {
