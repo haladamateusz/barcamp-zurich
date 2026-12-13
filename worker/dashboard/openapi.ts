@@ -366,7 +366,12 @@ export const dashboardOpenApi = {
 				speaker_photo_exists: boolean,
 				speaker_photo_upload_allowed: flag,
 			}),
-			VenueOption: object({ id: uuid, title: string, address: string }),
+			VenueOption: object({
+				id: uuid,
+				title: string,
+				address: string,
+				logo_url: nullable(string),
+			}),
 			SpeakerSummary: object({
 				id: uuid,
 				name: string,

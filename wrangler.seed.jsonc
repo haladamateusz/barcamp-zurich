@@ -12,7 +12,8 @@
 	],
 	"r2_buckets": [
 		{ "binding": "SPEAKER_PHOTOS", "bucket_name": "barcamp-zurich-speaker-photos" },
-		{ "binding": "QR_CODES", "bucket_name": "barcamp-zurich-qr-codes" }
+		{ "binding": "QR_CODES", "bucket_name": "barcamp-zurich-qr-codes" },
+		{ "binding": "VENUE_LOGOS", "bucket_name": "barcamp-zurich-venue-logos" }
 	],
 	"vars": { "DASHBOARD_WEBSITE_ORIGIN": "http://localhost:4321" },
 }

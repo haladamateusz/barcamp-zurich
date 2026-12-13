@@ -40,6 +40,11 @@
 			"bucket_name": "barcamp-zurich-speaker-photos",
 			"jurisdiction": "eu",
 		},
+		{
+			"binding": "VENUE_LOGOS",
+			"bucket_name": "barcamp-zurich-venue-logos",
+			"jurisdiction": "eu",
+		},
 	],
 	"images": {
 		"binding": "IMAGES",
@@ -105,6 +110,11 @@
 				{
 					"binding": "SPEAKER_PHOTOS",
 					"bucket_name": "barcamp-zurich-dev-speaker-photos",
+					"jurisdiction": "eu",
+				},
+				{
+					"binding": "VENUE_LOGOS",
+					"bucket_name": "barcamp-zurich-dev-venue-logos",
 					"jurisdiction": "eu",
 				},
 			],

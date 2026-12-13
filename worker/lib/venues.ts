@@ -9,7 +9,7 @@ export const venueAddress = `concat_ws(', ', nullif(venues.street, ''),
 
 export async function loadVenues() {
 	const { results } = await env.DB.prepare(
-		`SELECT id, title, ${venueAddress} AS address
+		`SELECT id, title, ${venueAddress} AS address, logo_url
 		 FROM venues ORDER BY title COLLATE NOCASE, address COLLATE NOCASE, id`,
 	).all<VenueOption>();
 	return results;

@@ -44,6 +44,7 @@ export interface VenueOption {
 	id: string;
 	title: string;
 	address: string;
+	logo_url: string | null;
 }
 
 export interface EventSaved {

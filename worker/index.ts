@@ -1,6 +1,7 @@
 import astro from '@astrojs/cloudflare/entrypoints/server';
 import { connectEventTalks, handleSolidDashboard, isDashboardAsset } from './dashboard/handler';
 import { readPollId } from './lib/talk-voting';
+import { serveVenueLogo } from './lib/serve-venue-logo';
 import { loadVoteResults } from './lib/vote-results';
 
 export { VoteResults } from './lib/vote-results-object';
@@ -9,6 +10,8 @@ const dashboardTalksPath = /^\/dashboard\/events\/([0-9a-f-]{36})\/talks$/;
 export default {
 	async fetch(request, env, ctx) {
 		const url = new URL(request.url);
+		const venueLogo = await serveVenueLogo(request, url.pathname);
+		if (venueLogo) return venueLogo;
 		if (url.hostname === env.DASHBOARD_HOST) return handleSolidDashboard(request, url, env, ctx);
 		if (isDashboardAsset(url.pathname)) return new Response(null, { status: 404 });
 		const upgrade = request.headers.get('Upgrade')?.toLowerCase() === 'websocket';
