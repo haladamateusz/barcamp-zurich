@@ -154,7 +154,7 @@ export function Speakers() {
 												<div class="speaker-info">
 													<h2>{speaker.name}</h2>
 													<p>
-														{speaker.talk_count} {speaker.talk_count === 1 ? 'talk' : 'talks'}
+														{speaker.talk_count}&nbsp;{speaker.talk_count === 1 ? 'talk' : 'talks'}
 													</p>
 												</div>
 											</a>
@@ -251,7 +251,9 @@ export function SpeakerDetails() {
 							</header>
 							<PhotoResult />
 							<section class="speaker-talks" aria-labelledby="speaker-talks-heading">
-								<h2 id="speaker-talks-heading">Assigned talks</h2>
+								<h2 class="dashboard-section-heading" id="speaker-talks-heading">
+									Assigned talks
+								</h2>
 								<Show
 									when={result().talks.length}
 									fallback={<p>No talks have been assigned to this speaker yet.</p>}

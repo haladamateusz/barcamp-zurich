@@ -61,9 +61,14 @@ function PhotoUpload(props: PhotoProps) {
 			class="photo-form"
 			enctype="multipart/form-data"
 			onSubmit={upload}
-			aria-label="Upload photo"
+			aria-labelledby="photo-upload-heading"
 		>
-			<p class="speaker-name">{props.speaker.name}</p>
+			<header class="photo-form-header">
+				<h1 class="page-heading page-heading--dashboard-section" id="photo-upload-heading">
+					Upload speaker photo
+				</h1>
+				<p>{props.speaker.name}</p>
+			</header>
 			<div
 				class="photo-field"
 				data-photo-field
@@ -78,7 +83,7 @@ function PhotoUpload(props: PhotoProps) {
 						</span>
 						<strong class="photo-choose">Choose photo</strong>
 						<p>or drag it here</p>
-						<p class="photo-hint">JPEG, PNG or WebP up to 5 MB.</p>
+						<p class="photo-hint">JPEG, PNG or WebP up to 5&nbsp;MB.</p>
 					</div>
 					<Show when={photo()}>
 						{(src) => <img class="photo-preview" data-current-photo src={src()} alt="" />}
@@ -101,7 +106,7 @@ function PhotoUpload(props: PhotoProps) {
 				</div>
 				<p class="photo-filename" data-photo-name role="status" hidden></p>
 				<span class="photo-accessible-hint" id="photo-hint">
-					JPEG, PNG or WebP up to 5 MB.
+					JPEG, PNG or WebP up to 5&nbsp;MB.
 				</span>
 				<p id="photo-drop-error" class="photo-error" role="alert" hidden></p>
 				<Show when={error()}>

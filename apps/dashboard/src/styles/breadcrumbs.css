@@ -2,7 +2,8 @@
 	inline-size: 100%;
 	margin-block-end: var(--space-md);
 	color: var(--color-muted);
-	font-size: 0.875rem;
+	font-size: var(--text-secondary);
+	line-height: var(--leading-control);
 	text-align: start;
 }
 

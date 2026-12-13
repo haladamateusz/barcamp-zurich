@@ -96,7 +96,7 @@
 	background: transparent;
 	color: var(--color-text);
 	font: inherit;
-	font-size: 0.875rem;
+	font-size: var(--text-secondary);
 	cursor: pointer;
 }
 
@@ -142,5 +142,5 @@
 .talk-copy p {
 	margin: 0;
 	color: color-mix(in srgb, var(--color-muted), var(--color-text) 25%);
-	font-size: 0.875rem;
+	font-size: var(--text-secondary);
 }

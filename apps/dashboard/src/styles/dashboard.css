@@ -1,3 +1,56 @@
+body {
+	--text-caption: 0.75rem;
+	--text-secondary: 0.875rem;
+	--text-section: 1.25rem;
+	--leading-copy: 1.55;
+	--leading-control: 1.25;
+
+	line-height: var(--leading-copy);
+}
+
+:where(p, dd) {
+	text-wrap: pretty;
+}
+
+.dashboard-section-heading {
+	margin: 0;
+	font-size: var(--text-section);
+	font-weight: 600;
+	line-height: 1.15;
+	text-wrap: balance;
+}
+
+main h3 {
+	line-height: 1.15;
+	text-wrap: balance;
+}
+
+time,
+input[type='time'].ui-field-control,
+body .ui-calendar-button {
+	font-variant-numeric: tabular-nums;
+}
+
+body
+	:is(
+		button,
+		input,
+		label,
+		select,
+		textarea,
+		summary,
+		.dashboard-action,
+		.action-button,
+		.ui-select-option
+	):not(:where(.dashboard-action--icon, .action-button--icon)) {
+	line-height: var(--leading-control);
+}
+
+.dashboard-header :is(nav a, summary) {
+	font-size: var(--text-secondary);
+	line-height: var(--leading-control);
+}
+
 @media (min-width: 64rem) {
 	.dashboard-header {
 		grid-template-columns: minmax(0, auto) minmax(max-content, 1fr) auto;
@@ -119,13 +172,6 @@ main section > p {
 	min-block-size: 2.75rem;
 }
 
-.event-card-header h2 {
-	margin: 0;
-	font-size: 1.25rem;
-	font-weight: 600;
-	line-height: 1.35;
-}
-
 .event-actions {
 	display: flex;
 	gap: var(--space-sm);
@@ -141,7 +187,6 @@ main section > p {
 	display: flex;
 	align-items: start;
 	gap: var(--space-sm);
-	line-height: 1.5;
 }
 
 .event-facts dt {
@@ -232,7 +277,7 @@ main section > p {
 
 .event-talks > p {
 	color: var(--color-muted);
-	font-size: 0.875rem;
+	font-size: var(--text-secondary);
 }
 
 .talks-header {
@@ -242,18 +287,6 @@ main section > p {
 	justify-content: space-between;
 	gap: var(--space-sm);
 	margin-block-end: var(--space-md);
-}
-
-.talks-header h2 {
-	margin: 0;
-	font-size: 1.5rem;
-	font-weight: 600;
-	letter-spacing: -0.03em;
-}
-
-.participation-controls h2 {
-	margin: 0;
-	font-size: 1.25rem;
 }
 
 .participation-switches {
@@ -267,6 +300,7 @@ main section > p {
 	align-items: center;
 	gap: var(--space-sm);
 	font-weight: 600;
+	line-height: var(--leading-control);
 }
 
 .participation-form-link {
@@ -320,8 +354,9 @@ main section > p {
 	display: block;
 	margin: 0;
 	color: var(--color-muted);
-	font-size: 0.8125rem;
+	font-size: var(--text-caption);
 	font-weight: 400;
+	line-height: var(--leading-control);
 }
 
 .talk-icon-button {

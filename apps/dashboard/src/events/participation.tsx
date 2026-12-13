@@ -47,7 +47,9 @@ export function Participation(props: {
 
 	return (
 		<section class="participation-controls" aria-labelledby="participation-heading">
-			<h2 id="participation-heading">Participation controls</h2>
+			<h2 class="dashboard-section-heading" id="participation-heading">
+				Participation controls
+			</h2>
 			<Show when={error()}>
 				<p role="alert">{error()}</p>
 			</Show>

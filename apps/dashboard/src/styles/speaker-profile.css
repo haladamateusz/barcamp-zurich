@@ -26,7 +26,6 @@
 
 .speaker-details h1 {
 	min-block-size: 0;
-	text-wrap: wrap;
 }
 
 .speaker-details p,
@@ -37,16 +36,15 @@
 
 .speaker-details a {
 	justify-self: start;
-	font-size: 0.875rem;
+	font-size: var(--text-secondary);
 }
 
 .speaker-talks {
 	margin-block-start: var(--space-xl);
 }
 
-.speaker-talks h2 {
-	margin: 0 0 var(--space-md);
-	font-size: 1.25rem;
+.speaker-talks .dashboard-section-heading {
+	margin-block-end: var(--space-md);
 }
 
 .speaker-talk {
@@ -66,7 +64,7 @@
 }
 
 .speaker-talk p {
-	font-size: 0.875rem;
+	font-size: var(--text-secondary);
 }
 
 @media (max-width: 40rem) {

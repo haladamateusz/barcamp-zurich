@@ -198,6 +198,7 @@ function Talks(props: { details: EventResponse }) {
 					ref={(element) => {
 						heading = element;
 					}}
+					class="dashboard-section-heading"
 					id="talks-heading"
 					tabindex={-1}
 				>
@@ -265,7 +266,9 @@ export function EventDetails() {
 								<div class="event-cards">
 									<section class="event-overview" aria-labelledby="details-heading">
 										<header class="event-card-header">
-											<h2 id="details-heading">Event details</h2>
+											<h2 class="dashboard-section-heading" id="details-heading">
+												Event details
+											</h2>
 											<div class="event-actions">
 												<a
 													class="dashboard-action dashboard-action--secondary dashboard-action--icon"
