@@ -22,7 +22,7 @@ Default page background with left-aligned headline and explanation on the left, 
 
 ## Learned constraints
 
-- **2026-12-12** — Use the Astro homepage’s [Google Maps link in Next event](../apps/site/src/components/NextEvent.astro) as the pattern for text links across the public site and dashboard. Use the brand link color with no underline, a color change on hover, and a visible keyboard focus outline. For external links and links that open in a new tab, place the same arrow-out-of-a-square icon immediately after the label.
+- **2026-12-12** — Style text links across the public site and dashboard without an underline, with a color change on hover and a visible keyboard focus outline. For external links and links that open in a new tab, place an arrow-out-of-a-square icon immediately after the label, as in the [Google Maps link in Next event](../apps/site/src/components/NextEvent.astro).
 
 - **2026-12-12** — Keep the Next event location link icon immediately after the final word of the address, including when the address wraps, so it follows “Zürich” on the last line.
 
