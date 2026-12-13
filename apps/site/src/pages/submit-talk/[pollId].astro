@@ -78,110 +78,115 @@ const fields = [
 		<SkipLink />
 		<Navbar />
 		<main
-			id="main"
 			class:list={[
 				'content-container content-container--narrow content-container--below-navbar submission',
 				{ 'content-container--outcome': submissionsClosed },
 			]}
-			tabindex="-1"
 		>
-			{!submissionsClosed && (
-				<h1 id="talk-heading" class="page-heading" tabindex="-1">
-					<svg
-						class="talk-retry-mark"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.4"
-						aria-hidden="true"
-					>
-						<circle cx="12" cy="12" r="10" />
-						<path d="M12 6.5V12l3.5 2" stroke-linecap="round" stroke-linejoin="round" />
-					</svg>
-					<span>{pageHeading}</span>
-				</h1>
-			)}
+			<div id="main" tabindex="-1">
+				{!submissionsClosed && (
+					<h1 id="talk-heading" class="page-heading" tabindex="-1">
+						<svg
+							class="talk-retry-mark"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.4"
+							aria-hidden="true"
+						>
+							<circle cx="12" cy="12" r="10" />
+							<path d="M12 6.5V12l3.5 2" stroke-linecap="round" stroke-linejoin="round" />
+						</svg>
+						<span>{pageHeading}</span>
+					</h1>
+				)}
 
-			<Confirmation id="talk-closed" heading={closedHeading} icon="x" hidden={!submissionsClosed} />
-			{!submissionsClosed && (
-				<>
-					<form id="talk-form" class="talk-form" method="post" action="/api/submissions">
-						<input type="hidden" name="event_id" value={event?.id} />
-						<input type="hidden" name="poll_id" value={pollId} />
-						<input type="hidden" name="submission_key" value={crypto.randomUUID()} />
-						<div id="talk-fields">
-							{fields.map(({ name, label, type, max, required, autocomplete, placeholder }) => (
-								<TextInput
-									class="talk-field"
-									label={label}
-									id={name}
-									name={name}
-									type={type}
-									maxLength={max}
-									required={required}
-									optional={!required}
-									autocomplete={autocomplete}
-									placeholder={placeholder}
-									errorId={name + '-error'}
-								/>
-							))}
-							<fieldset class="publication-permissions" aria-label="Website publication choices">
-								<label for="allow_talk_publication">
-									<Checkbox
-										id="allow_talk_publication"
-										name="allow_talk_publication"
-										value="1"
-										defaultChecked
+				<Confirmation
+					id="talk-closed"
+					heading={closedHeading}
+					icon="x"
+					hidden={!submissionsClosed}
+				/>
+				{!submissionsClosed && (
+					<>
+						<form id="talk-form" class="talk-form" method="post" action="/api/submissions">
+							<input type="hidden" name="event_id" value={event?.id} />
+							<input type="hidden" name="poll_id" value={pollId} />
+							<input type="hidden" name="submission_key" value={crypto.randomUUID()} />
+							<div id="talk-fields">
+								{fields.map(({ name, label, type, max, required, autocomplete, placeholder }) => (
+									<TextInput
+										class="talk-field"
+										label={label}
+										id={name}
+										name={name}
+										type={type}
+										maxLength={max}
+										required={required}
+										optional={!required}
+										autocomplete={autocomplete}
+										placeholder={placeholder}
+										errorId={name + '-error'}
 									/>
-									<span>You can feature my talk title and name elsewhere on the website.</span>
-								</label>
-								<label for="allow_photo_publication">
-									<Checkbox
-										id="allow_photo_publication"
-										name="allow_photo_publication"
-										value="1"
-										defaultChecked
-									/>
-									<span>You can post a photo of me on the website.</span>
-								</label>
-							</fieldset>
-						</div>
-						<div id="talk-retry" hidden>
-							<p>Your talk details are still in the form.</p>
-							<p id="talk-retry-countdown" role="timer"></p>
-						</div>
-						<div class="talk-actions">
-							<div
-								id="talk-verification"
-								data-sitekey={siteKey}
-								data-action={submissionAction}
-							></div>
-							<ActionButton class="submit-talk-action" type="submit" disabled>
-								Submit talk
-							</ActionButton>
-						</div>
-						<p id="talk-status" class="form-status" role="status"></p>
-						<div role="alert">
-							<Notice id="talk-error" tone="error" tabindex="-1" />
-						</div>
-						<noscript>
-							<p class="form-status">
-								Enable JavaScript to complete verification and submit a talk.
-							</p>
-						</noscript>
-					</form>
+								))}
+								<fieldset class="publication-permissions" aria-label="Website publication choices">
+									<label for="allow_talk_publication">
+										<Checkbox
+											id="allow_talk_publication"
+											name="allow_talk_publication"
+											value="1"
+											defaultChecked
+										/>
+										<span>You can feature my talk title and name elsewhere on the website.</span>
+									</label>
+									<label for="allow_photo_publication">
+										<Checkbox
+											id="allow_photo_publication"
+											name="allow_photo_publication"
+											value="1"
+											defaultChecked
+										/>
+										<span>You can post a photo of me on the website.</span>
+									</label>
+								</fieldset>
+							</div>
+							<div id="talk-retry" hidden>
+								<p>Your talk details are still in the form.</p>
+								<p id="talk-retry-countdown" role="timer"></p>
+							</div>
+							<div class="talk-actions">
+								<div
+									id="talk-verification"
+									data-sitekey={siteKey}
+									data-action={submissionAction}
+								></div>
+								<ActionButton class="submit-talk-action" type="submit" disabled>
+									Submit talk
+								</ActionButton>
+							</div>
+							<p id="talk-status" class="form-status" role="status"></p>
+							<div role="alert">
+								<Notice id="talk-error" tone="error" tabindex="-1" />
+							</div>
+							<noscript>
+								<p class="form-status">
+									Enable JavaScript to complete verification and submit a talk.
+								</p>
+							</noscript>
+						</form>
 
-					<Confirmation
-						id="talk-success"
-						heading="Talk Submitted"
-						actionHref={`/submit-talk/${pollId}`}
-						actionLabel="Submit another talk"
-						hidden
-					>
-						<p>Your talk is eligible for voting as soon as the event poll is open.</p>
-					</Confirmation>
-				</>
-			)}
+						<Confirmation
+							id="talk-success"
+							heading="Talk Submitted"
+							actionHref={`/submit-talk/${pollId}`}
+							actionLabel="Submit another talk"
+							hidden
+						>
+							<p>Your talk is eligible for voting as soon as the event poll is open.</p>
+						</Confirmation>
+					</>
+				)}
+			</div>
 		</main>
 	</body>
 </html>

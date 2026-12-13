@@ -1,5 +1,7 @@
 ---
+import { Image } from 'astro:assets';
 import { SkipLink } from '@barcamp-zurich/ui/skip-link';
+import organizers from '../assets/organizers.webp';
 import '../../../../shared/styles/global.css';
 import Navbar from '../components/Navbar.astro';
 import Hero from '../components/Hero.astro';
@@ -48,48 +50,50 @@ const attendance = event ? attendanceLinks.rsvp : attendanceLinks.follow;
 	<body>
 		<SkipLink />
 		<Navbar />
-		<main id="main" tabindex="-1">
-			<Hero {event} {eventUnavailable} {attendance} />
-			<div class="page-content content-container">
-				<HowItWorks />
-				<Location />
-				<section class="about" id="why" aria-labelledby="about-heading">
-					<div class="about-copy">
-						<h2 class="content-heading" id="about-heading">
-							Why Barcamp Zürich?
-						</h2>
-						<p>
-							Zürich has an incredible tech community, but we often meet within our own technology
-							bubbles.
-						</p>
-						<p>
-							We started Barcamp Zürich to bring those communities together: to exchange ideas,
-							discover new perspectives and connect beyond programming languages, frameworks and job
-							titles.
-						</p>
-						<p>
-							Whatever your stack, background or experience level, if you’re curious about tech,
-							you’re welcome here.
-						</p>
-						<p class="organizer-names">Mateusz, Hugo and Max</p>
-						<p class="organizer-caption">The trio behind Barcamp Zürich.</p>
-					</div>
-					<figure class="organizers">
-						<div class="organizers-portrait">
-							<div class="organizers-cutout">
-								<img
-									src="/organizers.webp"
-									alt="Three Barcamp Zürich organizers joining hands"
-									width="1440"
-									height="1155"
-									loading="lazy"
-									decoding="async"
-								/>
-							</div>
+		<main>
+			<div id="main" tabindex="-1">
+				<Hero {event} {eventUnavailable} {attendance} />
+				<div class="page-content content-container">
+					<HowItWorks />
+					<Location />
+					<section class="about" id="why" aria-labelledby="about-heading">
+						<div class="about-copy">
+							<h2 class="content-heading" id="about-heading">
+								Why Barcamp Zürich?
+							</h2>
+							<p>
+								Zürich has an incredible tech community, but we often meet within our own technology
+								bubbles.
+							</p>
+							<p>
+								We started Barcamp Zürich to bring those communities together: to exchange ideas,
+								discover new perspectives and connect beyond programming languages, frameworks and
+								job titles.
+							</p>
+							<p>
+								Whatever your stack, background or experience level, if you’re curious about tech,
+								you’re welcome here.
+							</p>
+							<p class="organizer-names">Mateusz, Hugo and Max</p>
+							<p class="organizer-caption">The trio behind Barcamp Zürich.</p>
 						</div>
-					</figure>
-				</section>
-				<Faq />
+						<figure class="organizers">
+							<div class="organizers-portrait">
+								<div class="organizers-cutout">
+									<Image
+										src={organizers}
+										alt="Three Barcamp Zürich organizers joining hands"
+										widths={[640, 960, 1440]}
+										sizes="(max-width: 47.999rem) 80vw, 36rem"
+										loading="lazy"
+										decoding="async"
+									/>
+								</div>
+							</div>
+						</figure>
+					</section>
+					<Faq />
+				</div>
 			</div>
 		</main>
 	</body>

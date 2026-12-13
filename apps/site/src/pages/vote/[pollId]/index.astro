@@ -137,7 +137,6 @@ const resultsHref = response.status !== 503 && poll ? `${action}/results` : unde
 		<SkipLink />
 		<Navbar />
 		<main
-			id="main"
 			class:list={[
 				'content-container content-container--narrow content-container--below-navbar',
 				{
@@ -145,77 +144,78 @@ const resultsHref = response.status !== 503 && poll ? `${action}/results` : unde
 					'content-container--outcome': outcome === 'closed',
 				},
 			]}
-			tabindex="-1"
 		>
-			{!outcome && (
-				<header>
-					<h1 class="page-heading">Vote for your favourite talks</h1>
-					{poll && (
-						<p class="page-heading-meta">
-							<span>{poll.title}</span>
-							<span aria-hidden="true">·</span>
-							<time datetime={eventDay}>{formatPollDate(eventDay)}</time>
-						</p>
-					)}
-				</header>
-			)}
-
-			{outcome === 'closed' ? (
-				<Confirmation
-					heading={outcomeHeading}
-					icon="clock"
-					actionHref={resultsHref}
-					actionLabel="View voting results"
-				/>
-			) : outcome === 'recorded' && poll ? (
-				<Confirmation
-					heading={outcomeHeading}
-					actionHref={resultsHref}
-					actionLabel="View voting results"
-				>
-					<p>
-						Your vote for {poll.title} on{' '}
-						<time datetime={eventDay}>{formatPollDate(eventDay)}</time> has been recorded.
-					</p>
-				</Confirmation>
-			) : status ? (
-				<Notice tone={(response.status ?? 200) >= 400 ? 'error' : 'info'}>{status}</Notice>
-			) : (
-				<form method="post" action={action} data-choice-limit={choiceLimit}>
-					<fieldset
-						aria-label="Talk choices"
-						aria-describedby={error ? 'vote-hint vote-error' : 'vote-hint'}
-					>
-						<div class="choice-guide">
-							<p id="vote-hint">
-								{choiceLimit === 1 ? 'Select one talk.' : `Select up to ${choiceLimit} talks.`}
+			<div id="main" tabindex="-1">
+				{!outcome && (
+					<header>
+						<h1 class="page-heading">Vote for your favourite talks</h1>
+						{poll && (
+							<p class="page-heading-meta">
+								<span>{poll.title}</span>
+								<span aria-hidden="true">·</span>
+								<time datetime={eventDay}>{formatPollDate(eventDay)}</time>
 							</p>
-							<output data-selection-count hidden aria-live="polite"></output>
-						</div>
-						<TalkList count={talks.length} label="Talks on this poll" fitViewport>
-							{talks.map((talk) => (
-								<li>
-									<label class="choice">
-										<Checkbox id={`vote-talk-${talk.id}`} name="talk" value={talk.id} />
-										<span>
-											<strong>{talk.title}</strong>
-											<span class="speaker">{talk.speaker_name}</span>
-										</span>
-									</label>
-								</li>
-							))}
-						</TalkList>
-						{error && (
-							<Notice id="vote-error" role="alert" tone="error" variant="inline">
-								{error}
-							</Notice>
 						)}
-					</fieldset>
-					<ActionButton class="vote-action" type="submit">
-						Vote
-					</ActionButton>
-				</form>
-			)}
+					</header>
+				)}
+
+				{outcome === 'closed' ? (
+					<Confirmation
+						heading={outcomeHeading}
+						icon="clock"
+						actionHref={resultsHref}
+						actionLabel="View voting results"
+					/>
+				) : outcome === 'recorded' && poll ? (
+					<Confirmation
+						heading={outcomeHeading}
+						actionHref={resultsHref}
+						actionLabel="View voting results"
+					>
+						<p>
+							Your vote for {poll.title} on{' '}
+							<time datetime={eventDay}>{formatPollDate(eventDay)}</time> has been recorded.
+						</p>
+					</Confirmation>
+				) : status ? (
+					<Notice tone={(response.status ?? 200) >= 400 ? 'error' : 'info'}>{status}</Notice>
+				) : (
+					<form method="post" action={action} data-choice-limit={choiceLimit}>
+						<fieldset
+							aria-label="Talk choices"
+							aria-describedby={error ? 'vote-hint vote-error' : 'vote-hint'}
+						>
+							<div class="choice-guide">
+								<p id="vote-hint">
+									{choiceLimit === 1 ? 'Select one talk.' : `Select up to ${choiceLimit} talks.`}
+								</p>
+								<output data-selection-count hidden aria-live="polite"></output>
+							</div>
+							<TalkList count={talks.length} label="Talks on this poll" fitViewport>
+								{talks.map((talk) => (
+									<li>
+										<label class="choice">
+											<Checkbox id={`vote-talk-${talk.id}`} name="talk" value={talk.id} />
+											<span>
+												<strong>{talk.title}</strong>
+												<span class="speaker">{talk.speaker_name}</span>
+											</span>
+										</label>
+									</li>
+								))}
+							</TalkList>
+							{error && (
+								<Notice id="vote-error" role="alert" tone="error" variant="inline">
+									{error}
+								</Notice>
+							)}
+						</fieldset>
+						<ActionButton class="vote-action" type="submit">
+							Vote
+						</ActionButton>
+					</form>
+				)}
+			</div>
 		</main>
 	</body>
 </html>

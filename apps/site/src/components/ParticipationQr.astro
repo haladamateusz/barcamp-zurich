@@ -25,38 +25,38 @@ const { page } = Astro.props;
 	<body>
 		<SkipLink />
 		<main
-			id="main"
 			class:list={[
 				'content-container content-container--narrow participation-page',
 				page.qr ? 'qr-page' : 'content-container--outcome',
 			]}
-			tabindex="-1"
 		>
-			{page.qr ? (
-				<>
-					<header>
-						<h1 class="page-heading">{page.heading}</h1>
-						<p class="qr-event">{page.eventTitle}</p>
-					</header>
-					<img
-						class="participation-qr-image"
-						src={page.qr}
-						width="600"
-						height="600"
-						alt={`${page.heading} · ${page.eventTitle}`}
-						draggable="false"
-					/>
-				</>
-			) : (
-				<Confirmation
-					heading={page.heading}
-					icon={page.icon}
-					actionHref="/"
-					actionLabel="Back to home"
-				>
-					{page.description && <p>{page.description}</p>}
-				</Confirmation>
-			)}
+			<div id="main" tabindex="-1">
+				{page.qr ? (
+					<>
+						<header>
+							<h1 class="page-heading">{page.heading}</h1>
+							<p class="qr-event">{page.eventTitle}</p>
+						</header>
+						<img
+							class="participation-qr-image"
+							src={page.qr}
+							width="600"
+							height="600"
+							alt={`${page.heading} · ${page.eventTitle}`}
+							draggable="false"
+						/>
+					</>
+				) : (
+					<Confirmation
+						heading={page.heading}
+						icon={page.icon}
+						actionHref="/"
+						actionLabel="Back to home"
+					>
+						{page.description && <p>{page.description}</p>}
+					</Confirmation>
+				)}
+			</div>
 		</main>
 	</body>
 </html>

@@ -54,68 +54,68 @@ const watchResults = results && (live || results.day === dayInZurich.format(new 
 		<SkipLink />
 		<Navbar />
 		<main
-			id="main"
 			class:list={[
 				'content-container content-container--narrow content-container--below-navbar',
 				noPoll ? 'content-container--outcome' : 'content-container--voting',
 			]}
-			tabindex="-1"
 		>
-			{!noPoll && (
-				<header data-results-header>
-					<div class="heading-row">
-						<h1 class="page-heading" data-results-heading>
-							{live ? 'Live voting results' : 'Voting results'}
-						</h1>
+			<div id="main" tabindex="-1">
+				{!noPoll && (
+					<header data-results-header>
+						<div class="heading-row">
+							<h1 class="page-heading" data-results-heading>
+								{live ? 'Live voting results' : 'Voting results'}
+							</h1>
+							{results && (
+								<p class="total" aria-live="polite" aria-atomic="true">
+									<strong data-total>{results.totalVotes}</strong>{' '}
+									<span data-total-label>
+										{results.totalVotes === 1 ? 'vote cast' : 'votes cast'}
+									</span>
+								</p>
+							)}
+						</div>
 						{results && (
-							<p class="total" aria-live="polite" aria-atomic="true">
-								<strong data-total>{results.totalVotes}</strong>{' '}
-								<span data-total-label>
-									{results.totalVotes === 1 ? 'vote cast' : 'votes cast'}
-								</span>
+							<p class="page-heading-meta">
+								<span data-event-title>{results.eventTitle}</span>
+								<span aria-hidden="true">·</span>
+								<time data-event-day datetime={results.day}>
+									{dateLabel}
+								</time>
 							</p>
 						)}
-					</div>
-					{results && (
-						<p class="page-heading-meta">
-							<span data-event-title>{results.eventTitle}</span>
-							<span aria-hidden="true">·</span>
-							<time data-event-day datetime={results.day}>
-								{dateLabel}
-							</time>
-						</p>
-					)}
-				</header>
-			)}
+					</header>
+				)}
 
-			{watchResults && (
-				<Confirmation id="results-unavailable" hidden heading="No poll to display" icon="x" />
-			)}
-			{results ? (
-				<section
-					aria-label="Votes by talk"
-					data-live-url={watchResults ? `/vote/results/live?poll=${pollId}` : undefined}
-				>
-					<p class="updates" data-updates role="status"></p>
-					<p data-empty hidden={results.talks.length > 0}>
-						There are no talks on this poll yet.
-					</p>
-					<TalkList count={results.talks.length} label="Talk rankings" fitViewport>
-						{results.talks.map((talk) => (
-							<VoteResultRow talk={talk} totalVotes={results.totalVotes} />
-						))}
-					</TalkList>
-					{watchResults && (
-						<template data-result-row>
-							<VoteResultRow />
-						</template>
-					)}
-				</section>
-			) : invalidLink ? (
-				<p class="message">Open a valid voting results link.</p>
-			) : (
-				<Confirmation heading="No poll to display" icon="x" />
-			)}
+				{watchResults && (
+					<Confirmation id="results-unavailable" hidden heading="No poll to display" icon="x" />
+				)}
+				{results ? (
+					<section
+						aria-label="Votes by talk"
+						data-live-url={watchResults ? `/vote/results/live?poll=${pollId}` : undefined}
+					>
+						<p class="updates" data-updates role="status"></p>
+						<p data-empty hidden={results.talks.length > 0}>
+							There are no talks on this poll yet.
+						</p>
+						<TalkList count={results.talks.length} label="Talk rankings" fitViewport>
+							{results.talks.map((talk) => (
+								<VoteResultRow talk={talk} totalVotes={results.totalVotes} />
+							))}
+						</TalkList>
+						{watchResults && (
+							<template data-result-row>
+								<VoteResultRow />
+							</template>
+						)}
+					</section>
+				) : invalidLink ? (
+					<p class="message">Open a valid voting results link.</p>
+				) : (
+					<Confirmation heading="No poll to display" icon="x" />
+				)}
+			</div>
 		</main>
 	</body>
 </html>
