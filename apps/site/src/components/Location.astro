@@ -160,6 +160,10 @@ const mapSvg = mapAsset.slice(mapAsset.indexOf('<svg'));
 		display: inline-block;
 		min-block-size: 44px;
 		border-radius: var(--space-xs);
+		color: inherit;
+	}
+	address :global(.location-address:is(:hover, :focus-visible)) {
+		color: var(--color-brand);
 	}
 	.location-map {
 		width: min(100%, 31.25rem);
