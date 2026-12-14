@@ -22,9 +22,16 @@ try {
 }
 
 const attendance = event ? attendanceLinks.rsvp : attendanceLinks.follow;
+const siteName = 'barcamp Zürich';
+const title = `${siteName} | A community-shaped tech unconference`;
+const description = 'Bring a topic. Share what you know.';
+const canonicalUrl = 'https://barcamp.zuerich/';
+const socialImage = new URL('/social-preview.png', canonicalUrl).href;
+const socialImageAlt =
+	'Barcamp Zürich wordmark with the blue Zürich lion and the text “A tech unconference”';
 ---
 
-<html lang="en">
+<html lang="en" prefix="og: https://ogp.me/ns#">
 	<head>
 		<meta charset="utf-8" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -41,11 +48,24 @@ const attendance = event ? attendanceLinks.rsvp : attendanceLinks.follow;
 		<link rel="manifest" href="/site.webmanifest" />
 		<meta name="viewport" content="width=device-width" />
 		<meta name="generator" content={Astro.generator} />
-		<meta
-			name="description"
-			content="Barcamp Zürich is a community-shaped unconference. Bring an idea, share what you know, and follow your curiosity."
-		/>
-		<title>barcamp Zürich</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonicalUrl} />
+		<title>{title}</title>
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content={siteName} />
+		<meta property="og:url" content={canonicalUrl} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:image" content={socialImage} />
+		<meta property="og:image:type" content="image/png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={socialImageAlt} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={title} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={socialImage} />
+		<meta name="twitter:image:alt" content={socialImageAlt} />
 	</head>
 	<body>
 		<SkipLink />
