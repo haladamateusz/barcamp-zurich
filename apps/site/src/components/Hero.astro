@@ -15,9 +15,8 @@ interface Props {
 	<HeroBackground denseOnWide />
 	<div class="hero-layout content-container">
 		<div class="hero-content">
-			<h1 id="hero-heading">
-				A tech unconference <span>shaped by attendees.</span>
-			</h1>
+			<p class="hero-kicker">No pre-made schedule. No CFP.</p>
+			<h1 id="hero-heading">Zürich’s tech unconference</h1>
 			<p>
 				Anyone can pitch a short talk on the day, and we vote together on what goes into the
 				schedule.
@@ -60,14 +59,11 @@ interface Props {
 	}
 	h1 {
 		margin: 0;
-		font-size: clamp(3rem, 5vw, 4.5rem);
+		font-size: clamp(2.5rem, 4vw, 3.5rem);
 		line-height: 1.08;
 		font-weight: 400;
 		letter-spacing: -0.055em;
 		text-wrap: balance;
-	}
-	h1 span {
-		display: block;
 	}
 	p {
 		max-width: 100%;
@@ -76,6 +72,12 @@ interface Props {
 		font-size: 1.0625rem;
 		line-height: 1.7;
 		text-wrap: pretty;
+	}
+	.hero-kicker {
+		margin: 0 0 var(--space-md);
+		font-size: clamp(1.25rem, 2.4vw, 2rem);
+		line-height: 1.25;
+		letter-spacing: -0.035em;
 	}
 	@media (max-width: 63.999rem) {
 		.hero-layout {
