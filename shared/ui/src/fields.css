@@ -137,6 +137,6 @@
 }
 
 .ui-calendar-button[data-selected] {
-	background: var(--color-action);
-	color: var(--color-action-text);
+	background: var(--color-brand);
+	color: var(--color-brand-text);
 }

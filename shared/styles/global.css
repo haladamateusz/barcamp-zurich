@@ -33,6 +33,7 @@
 	--color-text: #101010;
 	--color-muted: #585858;
 	--color-brand: #0066cc;
+	--color-brand-text: #ffffff;
 	--content-tint: color-mix(in srgb, var(--color-surface), var(--color-brand) 4%);
 	--color-portrait-background: var(--color-brand);
 	--color-hero-icon: color-mix(in srgb, var(--color-brand) 32%, var(--color-page));
@@ -53,6 +54,7 @@
 		--color-text: #f5f5f5;
 		--color-muted: #a0a0a0;
 		--color-brand: #258dd0;
+		--color-brand-text: #101010;
 		--color-action: #fafafa;
 		--color-action-text: #101010;
 		--color-action-hover: #dedede;
