@@ -152,7 +152,7 @@ function EventForm(props: { event?: DashboardEvent }) {
 						triggerRef={(button) => (dateTrigger = button)}
 					/>
 					<TextInput
-						label="Start time (Zürich time)"
+						label="Start time"
 						type="time"
 						name="start_time"
 						defaultValue={initialStart().slice(11)}

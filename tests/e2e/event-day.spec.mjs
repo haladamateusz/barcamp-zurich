@@ -87,7 +87,7 @@ async function chooseStart(page, date, time) {
 		await page.getByRole('button', { name: direction, exact: true }).click();
 	}
 	await day.click();
-	await page.getByLabel('Start time (Zürich time)').fill(time);
+	await page.getByLabel('Start time', { exact: true }).fill(time);
 }
 
 async function setVisibility(organizer, visibility) {
@@ -1196,7 +1196,7 @@ test('creates, edits, controls and removes an event from Solid', async ({ page, 
 	await expect(page.getByRole('heading', { name: 'Edit event' })).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Venue\b/ })).toContainText('LivingDocs');
 	await expect(page.locator('input[name="start_date"]')).toHaveValue(date);
-	await expect(page.getByLabel('Start time (Zürich time)')).toHaveValue('16:00');
+	await expect(page.getByLabel('Start time', { exact: true })).toHaveValue('16:00');
 	await page.getByLabel('Event title').fill('Edited Solid event');
 	await chooseOption(page, 'Visibility', 'Public');
 	await page.getByRole('button', { name: 'Save changes' }).click();
