@@ -1373,7 +1373,7 @@ test('loads additional speakers in Solid and opens a profile with its assigned t
 	dash.hostname = 'localhost';
 	const eventId = await addUpcomingEvent(db, 'Speaker archive event', '2020-03-01T17:00:00Z');
 	await db.batch(
-		Array.from({ length: 31 }, (_, index) =>
+		Array.from({ length: 61 }, (_, index) =>
 			db
 				.prepare('INSERT INTO speakers (name) VALUES (?)')
 				.bind(`Speaker ${String(index).padStart(2, '0')}`),
@@ -1422,13 +1422,20 @@ test('loads additional speakers in Solid and opens a profile with its assigned t
 		(route) => route.fulfill({ status: 503 }),
 		{ times: 1 },
 	);
+	const cards = grid.locator('li');
 	const more = page.getByRole('button', { name: 'Load more speakers' });
-	await more.scrollIntoViewIfNeeded();
+	await expect(more).toHaveCount(0);
+	await cards.last().scrollIntoViewIfNeeded();
 	await expect(page.getByRole('status')).toHaveText('Could not load more speakers. Try again.');
-	await expect(grid.locator('li')).toHaveCount(30);
+	await expect(cards).toHaveCount(30);
 	await more.press('Enter');
-	await expect(page.locator('.speaker-grid li')).toHaveCount(32);
-	await expect(grid.locator('li').nth(30).getByRole('link')).toBeFocused();
+	await expect(cards).toHaveCount(60);
+	await expect(cards.nth(30).getByRole('link')).toBeFocused();
+	await expect(more).toHaveCount(0);
+	await cards.last().scrollIntoViewIfNeeded();
+	await expect(cards).toHaveCount(62);
+	await expect(page.getByRole('status')).toBeEmpty();
+	await expect(more).toHaveCount(0);
 	await page.getByRole('link', { name: /Zoe Speaker/ }).click();
 	await expect(page).toHaveURL(new URL(`/speakers/${speaker.id}`, dash).href);
 	await expect(page.getByRole('heading', { name: 'Zoe Speaker' })).toBeVisible();

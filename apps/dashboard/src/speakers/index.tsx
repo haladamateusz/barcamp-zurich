@@ -51,7 +51,8 @@ export function Speakers() {
 	const [appended, setAppended] = createSignal<SpeakerPage['speakers']>([]);
 	const [nextPage, setNextPage] = createSignal<SpeakerPage['next'] | undefined>();
 	const [loading, setLoading] = createSignal(false);
-	const [status, setStatus] = createSignal('');
+	const [loadError, setLoadError] = createSignal('');
+	const canAutoLoad = typeof IntersectionObserver !== 'undefined';
 	const next = () => {
 		const cursor = nextPage();
 		return cursor === undefined && !initial.error ? initial.data?.next : cursor;
@@ -65,7 +66,6 @@ export function Speakers() {
 		if (!cursor || loading()) return;
 		const moveFocus = document.activeElement === more;
 		setLoading(true);
-		setStatus('Loading speakers…');
 		try {
 			const params = new URLSearchParams({ afterName: cursor.name, afterId: cursor.id });
 			const page = await request<SpeakerPage>(`/api/speakers?${params}`);
@@ -76,13 +76,9 @@ export function Speakers() {
 				grid.children[firstNew]?.querySelector('a')?.focus();
 			}
 			setNextPage(page.next);
-			setStatus(
-				page.speakers.length
-					? `${page.speakers.length} more ${page.speakers.length === 1 ? 'speaker' : 'speakers'} loaded.`
-					: 'No more speakers.',
-			);
+			setLoadError('');
 		} catch (cause) {
-			setStatus(errorMessage(cause, 'Could not load more speakers. Try again.'));
+			setLoadError(errorMessage(cause, 'Could not load more speakers. Try again.'));
 		} finally {
 			setLoading(false);
 		}
@@ -91,18 +87,16 @@ export function Speakers() {
 	createEffect(
 		() => next(),
 		(cursor) => {
-			// Re-observe after appending, but leave a failed request for the maintainer to retry.
-			if (!cursor || !more || typeof IntersectionObserver === 'undefined') return;
-			const observer = new IntersectionObserver(
-				([entry]) => {
-					if (entry.isIntersecting && document.activeElement !== more && !loading()) {
-						observer.unobserve(more);
-						void loadMore();
-					}
-				},
-				{ rootMargin: '0px 0px 160px' },
-			);
-			observer.observe(more);
+			if (!cursor || !canAutoLoad) return;
+			const lastCard = grid?.lastElementChild;
+			if (!lastCard) return;
+			const observer = new IntersectionObserver(([entry]) => {
+				if (!entry.isIntersecting) return;
+				// Observe once per page so a failed request waits for an explicit retry.
+				observer.disconnect();
+				void loadMore();
+			});
+			observer.observe(lastCard);
 			return () => observer.disconnect();
 		},
 	);
@@ -138,6 +132,7 @@ export function Speakers() {
 							<ul
 								class="speaker-grid"
 								role="list"
+								aria-busy={loading() ? 'true' : 'false'}
 								ref={(element) => {
 									grid = element;
 								}}
@@ -165,8 +160,8 @@ export function Speakers() {
 								</For>
 							</ul>
 							<div class="speaker-pagination">
-								<p role="status">{status()}</p>
-								<Show when={next()}>
+								<p role="status">{loading() ? '' : loadError()}</p>
+								<Show when={next() && (!canAutoLoad || loadError())}>
 									<ActionButton
 										type="button"
 										variant="secondary"

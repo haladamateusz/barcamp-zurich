@@ -29,8 +29,11 @@
 }
 
 .speaker-pagination {
-	margin-block-start: var(--space-md);
 	text-align: center;
+}
+
+.speaker-pagination:has(button) {
+	margin-block-start: var(--space-md);
 }
 
 .speaker-pagination p {
