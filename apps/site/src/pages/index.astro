@@ -26,7 +26,7 @@ const siteName = 'barcamp Zürich';
 const title = `${siteName} | A community-shaped tech unconference`;
 const description = 'Bring a topic. Share what you know.';
 const canonicalUrl = 'https://barcamp.zuerich/';
-const socialImage = new URL('/social-preview.png', canonicalUrl).href;
+const socialImage = new URL('/social-preview.png', Astro.url).href;
 const socialImageAlt =
 	'Barcamp Zürich wordmark with the blue Zürich lion and the text “A tech unconference”';
 ---
