@@ -23,7 +23,7 @@ export default defineConfig(
 		languageOptions: { globals: globals.node },
 	},
 	{
-		files: ['tests/e2e/*.spec.mjs'],
+		files: ['tests/e2e/**/*.spec.mjs', 'tests/e2e/fixtures/helpers.mjs'],
 		languageOptions: { globals: globals.browser },
 	},
 	astro.configs.recommended,

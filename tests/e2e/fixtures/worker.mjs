@@ -1,8 +1,14 @@
+import { test as base } from '@playwright/test';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { createTestHarness } from 'wrangler';
 
 const turnstile = 'https://challenges.cloudflare.com/turnstile/v0';
+
+export const test = base.extend({
+	// eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring for fixture dependencies.
+	worker: async ({}, use, testInfo) => withVotingWorker(use, testInfo),
+});
 
 export async function withVotingWorker(use, testInfo, { vars = {}, handlers = [] } = {}) {
 	const worker = createTestHarness({
@@ -37,7 +43,7 @@ export async function withVotingWorker(use, testInfo, { vars = {}, handlers = []
 		const app = worker.getWorker();
 		await app.applyD1Migrations('DB');
 		const { DB: db, SPEAKER_PHOTOS: speakerPhotos, QR_CODES: qrCodes } = await app.getEnv();
-		await use({ url, db, speakerPhotos, qrCodes });
+		await use({ url, app, db, speakerPhotos, qrCodes });
 	} finally {
 		if (testInfo.status !== testInfo.expectedStatus) worker.debug();
 		network.close();
@@ -59,46 +65,4 @@ export async function stubTurnstile(page) {
 		};`,
 		}),
 	);
-}
-
-export async function addPollTalks(db, pollId, ...titles) {
-	const speaker = await db
-		.prepare("INSERT INTO speakers (name) VALUES ('Test Speaker') RETURNING id")
-		.first();
-	const inserts = await db.batch(
-		titles.map((title) =>
-			db
-				.prepare(
-					'INSERT INTO talks (event_id, title, speaker_id) SELECT event_id, ?, ? FROM polls WHERE id = ? RETURNING id',
-				)
-				.bind(title, speaker.id, pollId),
-		),
-	);
-	return inserts.map(({ results: [talk] }) => talk.id);
-}
-
-export async function openPoll(db, startsAt = new Date()) {
-	const venue = await db
-		.prepare(
-			"INSERT INTO venues (title, street) VALUES ('Test venue', 'Test address') RETURNING id",
-		)
-		.first();
-	const event = await db
-		.prepare(
-			`
-		INSERT INTO events (title, starts_at, venue_id, public, talk_submissions_open)
-		VALUES ('Test Barcamp', ?, ?, 1, 1)
-		RETURNING id
-	`,
-		)
-		.bind(Math.floor(startsAt.getTime() / 1000), venue.id)
-		.first();
-	return db
-		.prepare(
-			`
-		INSERT INTO polls (event_id, voting_open) VALUES (?, 1) RETURNING id
-	`,
-		)
-		.bind(event.id)
-		.first();
 }
