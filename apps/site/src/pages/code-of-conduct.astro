@@ -1,0 +1,42 @@
+---
+import PolicyLayout from '../layouts/PolicyLayout.astro';
+import { contactEmail } from '../lib/site-links';
+---
+
+<PolicyLayout
+	title="Code of Conduct"
+	description="How we treat each other at Barcamp Zürich and how to report a concern."
+>
+	<p>
+		Barcamp Zürich welcomes people of all backgrounds and experience levels. This Code of Conduct
+		applies to everyone at our events and in online spaces we run for them.
+	</p>
+
+	<h2>How we treat each other</h2>
+	<ul>
+		<li>
+			Make room for others to contribute. Give people time to speak and challenge ideas
+			respectfully.
+		</li>
+		<li>
+			Respect personal boundaries. Ask before photographing, recording, or sharing someone’s
+			contribution.
+		</li>
+		<li>
+			Harassment, discrimination, threats, unwanted sexual attention, and sharing someone’s private
+			information without consent are unacceptable.
+		</li>
+	</ul>
+
+	<h2>Report a concern</h2>
+	<p>
+		At the event, ask to speak privately with an organizer. Before or after the event, email the
+		organizers at <a href={`mailto:${contactEmail}`}>{contactEmail}</a>. You can report something
+		you experienced or witnessed. Share as much detail as you feel comfortable sharing.
+	</p>
+	<p>
+		Organizers will handle reports discreetly and share details only with people who need them to
+		respond. Depending on what happened, organizers may warn someone, ask them to leave, or bar them
+		from future events.
+	</p>
+</PolicyLayout>

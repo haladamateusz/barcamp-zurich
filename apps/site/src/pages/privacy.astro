@@ -1,0 +1,57 @@
+---
+import PolicyLayout from '../layouts/PolicyLayout.astro';
+import { contactEmail } from '../lib/site-links';
+---
+
+<PolicyLayout
+	title="Privacy Policy"
+	description="How Barcamp Zürich handles information from website visits, event registration, talk submissions, and voting."
+>
+	<p>
+		This policy describes how the Barcamp Zürich organizers handle information when you use this
+		website and take part in the event.
+	</p>
+
+	<h2>Visiting the site</h2>
+	<p>
+		Cloudflare hosts the site. It processes technical request information, such as your IP address,
+		to deliver pages and keep the site running securely. The site loads fonts from Google Fonts,
+		which receives the technical information needed to deliver them.
+	</p>
+
+	<h2>RSVP and external links</h2>
+	<p>
+		We use Meetup for event registration. Meetup handles your account and RSVP. Organizers use the
+		attendee information available in Meetup to run the event. Links to Meetup, LinkedIn, and Google
+		Maps take you to services with their own privacy policies.
+	</p>
+
+	<h2>Submitting a talk</h2>
+	<p>
+		When the form is open, we collect your talk title, speaker name, any company name and link you
+		choose to provide, and your website publication choices. We store this information in Cloudflare
+		to review the proposal and run the event.
+	</p>
+	<p>
+		Your talk title and speaker name appear on the event poll and voting results. The form lets you
+		give separate permission to feature your talk title and name elsewhere on the website or to post
+		a photo of you.
+	</p>
+	<p>
+		Cloudflare Turnstile checks submissions for abuse. We use the request’s IP address for rate
+		limiting and include it in the verification request when available.
+	</p>
+
+	<h2>Voting</h2>
+	<p>
+		When voting is open, the poll sets a cookie with a random identifier. It expires 24 hours after
+		the poll closes. A hash of the identifier and your choice are stored to prevent duplicate votes
+		and count results. The poll uses no name or email address.
+	</p>
+
+	<h2>Questions and requests</h2>
+	<p>
+		To ask about your information or request access, a correction, or deletion, email the organizers
+		at <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
+	</p>
+</PolicyLayout>

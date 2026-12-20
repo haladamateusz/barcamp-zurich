@@ -1,0 +1,23 @@
+---
+import PolicyLayout from '../layouts/PolicyLayout.astro';
+import { contactEmail } from '../lib/site-links';
+---
+
+<PolicyLayout
+	title="Imprint"
+	description="Organizer information and contact details for Barcamp Zürich."
+>
+	<p>
+		Barcamp Zürich is a community tech event in Zürich, Switzerland, organized by Mateusz Halada,
+		Hugo Sousa, and Maximilian Walterskirchen.
+	</p>
+
+	<h2 id="contact">Contact the organizers</h2>
+	<p>
+		Write to us at <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
+	</p>
+	<p>
+		For a concern during the event, ask to speak with an organizer in person. See our{' '}
+		<a href="/code-of-conduct">Code of Conduct</a> for reporting details.
+	</p>
+</PolicyLayout>

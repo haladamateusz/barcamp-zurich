@@ -1,0 +1,81 @@
+---
+import { SkipLink } from '@barcamp-zurich/ui/skip-link';
+import '../../../../shared/styles/global.css';
+import Navbar from '../components/Navbar.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+
+interface Props {
+	title: string;
+	description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="description" content={description} />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Sora:wght@100..800&display=swap"
+			rel="stylesheet"
+		/>
+		<title>{title} · Barcamp Zürich</title>
+	</head>
+	<body>
+		<SkipLink />
+		<Navbar />
+		<main id="main" class="content-container policy" tabindex="-1">
+			<h1>{title}</h1>
+			<slot />
+		</main>
+		<SiteFooter />
+	</body>
+</html>
+
+<style>
+	body {
+		display: flex;
+		flex-direction: column;
+		min-block-size: 100dvh;
+	}
+
+	.policy {
+		flex: 1;
+		max-inline-size: 42rem;
+		padding-block: clamp(var(--space-7xl), 15vw, calc(var(--space-7xl) + var(--space-2xl)))
+			clamp(var(--space-2xl), 8vw, var(--space-5xl));
+		line-height: 1.75;
+	}
+	h1 {
+		margin: 0 0 var(--space-lg);
+		font-size: clamp(2.25rem, 6vw, 3.75rem);
+		font-weight: 500;
+		letter-spacing: -0.05em;
+		line-height: 1.12;
+	}
+	.policy :global(h2) {
+		margin: var(--space-xl) 0 var(--space-sm);
+		font-size: 1.25rem;
+		font-weight: 600;
+		letter-spacing: -0.025em;
+		line-height: 1.3;
+	}
+	.policy :global(p),
+	.policy :global(ul) {
+		margin: 0 0 var(--space-md);
+		color: var(--color-muted);
+	}
+	.policy :global(ul) {
+		padding-inline-start: var(--space-lg);
+	}
+	.policy :global(li + li) {
+		margin-block-start: var(--space-sm);
+	}
+	.policy :global(a) {
+		color: var(--color-brand);
+		text-underline-offset: 0.2em;
+	}
+</style>

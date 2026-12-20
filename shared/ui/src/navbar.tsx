@@ -10,7 +10,7 @@ export type NavbarLink = {
 	current?: 'page' | 'location';
 	newTab?: boolean;
 };
-type SocialLink = NavbarLink & { platform: 'meetup' | 'linkedin' };
+type SocialLink = NavbarLink & { platform: 'luma' | 'meetup' | 'linkedin' };
 type NavbarProps = {
 	links: readonly NavbarLink[];
 	socialLinks?: readonly SocialLink[];

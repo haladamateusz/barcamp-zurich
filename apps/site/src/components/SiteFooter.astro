@@ -1,0 +1,146 @@
+---
+import { contactEmail, linkedInUrl, lumaUrl, meetupGroupUrl } from '../lib/site-links';
+import { ExternalLink } from '@barcamp-zurich/ui/external-link';
+
+const currentPath = Astro.url.pathname.replace(/\/$/, '');
+const policyLinks = [
+	{ href: '/code-of-conduct', label: 'Code of Conduct' },
+	{ href: '/privacy', label: 'Privacy Policy' },
+	{ href: '/imprint', label: 'Imprint' },
+];
+---
+
+<footer class="site-footer">
+	<div class="content-container">
+		<div class="footer-content">
+			<svg
+				class="footer-brand"
+				viewBox="22 342 1876 432"
+				width="220"
+				height="51"
+				role="img"
+				aria-label="Barcamp Zürich"
+			>
+				<image
+					class="logo-light"
+					href="/logo-horizontal-light-mode.svg"
+					width="1920"
+					height="1080"
+				/>
+				<image class="logo-dark" href="/logo-horizontal-dark-mode.svg" width="1920" height="1080" />
+			</svg>
+
+			<nav aria-labelledby="footer-legal">
+				<h2 id="footer-legal">Legal</h2>
+				<ul>
+					{policyLinks.map(({ href, label }) => (
+						<li>
+							<a href={href} aria-current={currentPath === href ? 'page' : undefined}>
+								{label}
+							</a>
+						</li>
+					))}
+				</ul>
+			</nav>
+
+			<nav aria-labelledby="footer-involve">
+				<h2 id="footer-involve">Get involved</h2>
+				<ul>
+					<li>
+						<ExternalLink href={lumaUrl}>Luma</ExternalLink>
+					</li>
+					<li>
+						<ExternalLink href={meetupGroupUrl}>Meetup</ExternalLink>
+					</li>
+					<li>
+						<ExternalLink href={linkedInUrl}>LinkedIn</ExternalLink>
+					</li>
+				</ul>
+			</nav>
+
+			<section class="footer-contact" aria-labelledby="footer-contact-heading">
+				<h2 id="footer-contact-heading">Contact</h2>
+				<p>Questions about the event? Write to us.</p>
+				<a href={`mailto:${contactEmail}`}>{contactEmail}</a>
+			</section>
+		</div>
+	</div>
+</footer>
+
+<style>
+	.site-footer {
+		padding-block: clamp(var(--space-xl), 6vw, var(--space-3xl));
+		background: color-mix(in srgb, var(--color-page), var(--color-brand) 4%);
+		font-size: 0.9375rem;
+		line-height: 1.55;
+	}
+	.footer-content {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-xl) var(--space-lg);
+	}
+	p,
+	h2 {
+		margin: 0;
+	}
+	.footer-brand {
+		display: block;
+		width: min(100%, 220px);
+		height: auto;
+	}
+	.footer-brand .logo-dark {
+		display: none;
+	}
+	@media (prefers-color-scheme: dark) {
+		.footer-brand .logo-light {
+			display: none;
+		}
+		.footer-brand .logo-dark {
+			display: block;
+		}
+	}
+	h2 {
+		margin-block-end: var(--space-xs);
+		font-size: 0.9375rem;
+		font-weight: 600;
+	}
+	.footer-contact p {
+		margin-block: var(--space-md) var(--space-sm);
+		color: var(--color-muted);
+	}
+	.footer-contact a {
+		font-weight: 600;
+		text-decoration: none;
+		overflow-wrap: anywhere;
+	}
+	.footer-contact a:is(:hover, :focus-visible) {
+		color: var(--color-brand);
+	}
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	nav :global(a) {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: 44px;
+		color: var(--color-muted);
+		text-decoration: none;
+		text-underline-offset: 0.2em;
+	}
+	nav :global(a:is(:hover, :focus-visible, [aria-current])) {
+		color: var(--color-text);
+		text-decoration: underline;
+	}
+	@media (min-width: 48rem) {
+		.footer-content {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@media (min-width: 64rem) {
+		.footer-content {
+			grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+		}
+	}
+</style>

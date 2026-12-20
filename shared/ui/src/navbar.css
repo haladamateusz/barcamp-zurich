@@ -76,6 +76,9 @@
 	background: currentColor;
 	mask: var(--social-icon) center / contain no-repeat;
 }
+.site-navbar .social-icon--luma {
+	--social-icon: url('./icons/luma.svg');
+}
 .site-navbar .social-icon--meetup {
 	--social-icon: url('./icons/meetup.svg');
 }

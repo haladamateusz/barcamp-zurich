@@ -1,6 +1,6 @@
 ---
 import { Navbar } from '@barcamp-zurich/ui/navbar';
-import { linkedInUrl, meetupGroupUrl } from '../lib/site-links';
+import { linkedInUrl, lumaUrl, meetupGroupUrl } from '../lib/site-links';
 
 const links = [
 	{ label: 'What?', href: '/#what' },
@@ -13,6 +13,7 @@ const links = [
 	client:load
 	{links}
 	socialLinks={[
+		{ platform: 'luma', label: 'Luma', href: lumaUrl },
 		{ platform: 'meetup', label: 'Meetup', href: meetupGroupUrl },
 		{ platform: 'linkedin', label: 'LinkedIn', href: linkedInUrl },
 	]}
