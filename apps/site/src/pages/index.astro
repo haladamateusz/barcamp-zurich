@@ -104,7 +104,7 @@ const socialImageAlt =
 										src={organizers}
 										alt="Three Barcamp Zürich organizers joining hands"
 										widths={[640, 960, 1440]}
-										sizes="(max-width: 47.999rem) 80vw, 36rem"
+										sizes="(max-width: 63.999rem) min(80vw, 20rem), 36rem"
 										loading="lazy"
 										decoding="async"
 									/>
@@ -135,7 +135,6 @@ const socialImageAlt =
 		grid-template-areas: 'portrait copy';
 		gap: var(--space-3xl);
 		align-items: center;
-		padding-block-start: var(--content-section-gap);
 	}
 
 	.about-copy {
@@ -165,7 +164,7 @@ const socialImageAlt =
 		aspect-ratio: 5 / 4;
 	}
 
-	@media (max-width: 47.999rem) {
+	@media (max-width: 63.999rem) {
 		.about {
 			grid-template-columns: 1fr;
 			grid-template-areas: 'copy' 'portrait';

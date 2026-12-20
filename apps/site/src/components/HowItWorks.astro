@@ -10,7 +10,7 @@
 			<figure>
 				<svg
 					class="scene"
-					viewBox="-30 0 380 220"
+					viewBox="-30 44 380 166"
 					fill="none"
 					stroke="currentColor"
 					stroke-width="3"
@@ -61,7 +61,7 @@
 			<figure>
 				<svg
 					class="scene"
-					viewBox="0 0 380 220"
+					viewBox="0 44 380 166"
 					fill="none"
 					stroke="currentColor"
 					stroke-width="3"
@@ -129,7 +129,7 @@
 			<figure>
 				<svg
 					class="scene"
-					viewBox="-30 0 380 220"
+					viewBox="-30 44 380 166"
 					fill="none"
 					stroke="currentColor"
 					stroke-width="3"
@@ -195,9 +195,10 @@
 		text-wrap: pretty;
 	}
 	.steps {
+		--step-gap: var(--space-4xl);
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: var(--space-4xl);
+		gap: var(--step-gap);
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -208,18 +209,14 @@
 	}
 	figure {
 		--card-surface: var(--color-page);
-		display: grid;
-		grid-template-rows: 1fr auto;
-		align-items: center;
-		min-height: 100%;
 		margin: 0;
-		padding: var(--space-sm) var(--space-sm) var(--space-xl);
+		padding-inline: var(--space-sm);
 		text-align: center;
 	}
 	.scene {
 		display: block;
 		width: 100%;
-		height: 14rem;
+		height: auto;
 		color: var(--color-text);
 	}
 	.body {
@@ -251,27 +248,35 @@
 		position: absolute;
 		top: 50%;
 		/* Midpoint of the open space between the drawings, not the column gap. */
-		left: calc(83.33% + 2.67rem);
+		left: calc(83.33% + var(--step-gap) / 2 + 0.17rem);
 		width: min(7.5rem, 36%);
 		height: auto;
 		color: var(--color-brand);
 		transform: translate(-50%, -50%);
 	}
 	.arrow-second {
-		left: calc(106.2% + 2.44rem);
+		left: calc(106.2% + var(--step-gap) / 2 - 0.06rem);
+	}
+	@media (60rem <= width < 64rem) {
+		.steps {
+			--step-gap: var(--space-xl);
+		}
+		figcaption {
+			padding-inline: 0;
+		}
 	}
 	@media (max-width: 59.999rem) {
 		.steps {
+			--step-gap: var(--space-2xl);
 			grid-template-columns: 1fr;
-			gap: var(--space-3xl);
-			max-width: 22rem;
+			max-width: 18rem;
 			margin-inline: auto;
 		}
 		.arrow,
 		.arrow-second {
-			top: calc(100% + 2rem);
+			top: calc(100% + var(--step-gap) / 2);
 			left: 50%;
-			width: 3.5rem;
+			width: 2.5rem;
 			transform: translate(-50%, -50%) rotate(90deg);
 		}
 	}
