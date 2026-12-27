@@ -8,14 +8,15 @@
 		"check": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@barcamp-zurich/ui": "*",
+		"@barcamp-zurich/ui": "workspace:*",
 		"@solidjs/router": "^2.0.1",
-		"@solidjs/web": "^2.0.5",
-		"solid-js": "^2.0.5"
+		"@solidjs/web": "catalog:",
+		"solid-js": "catalog:"
 	},
 	"devDependencies": {
 		"@solidjs/diagnostics": "^2.0.5",
 		"@solidjs/vite-plugin": "^3.0.1",
+		"@types/node": "catalog:",
 		"vite": "^8.3.8"
 	}
 }

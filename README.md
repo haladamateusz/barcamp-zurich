@@ -17,26 +17,31 @@ The public Astro site and the Solid maintainer dashboard share a Cloudflare Work
 
 ## 🧞 Commands
 
-All commands are run from the root of the project, from a terminal:
+Use the Node.js version in `.node-version`. Run `corepack enable pnpm` once if
+pnpm is not already available. The root `package.json` pins the pnpm version.
+Run these commands from the repository root.
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev -- --background` | Applies local D1 migrations and starts the Worker at `localhost:4321` |
-| `npm run dev:dashboard`    | Starts the dashboard at `localhost:5173` |
-| `npm run data:seed:local`  | Seeds local demo venues, voting data, R2 speaker photos, and participation QR codes |
-| `npm run data:purge:local` | Deletes local events, venues, talks, polls, votes, speakers, speaker photos, and QR codes |
-| `npm run build`           | Builds the production site and dashboard to `./dist/` |
-| `npm run build:development` | Build the deployed development environment to `./dist/` |
-| `npm run test:e2e`        | Run the voting flow in Chromium against a fresh local Worker |
-| `npm run test:local-data` | Verify seed, QR recovery, and purge against isolated local storage |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+Shared Astro and Solid versions live in the catalog in `pnpm-workspace.yaml`.
+Both apps use `workspace:*` to resolve the local UI package in `shared/ui`.
 
-`npm run check` generates Cloudflare binding types and checks TypeScript and Astro files.
-Run `npm run lint` for ESLint and `npm run format:check` for Prettier. Use
-`npm run format` to apply formatting. The Quality checks workflow runs on pull
+| Command                          | Action |
+| :------------------------------- | :--- |
+| `pnpm install`                   | Installs dependencies |
+| `pnpm run dev:site --background` | Applies local D1 migrations and starts the Worker at `localhost:4321` |
+| `pnpm run dev:dashboard`         | Starts the dashboard at `localhost:5173` |
+| `pnpm run data:seed:local`       | Seeds local demo venues, voting data, R2 speaker photos, and participation QR codes |
+| `pnpm run data:purge:local`      | Deletes local events, venues, talks, polls, votes, speakers, speaker photos, and QR codes |
+| `pnpm run build`                 | Builds the production site and dashboard to `./dist/` |
+| `pnpm run build:development`     | Build the deployed development environment to `./dist/` |
+| `pnpm run test:e2e`              | Run the voting flow in Chromium against a fresh local Worker |
+| `pnpm run test:local-data`       | Verify seed, QR recovery, and purge against isolated local storage |
+| `pnpm run preview`               | Preview your build locally, before deploying |
+| `pnpm run astro ...`             | Run CLI commands like `astro add`, `astro check` |
+| `pnpm run astro --help`          | Get help using the Astro CLI |
+
+`pnpm run check` generates Cloudflare binding types and checks TypeScript and Astro files.
+Run `pnpm run lint` for ESLint and `pnpm run format:check` for Prettier. Use
+`pnpm run format` to apply formatting. The Quality checks workflow runs on pull
 requests and alongside Playwright on pushes to `main`.
 
 ## 👀 Want to learn more?
@@ -109,22 +114,22 @@ Complete these account settings before using the deployed dashboard:
 3. Configure the development secrets (these commands prompt for values):
 
    ```sh
-   npx wrangler secret put DASHBOARD_ACCESS_TEAM_DOMAIN --env dev
-   npx wrangler secret put DASHBOARD_ACCESS_AUD --env dev
-   npx wrangler secret put TURNSTILE_SECRET_KEY --env dev
+   pnpm exec wrangler secret put DASHBOARD_ACCESS_TEAM_DOMAIN --env dev
+   pnpm exec wrangler secret put DASHBOARD_ACCESS_AUD --env dev
+   pnpm exec wrangler secret put TURNSTILE_SECRET_KEY --env dev
    ```
 
 To deploy manually from the repository root:
 
 ```sh
-npm run build:development
-npx wrangler d1 migrations apply DB --remote --env dev --config wrangler.jsonc
-npx wrangler deploy --config dist/server/wrangler.json
+pnpm run build:development
+pnpm exec wrangler d1 migrations apply DB --remote --env dev --config wrangler.jsonc
+pnpm exec wrangler deploy --config dist/server/wrangler.json
 ```
 
 Select the environment at build time. The generated
 `dist/server/wrangler.json` is already configured for development, so deploy it
-without `--env dev`. A plain `npm run build` regenerates production output.
+without `--env dev`. A plain `pnpm run build` regenerates production output.
 Custom Domains provision DNS and certificates for both dev hostnames. The dev
 Worker disables its `workers.dev` hostname and version preview URLs.
 
@@ -144,13 +149,13 @@ GitHub shows the manual trigger once the workflow is on the default branch.
 Verify that the public dev homepage opens, the dev dashboard requires Access
 authentication, and a test event's photos and QR codes appear only in the dev R2
 buckets. To run the same reset after a manual deployment, use
-`npm run data:reset:development` with Wrangler authenticated to the dev account.
-This runs `npm run data:purge:development` and, after the purge succeeds,
-`npm run data:seed:development`.
+`pnpm run data:reset:development` with Wrangler authenticated to the dev account.
+This runs `pnpm run data:purge:development` and, after the purge succeeds,
+`pnpm run data:seed:development`.
 
 ### Solid dashboard
 
-The `apps/dashboard` npm workspace contains event management and event detail
+The `apps/dashboard` pnpm workspace contains event management and event detail
 pages, including live talk updates on the event day. It can create, edit, remove
 and publish events, change their participation settings, and mark or remove talks.
 The shared navigation, speaker directory, speaker profiles, venue directory, and
@@ -166,7 +171,7 @@ Event creation also generates two SVG QR codes using `qr-code-styling`: one for
 background. They are saved in the `QR_CODES` R2 binding under
 `polls/<poll UUID>/vote.svg` and
 `polls/<poll UUID>/submit-talk.svg`. Before deploying this feature, create the EU
-bucket with `npx wrangler r2 bucket create barcamp-zurich-qr-codes --jurisdiction eu`.
+bucket with `pnpm exec wrangler r2 bucket create barcamp-zurich-qr-codes --jurisdiction eu`.
 Local development and tests use an emulated bucket.
 
 The dashboard QR icons open the public Astro pages `/vote/<poll UUID>/qr` and
@@ -187,12 +192,12 @@ The dashboard serves Swagger UI at `/api/docs` and the OpenAPI document at
 `/api/openapi.json`. Both use the existing Cloudflare Access session. For local
 development, open `http://localhost:5173/api/docs` while both dev servers are running.
 
-For local development, start the Worker with `npm run dev -- --background`.
+For local development, start the Worker with `pnpm run dev:site --background`.
 This applies pending migrations to the local D1 database before Astro starts.
-Then run `npm run dev:dashboard` and open `http://localhost:5173`. Vite forwards
+Then run `pnpm run dev:dashboard` and open `http://localhost:5173`. Vite forwards
 dashboard API requests to the local Worker, which uses the same local D1 data as Astro.
 If Astro is already running when new migrations arrive, apply them with
-`npm run db:migrate:local`.
+`pnpm run db:migrate:local`.
 
 For another deployment, set `DASHBOARD_HOST` to its dashboard hostname and
 `DASHBOARD_WEBSITE_ORIGIN` to its public website origin. The Worker validates
@@ -202,12 +207,12 @@ after sign-in and existing photo URLs remain protected.
 
 ### Local setup
 
-1. Use the Node version in `.node-version` and install dependencies with `npm ci`.
-2. If Astro is already running, stop it with `npm run astro -- dev stop`. Start it
-   with `npm run dev -- --background`. This selects `wrangler.local.jsonc`,
+1. Use the Node version in `.node-version` and install dependencies with `pnpm install --frozen-lockfile`.
+2. If Astro is already running, stop it with `pnpm run astro dev stop`. Start it
+   with `pnpm run dev:site --background`. This selects `wrangler.local.jsonc`,
    which enables a fake maintainer identity for the Astro development server on a
    loopback hostname.
-3. Start the Solid app with `npm run dev:dashboard`. Open `http://localhost:5173`.
+3. Start the Solid app with `pnpm run dev:dashboard`. Open `http://localhost:5173`.
    The old local link `http://localhost:4321/dashboard` redirects to the Solid Events page.
 4. Use staging to test Cloudflare's actual sign-in flow.
 
@@ -219,7 +224,7 @@ Previously shared links using `?poll=<poll-uuid>` redirect to the new pages. The
 chart shows all talks from the start and updates over WebSockets after each vote.
 The same Worker deploys the `VOTE_RESULTS` Durable Object binding and keeps polls in D1.
 
-Run `npm run data:seed:local` to apply local D1 migrations. If there is no poll for any of
+Run `pnpm run data:seed:local` to apply local D1 migrations. If there is no poll for any of
 today's Zürich events, the command removes current and upcoming events without polls
 while preserving tomorrow's demo event. It also removes
 polls without events, talks without a past or poll-backed event, and votes with missing
@@ -249,7 +254,7 @@ missing ones. The dashboard serves 64, 128, and 192px WebP versions on demand. F
 today's event, a speaker needs a talk from a previous Zürich calendar day as well as
 consent on today's talk for their photo to appear.
 
-Run `npm run data:purge:local && npm run data:seed:local` for a fresh demo lineup. The purge
+Run `pnpm run data:purge:local && pnpm run data:seed:local` for a fresh demo lineup. The purge
 deletes all local events and venues, including manually created ones, along with
 talks, polls, votes, speakers, and the contents of both local R2 buckets (speaker
 photos and QR codes). The seed recreates the demo venues before assigning them to events.
@@ -268,21 +273,21 @@ from all of the speaker’s talks.
 
 The poll and results each show five talks at a time in a scrollable list.
 
-Start Astro with `npm run dev -- --background` and turn on **Voting** for today's
+Start Astro with `pnpm run dev:site --background` and turn on **Voting** for today's
 demo event in the dashboard. Open the voting and results links in separate tabs and
 cast a vote to check that the chart updates without a reload.
 
 ### Browser test
 
-Run `npx playwright install chromium` once, then run `npm run test:e2e`.
+Run `pnpm exec playwright install chromium` once, then run `pnpm run test:e2e`.
 The test builds the Worker and starts it with a fresh local D1 database. It stubs
 Turnstile, submits five talks through the form, and checks the sixth submission's
 rate-limit screen. Separate browser sessions cast votes while the results page
 stays open, and the test verifies WebSocket delivery, bar growth, and rank movement.
-To watch the flow in a browser window, run `npm run test:e2e -- --headed`.
+To watch the flow in a browser window, run `pnpm run test:e2e --headed`.
 
 Apply the voting schema to the local D1 database with
-`npx wrangler d1 migrations apply DB --local`. The production deploy workflow applies pending
+`pnpm exec wrangler d1 migrations apply DB --local`. The production deploy workflow applies pending
 migrations before publishing the Worker.
 
 Saving a new event creates one closed poll. Multiple events and polls can share the
@@ -320,13 +325,13 @@ Talk submissions are available on the event's calendar day in Europe/Zurich. The
 
 ### Local development
 
-1. Run `npx wrangler d1 migrations apply DB --local`. In the local dashboard, publish an event scheduled for today and turn on **Talk submissions**.
-2. Start the app with `npm run dev -- --background` and follow **Open talk submission page** from the dashboard event. The dev server uses [Cloudflare's Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) by default. Develop against local D1 and use a separate D1 database for any deployed preview that needs sample data.
+1. Run `pnpm exec wrangler d1 migrations apply DB --local`. In the local dashboard, publish an event scheduled for today and turn on **Talk submissions**.
+2. Start the app with `pnpm run dev:site --background` and follow **Open talk submission page** from the dashboard event. The dev server uses [Cloudflare's Turnstile test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) by default. Develop against local D1 and use a separate D1 database for any deployed preview that needs sample data.
 
 ### Production
 
 1. Give the production `CLOUDFLARE_API_TOKEN` account-level **D1 Edit** permission alongside its existing deploy permissions. The deploy workflow applies pending migrations to production D1 and stops if a migration fails.
-2. Create a managed [Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/) and authorize each public hostname in the widget settings. Add `TURNSTILE_SITE_KEY` and `TURNSTILE_HOSTNAME` under `vars` in Wrangler configuration. Use a comma-separated list of exact hostnames without schemes or ports. Store the widget secret with `npx wrangler secret put TURNSTILE_SECRET_KEY`.
+2. Create a managed [Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/) and authorize each public hostname in the widget settings. Add `TURNSTILE_SITE_KEY` and `TURNSTILE_HOSTNAME` under `vars` in Wrangler configuration. Use a comma-separated list of exact hostnames without schemes or ports. Store the widget secret with `pnpm exec wrangler secret put TURNSTILE_SECRET_KEY`.
 3. In the dashboard, turn on **Talk submissions** for a published event to enable the form on the event day. Turn the switch off to close the form early.
 
 Review submission permissions in the Cloudflare dashboard. Check that `allow_talk_publication` is `1` before featuring the title and speaker name elsewhere on the website. Check that `allow_photo_publication` is `1` before posting a photo of the speaker. A value of `0` means the form recorded no permission, including for submissions received before the checkboxes were added.
